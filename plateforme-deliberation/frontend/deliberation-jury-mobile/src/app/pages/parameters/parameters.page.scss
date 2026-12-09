@@ -1,0 +1,173 @@
+.ctx b {
+  color: var(--blue);
+}
+
+.lockb {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--amber-soft);
+  color: var(--amber-ink);
+
+  .li {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    display: grid;
+    place-items: center;
+    flex: none;
+    background: var(--m-card);
+  }
+
+  .i {
+    width: 20px;
+    height: 20px;
+  }
+
+  strong {
+    display: block;
+    font-size: 15px;
+  }
+
+  span {
+    display: block;
+    margin-top: 2px;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  &.open {
+    background: var(--blue-soft);
+    color: var(--blue);
+
+    .li {
+      color: var(--blue);
+    }
+  }
+}
+
+.gl .ver {
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-size: 12px;
+}
+
+.set .t small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+
+.sw:disabled,
+.seg button:disabled {
+  opacity: 0.55;
+}
+
+.fld input:disabled {
+  color: var(--muted);
+  -webkit-text-fill-color: var(--muted);
+  opacity: 1;
+}
+
+.seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 4px;
+
+  button {
+    padding: 8px 10px;
+    border-radius: 12px;
+    border: 1.5px solid var(--m-line);
+    font-size: 13.5px;
+    font-weight: 600;
+    text-align: left;
+    line-height: 1.25;
+
+    small {
+      display: block;
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    &[aria-checked='true'] {
+      border-color: var(--blue);
+      background: var(--blue-soft);
+      color: var(--blue);
+    }
+  }
+}
+
+.rs textarea {
+  width: 100%;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-size: 15px;
+  color: var(--text);
+  background: none;
+  outline: 0;
+  resize: none;
+}
+
+.hv {
+  display: flex;
+  gap: 12px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--m-row-line);
+  font-size: 13.5px;
+  line-height: 1.4;
+
+  &:first-child {
+    border-top: 0;
+  }
+
+  .tag {
+    flex: none;
+    min-width: 34px;
+    height: 26px;
+    padding: 0 8px;
+    border-radius: 9px;
+    display: grid;
+    place-items: center;
+    background: #eef0f6;
+    color: var(--muted);
+    font-size: 12.5px;
+
+    &.cur {
+      background: var(--blue);
+      color: #fff;
+    }
+  }
+
+  strong {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  span {
+    display: block;
+    color: var(--text);
+  }
+
+  small {
+    display: block;
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+}
+
+.toast {
+  bottom: calc(24px + var(--safe-bottom));
+}

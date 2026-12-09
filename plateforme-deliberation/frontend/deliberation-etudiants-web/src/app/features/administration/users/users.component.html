@@ -1,0 +1,276 @@
+<nav class="bc" [attr.aria-label]="'common.breadcrumb' | t">
+  <a routerLink="/administration">{{ 'nav.administration' | t }}</a><app-icon name="cr" /><b>{{ 'nav.users' | t }}</b>
+</nav>
+
+<div class="hrow">
+  <section class="hero users">
+    <div>
+      <h1>{{ 'users.title' | t }} <span>{{ 'users.titleAccent' | t }}</span></h1>
+      <p>{{ 'users.lead' | t }}</p>
+      <div class="acts">
+        <button class="btn w" type="button" (click)="openDialog()"><app-icon name="uplus" />{{ 'users.add' | t }}</button>
+        <button class="btn g" type="button" (click)="openImport()"><app-icon name="up" />{{ 'users.import.action' | t }}</button>
+        <a class="btn g" routerLink="/audit"><app-icon name="hist" />{{ 'users.auditLog' | t }}</a>
+      </div>
+    </div>
+  </section>
+  <aside class="prog card" [attr.aria-label]="'users.byRole' | t">
+    <div class="ph"><b>{{ 'users.byRole' | t }}</b><span>{{ i18n.plural('users.count', stats().total) }}</span></div>
+    @for (r of byRole(); track r.role) {
+      <div class="rb" [class.n]="r.role === 'ADMIN'">
+        <span>{{ roleKeys[r.role] | t }}</span><b>{{ r.count }}</b>
+      </div>
+    }
+  </aside>
+</div>
+
+<div class="ban">
+  <div class="ic"><app-icon name="users" /></div>
+  <div>
+    <h2><span>{{ i18n.plural('users.never.count', stats().neverSignedIn) }}</span> {{ i18n.plural('users.never.verb', stats().neverSignedIn) }}</h2>
+    <p>{{ 'users.never.text' | t }}</p>
+  </div>
+  <button class="btn p" type="button" (click)="reviewAccounts()">{{ 'users.never.review' | t }} <app-icon name="arr" /></button>
+</div>
+
+<div class="g4">
+  <div class="card s">
+    <div class="t">{{ 'users.stat.total' | t }}<app-icon name="users" /></div>
+    <strong>{{ stats().total }}</strong>
+    <p class="ok"><app-icon name="shield" />{{ 'users.stat.totalNote' | t }}</p>
+  </div>
+  <div class="card s">
+    <div class="t">{{ 'users.stat.active' | t }}<app-icon name="fchk" /></div>
+    <strong>{{ stats().active }}</strong>
+    <p>{{ 'users.stat.activeNote' | t }}</p>
+  </div>
+  <div class="card s">
+    <div class="t">{{ 'users.stat.jury' | t }}<app-icon name="gavel" /></div>
+    <strong>{{ stats().jury }}</strong>
+    <p><span class="blue">{{ 'users.stat.juryChair' | t }}</span> · {{ 'users.stat.juryNote' | t }}</p>
+  </div>
+  <div class="card s">
+    <div class="t">{{ 'users.stat.deactivated' | t }}<app-icon name="warn" /></div>
+    <strong>{{ stats().deactivated }}</strong>
+    <p class="amber">{{ 'users.stat.deactivatedNote' | t }}</p>
+  </div>
+</div>
+
+<div class="sec">
+  <div>
+    <h2>{{ 'users.all' | t }} <span class="pill">{{ stats().total }}</span></h2>
+    <p class="sub" style="margin-top: 4px">{{ 'users.allSub' | t }}</p>
+  </div>
+</div>
+
+<div class="g2">
+  <div>
+    <div class="tools">
+      <div class="sbox">
+        <app-icon name="search" />
+        <input
+          type="search"
+          [placeholder]="'users.search' | t"
+          [attr.aria-label]="'users.search' | t"
+          [value]="query()"
+          (input)="query.set($any($event.target).value)"
+        />
+      </div>
+      <select [attr.aria-label]="'users.col.role' | t" [value]="roleFilter()" (change)="roleFilter.set($any($event.target).value)">
+        <option value="">{{ 'users.filter.allRoles' | t }}</option>
+        @for (r of roles; track r) {
+          <option [value]="r">{{ roleKeys[r] | t }}</option>
+        }
+      </select>
+      <select [attr.aria-label]="'users.col.status' | t" [value]="statusFilter()" (change)="statusFilter.set($any($event.target).value)">
+        <option value="">{{ 'users.filter.allStatuses' | t }}</option>
+        <option value="active">{{ 'users.status.active' | t }}</option>
+        <option value="deactivated">{{ 'users.status.deactivated' | t }}</option>
+        <option value="never">{{ 'users.filter.never' | t }}</option>
+      </select>
+    </div>
+
+    <div class="tb" #table>
+      <div class="tr h">
+        <span>{{ 'users.col.user' | t }}</span><span>{{ 'users.col.role' | t }}</span><span>{{ 'users.col.access' | t }}</span>
+        <span>{{ 'users.col.lastSignIn' | t }}</span><span>{{ 'users.col.status' | t }}</span><span></span>
+      </div>
+      @for (u of filtered(); track u.id) {
+        <div class="tr" [class.off]="!u.active">
+          <div class="nm">
+            <i>{{ initials(u) }}</i>
+            <div>{{ u.firstName }} {{ u.lastName }}<small>{{ u.email }} · {{ schoolCodes(u) }}</small></div>
+          </div>
+          <div class="rls">
+            @for (r of u.roles; track r) {
+              <span [class]="'rl ' + roleChip[r]">{{ roleKeys[r] | t }}</span>
+            }
+          </div>
+          <div>{{ accessKey(u) | t }}</div>
+          <div [class.nev]="!u.lastSignInAt">{{ i18n.signInLabel(u.lastSignInAt) }}</div>
+          <div class="stt" [class.off]="!u.active"><i></i>{{ (u.active ? 'users.status.active' : 'users.status.deactivated') | t }}</div>
+          <div class="act">
+            <button class="ib" type="button" [title]="'users.edit' | t" [attr.aria-label]="'users.editAria' | t: { name: u.firstName + ' ' + u.lastName }" (click)="openDialog(u)">
+              <app-icon name="edit" />
+            </button>
+            <button
+              class="ib"
+              type="button"
+              [class.dz]="u.active"
+              [title]="(u.active ? 'users.deactivate' : 'users.reactivate') | t"
+              [attr.aria-label]="(u.active ? 'users.deactivate' : 'users.reactivate') | t"
+              (click)="toggleActive(u)"
+            >
+              <app-icon name="pwr" />
+            </button>
+          </div>
+        </div>
+      } @empty {
+        <div class="empty"><b>{{ 'users.empty' | t }}</b>{{ 'users.emptyHint' | t }}</div>
+      }
+      <div class="tf">
+        <span>{{ 'users.showing' | t: { shown: filtered().length, total: stats().total } }}</span><span>{{ 'users.audited' | t }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card roles">
+    <h3>{{ 'users.rights.title' | t }}</h3>
+    <p class="sub">{{ 'users.rights.sub' | t }}</p>
+    <div class="rr n">
+      <div class="ri"><app-icon name="sl" /></div>
+      <div><b>{{ 'role.ADMIN' | t }} <span class="rl">Web</span></b><p>{{ 'users.rights.ADMIN' | t }}</p></div>
+    </div>
+    <div class="rr">
+      <div class="ri"><app-icon name="fchk" /></div>
+      <div><b>{{ 'role.GESTIONNAIRE' | t }} <span class="rl">Web</span></b><p>{{ 'users.rights.GESTIONNAIRE' | t }}</p></div>
+    </div>
+    <div class="rr">
+      <div class="ri"><app-icon name="gavel" /></div>
+      <div><b>{{ 'role.JURY' | t }} <span class="rl a">Mobile</span></b><p>{{ 'users.rights.JURY' | t }}</p></div>
+    </div>
+    <div class="rr c">
+      <div class="ri"><app-icon name="shield" /></div>
+      <div><b>{{ 'role.PRESIDENT' | t }} <span class="rl a">Mobile</span></b><p>{{ 'users.rights.PRESIDENT' | t }}</p></div>
+    </div>
+    <div class="rr s">
+      <div class="ri"><app-icon name="eye" /></div>
+      <div><b>{{ 'role.AUDITEUR' | t }} <span class="rl">Web</span></b><p>{{ 'users.rights.AUDITEUR' | t }}</p></div>
+    </div>
+    <div class="ft"><app-icon name="lock" />{{ 'users.rights.footer' | t }}</div>
+  </div>
+</div>
+
+@if (dialogOpen()) {
+  <div class="mo" (mousedown)="$event.target === $event.currentTarget && closeDialog()">
+    <form class="dg" role="dialog" aria-modal="true" aria-labelledby="mt" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <div class="mk"><app-icon name="uplus" /></div>
+      <h2 id="mt">{{ (editingId() === null ? 'users.form.addTitle' : 'users.form.editTitle') | t }}</h2>
+      <p class="hint">{{ (editingId() === null ? 'users.form.addHint' : 'users.form.editHint') | t }}</p>
+      @if (formError()) {
+        <p class="err" role="alert">{{ formError() }}</p>
+      }
+      <div class="r2">
+        <div class="f"><label for="fn">{{ 'users.form.firstName' | t }}</label><input id="fn" #firstField formControlName="firstName" autocomplete="off" /></div>
+        <div class="f"><label for="ln">{{ 'users.form.lastName' | t }}</label><input id="ln" formControlName="lastName" autocomplete="off" /></div>
+      </div>
+      <div class="f">
+        <label for="em">{{ 'users.form.email' | t }}</label>
+        <input id="em" type="email" formControlName="email" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="name@saintjean.cm" />
+        <small class="fh">{{ 'users.form.emailHint' | t }}</small>
+      </div>
+      <fieldset class="f">
+        <legend>{{ 'users.form.roles' | t }}</legend>
+        <div class="chips">
+          @for (r of roles; track r) {
+            <button type="button" class="chip" role="checkbox" [attr.aria-checked]="hasRole(r)" [class.on]="hasRole(r)" (click)="toggleRole(r)">
+              @if (hasRole(r)) {
+                <app-icon name="ok" />
+              }
+              {{ roleKeys[r] | t }}
+            </button>
+          }
+        </div>
+        <small class="fh">{{ 'users.form.rolesHint' | t }}</small>
+      </fieldset>
+      <fieldset class="f">
+        <legend>{{ 'users.form.schools' | t }}</legend>
+        <div class="chips">
+          @for (s of schools; track s[0]) {
+            <button type="button" class="chip" role="checkbox" [attr.aria-checked]="hasSchool(s[0])" [class.on]="hasSchool(s[0])" (click)="toggleSchool(s[0])">
+              @if (hasSchool(s[0])) {
+                <app-icon name="ok" />
+              }
+              {{ s[1] }}
+            </button>
+          }
+        </div>
+      </fieldset>
+      <div class="bs">
+        <button class="btn" type="button" (click)="closeDialog()">{{ 'common.cancel' | t }}</button>
+        <button class="btn p" type="submit" [disabled]="saving()">{{ (editingId() === null ? 'users.form.create' : 'users.form.save') | t }}</button>
+      </div>
+    </form>
+  </div>
+}
+
+@if (importOpen()) {
+  <div class="mo" (mousedown)="$event.target === $event.currentTarget && closeImport()">
+    <div class="dg imp" role="dialog" aria-modal="true" aria-labelledby="it">
+      <div class="mk"><app-icon name="up" /></div>
+      <h2 id="it">{{ 'users.import.title' | t }}</h2>
+      <p class="hint">{{ 'users.import.hint' | t }}</p>
+      <ol class="steps">
+        <li>
+          <i>1</i>
+          <div><b>{{ 'users.import.step1' | t }}</b><small>{{ 'users.import.step1Text' | t }}</small></div>
+          <a class="btn" [href]="templateUrl" download><app-icon name="dl" />{{ 'users.import.template' | t }}</a>
+        </li>
+        <li>
+          <i>2</i>
+          <div><b>{{ 'users.import.step2' | t }}</b><small>{{ 'users.import.step2Text' | t }}</small></div>
+          <label class="btn p">
+            <app-icon name="up" />{{ 'users.import.choose' | t }}
+            <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" (change)="onFile($event)" hidden />
+          </label>
+        </li>
+      </ol>
+      @if (importing()) {
+        <p class="fh" role="status">{{ 'users.import.checking' | t }}</p>
+      }
+      @if (preview(); as p) {
+        <p class="sum">
+          <b>{{ p.fileName }}</b> · <span class="okc">{{ 'users.import.ready' | t: { count: readyRows() } }}</span> ·
+          <span class="bad">{{ 'users.import.errors' | t: { count: errorRows() } }}</span>
+        </p>
+        <div class="itb">
+          <div class="ir h">
+            <span>{{ 'users.import.line' | t }}</span><span>{{ 'users.col.user' | t }}</span><span>{{ 'users.form.email' | t }}</span>
+            <span>{{ 'users.form.roles' | t }}</span><span>{{ 'users.import.check' | t }}</span>
+          </div>
+          @for (r of p.rows; track r.line) {
+            <div class="ir" [class.bad]="r.error">
+              <span>{{ r.line }}</span><span>{{ r.firstName }} {{ r.lastName }}</span><span>{{ r.email }}</span><span>{{ r.roles }}</span>
+              <span>
+                @if (r.error) {
+                  <em>{{ r.error | t }}</em>
+                } @else {
+                  <b>{{ 'users.import.rowReady' | t }}</b>
+                }
+              </span>
+            </div>
+          }
+        </div>
+        <small class="fh">{{ 'users.import.note' | t }}</small>
+      }
+      <div class="bs">
+        <button class="btn" type="button" (click)="closeImport()">{{ 'common.cancel' | t }}</button>
+        <button class="btn p" type="button" [disabled]="!preview() || readyRows() === 0 || saving()" (click)="confirmImport()">
+          {{ 'users.import.confirm' | t: { count: readyRows() } }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<div class="toast" [class.on]="toast()" role="status"><app-icon name="ok" />{{ toast() }}</div>

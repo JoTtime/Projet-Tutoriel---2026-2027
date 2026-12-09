@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Delibero</string>
+    <string name="title_activity_main">Delibero</string>
+    <string name="package_name">cm.saintjean.delibero</string>
+    <string name="custom_url_scheme">cm.saintjean.delibero</string>
+</resources>

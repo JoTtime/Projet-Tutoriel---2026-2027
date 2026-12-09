@@ -1,0 +1,119 @@
+<app-page-header title="settings.title" subtitle="settings.sub">
+  @if (isAdmin) {
+    <div class="seg" role="tablist">
+      <button type="button" role="tab" [class.on]="tab() === 'account'" [attr.aria-selected]="tab() === 'account'" (click)="tab.set('account')">{{ 'settings.tab.account' | t }}</button>
+      <button type="button" role="tab" [class.on]="tab() === 'schools'" [attr.aria-selected]="tab() === 'schools'" (click)="tab.set('schools')">{{ 'settings.tab.schools' | t }}</button>
+    </div>
+  }
+</app-page-header>
+
+@if (tab() === 'account') {
+  <div class="cols">
+    <div class="col">
+      <h2 class="sl rise" style="--i: 1">{{ 'settings.profile' | t }}</h2>
+      <section class="box rise" style="--i: 1">
+        <div class="row who">
+          <span class="av">{{ initials }}</span>
+          <span class="tx"><strong>{{ name }}</strong><small>{{ email }}</small></span>
+        </div>
+        <div class="row">
+          <app-icon name="shield" />
+          <span class="tx"><strong>{{ 'settings.roles' | t }}</strong><small>{{ 'settings.rolesHint' | t }}</small></span>
+          @for (r of roles; track r) {
+            <span class="chip blue">{{ roleKeys[r] | t }}</span>
+          }
+        </div>
+        <div class="row">
+          <app-icon name="monitor" />
+          <span class="tx"><strong>{{ 'settings.access' | t }}</strong><small>{{ 'settings.accessHint' | t }}</small></span>
+          <span class="val">{{ 'settings.web' | t }}</span>
+        </div>
+      </section>
+
+      <h2 class="sl rise" style="--i: 2">{{ 'settings.security' | t }}</h2>
+      <section class="box rise" style="--i: 2">
+        <div class="row">
+          <app-icon name="key" />
+          <span class="tx"><strong>{{ 'settings.password' | t }}</strong><small>{{ 'settings.passwordHint' | t }}</small></span>
+          <button type="button" class="btn" (click)="changePassword()">{{ 'settings.change' | t }}</button>
+        </div>
+      </section>
+
+      <h2 class="sl rise" style="--i: 3">{{ 'settings.notifications' | t }}</h2>
+      <section class="box rise" style="--i: 3">
+        @for (n of notifications; track n.key) {
+          <div class="row">
+            <app-icon name="bell" />
+            <span class="tx"><strong>{{ 'settings.notif.' + n.key | t }}</strong><small>{{ 'settings.notif.' + n.key + 'Hint' | t }}</small></span>
+            <button type="button" class="sw" role="switch" [attr.aria-checked]="n.on()" [attr.aria-label]="'settings.notif.' + n.key | t" (click)="toggleNotif(n)"><i></i></button>
+          </div>
+        }
+      </section>
+    </div>
+
+    <div class="col">
+      <h2 class="sl rise" style="--i: 1">{{ 'settings.appearance' | t }}</h2>
+      <section class="box rise" style="--i: 1">
+        <div class="previews" role="radiogroup" [attr.aria-label]="'settings.appearance' | t">
+          @for (t of ['light', 'dark']; track t) {
+            <button type="button" role="radio" class="pv" [class.on]="!followsDevice() && theme.choice() === t" [attr.aria-checked]="!followsDevice() && theme.choice() === t" (click)="pickTheme($any(t), $event)">
+              <span class="mini" [class.dark]="t === 'dark'"><i class="sd"></i><i class="ln"></i><i class="bk"></i><i class="bk2"></i></span>
+              <span class="lbl"><b></b>{{ 'settings.theme.' + t | t }}</span>
+            </button>
+          }
+        </div>
+        <div class="row">
+          <app-icon name="monitor" />
+          <span class="tx"><strong>{{ 'settings.device' | t }}</strong><small>{{ 'settings.deviceHint' | t }}</small></span>
+          <button type="button" class="sw" role="switch" [attr.aria-checked]="followsDevice()" [attr.aria-label]="'settings.device' | t" (click)="toggleDevice($event)"><i></i></button>
+        </div>
+      </section>
+
+      <h2 class="sl rise" style="--i: 2">{{ 'settings.language' | t }}</h2>
+      <section class="box rise" style="--i: 2">
+        <div class="row">
+          <app-icon name="globe" />
+          <span class="tx"><strong>{{ 'settings.interface' | t }}</strong><small>{{ 'settings.interfaceHint' | t }}</small></span>
+          <div class="seg" role="radiogroup" [attr.aria-label]="'settings.interface' | t">
+            @for (l of languages; track l.value) {
+              <button type="button" role="radio" [class.on]="i18n.lang() === l.value" [attr.aria-checked]="i18n.lang() === l.value" (click)="i18n.use(l.value)">{{ l.label }}</button>
+            }
+          </div>
+        </div>
+      </section>
+
+      <section class="box out rise" style="--i: 3">
+        <button type="button" class="row" (click)="signOut()"><app-icon name="out" /><span class="tx"><strong>{{ 'settings.signOut' | t }}</strong></span></button>
+      </section>
+    </div>
+  </div>
+} @else {
+  <h2 class="sl rise" style="--i: 1">{{ 'settings.schools' | t }}</h2>
+  <section class="sec-card rise" style="--i: 1">
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th>{{ 'settings.col.school' | t }}</th>
+            <th>{{ 'settings.col.year' | t }}</th>
+            <th>{{ 'settings.col.margin' | t }}</th>
+            <th class="r">{{ 'settings.col.rules' | t }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (s of schools; track s.code) {
+            <tr>
+              <td><strong>{{ s.name }}</strong><small>{{ s.code }}</small></td>
+              <td>{{ s.year }}</td>
+              <td>{{ 'settings.marginValue' | t: { range: s.margin } }}</td>
+              <td class="r">{{ s.rules }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="sec-foot"><span>{{ 'settings.schoolsNote' | t }}</span></p>
+  </section>
+}
+
+<div class="toast" [class.on]="toast()" role="status"><app-icon name="lock" />{{ toast() }}</div>

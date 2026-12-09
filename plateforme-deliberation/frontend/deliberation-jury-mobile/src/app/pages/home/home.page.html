@@ -1,0 +1,125 @@
+<ion-content [fullscreen]="true">
+  <!-- Bar: menu, logo then name, bell -->
+  <div slot="fixed" class="bar" [class.stuck]="stuck()">
+    <button class="rb lg" glass type="button" [attr.aria-label]="'drawer.open' | t" [attr.aria-expanded]="drawer.open()" (click)="drawer.show()">
+      <svg class="i" icon="menu"></svg>
+    </button>
+    <app-brand class="brand" [size]="40" />
+    <app-bell-button class="bell" />
+  </div>
+
+  <!-- Welcome, on the beige page: the campus drawn on the right, a navy shape rising to the top right -->
+  <header class="hero">
+    <span #mark class="mark" aria-hidden="true"></span>
+    <svg class="wave" viewBox="0 0 220 170" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M220 0H60c40 18 62 46 86 76 22 28 46 52 74 62Z" class="w1" />
+      <path d="M42 0c40 20 64 50 90 82 22 28 48 54 88 68" class="w2" />
+    </svg>
+    <span class="campus" aria-hidden="true"></span>
+    <div class="hello">
+      <h1>{{ 'home.welcome' | t }}<b>{{ displayName() }}</b></h1>
+      <p>{{ (isChair ? 'home.roleChair' : 'home.roleMember') | t }}</p>
+    </div>
+  </header>
+
+  <main class="home">
+    <!-- The deliberation, its progress and the quick actions -->
+    @if (sessions.current(); as s) {
+      <section class="delib" style="--k: 0">
+        <svg class="arc" viewBox="0 0 160 120" aria-hidden="true">
+          <path d="M160 0v120C140 70 110 30 40 0Z" class="a1" />
+          <path d="M150 120C130 74 100 34 26 0" class="a2" />
+        </svg>
+        <button type="button" class="dh" (click)="drawer.show()" [attr.aria-label]="'home.changeSession' | t">
+          <span class="tg">{{ s.tag }}</span>
+          <span class="tt"><b>{{ s.title }}</b><small>{{ s.academicYear }}</small></span>
+        </button>
+        <div class="big">
+          <p><b>{{ s.undecidedFiles }}</b>{{ 'home.leftToDecide' | t }}</p>
+          <span class="done" [attr.aria-label]="'home.decided' | t: { done: s.decisionsRecorded, total: s.decisionsRecorded + s.undecidedFiles }">
+            <svg class="i" icon="check-circle"></svg>{{ 'home.decidedShort' | t: { done: s.decisionsRecorded, total: s.decisionsRecorded + s.undecidedFiles } }}
+          </span>
+        </div>
+        <nav class="qa" [attr.aria-label]="'home.quick' | t">
+          @for (c of quick; track c.key; let i = $index) {
+            <a [routerLink]="['/screen', c.key]" [style.--k]="i">
+              <svg class="i" [icon]="c.icon"></svg>
+              <span>{{ 'screen.' + c.key + '.title' | t }}</span>
+            </a>
+          }
+        </nav>
+      </section>
+    }
+
+    <!-- Files to decide: the next ones only -->
+    <section class="sec" style="--k: 1">
+      <div class="sh">
+        <h2><svg class="i" icon="folder"></svg>{{ 'home.filesTitle' | t }}</h2>
+        <a routerLink="/tabs/files">{{ 'home.viewAll' | t }}<svg class="i" icon="arrow-r"></svg></a>
+      </div>
+      @for (f of next(); track f.id; let i = $index) {
+        <article class="fc" [style.--j]="i">
+          <button type="button" class="fm file" (click)="open(f)">
+            <span class="av">{{ initialsOf(f.fullName) }}</span>
+            <span class="tx"><strong>{{ f.fullName.split(' ')[0] }}</strong><small>{{ 'home.credits' | t: { n: f.annualCredits, total: f.totalCredits } }}</small></span>
+            <span class="rv">{{ 'home.review' | t }}</span>
+            <svg class="i chev" icon="chevr"></svg>
+          </button>
+          <div class="ff">
+            <span><svg class="i" icon="cap"></svg>{{ 'home.record' | t }}</span>
+            <button type="button" (click)="open(f)">{{ 'home.reviewFile' | t }}<svg class="i" icon="arrow-r"></svg></button>
+          </div>
+        </article>
+      } @empty {
+        <p class="empty">{{ 'home.noFiles' | t }}</p>
+      }
+    </section>
+
+    <!-- Jury Chair: two lines only -->
+    @if (isChair) {
+      <section class="sec" style="--k: 2">
+        <div class="sh"><h2><svg class="i" icon="shield"></svg>{{ 'home.chairOnly' | t }}</h2></div>
+        <div class="box">
+          <a class="row prm" routerLink="/parameters">
+            <svg class="i lead" icon="sliders"></svg>
+            <span class="tx"><strong>{{ 'params.title' | t }}</strong></span>
+            <em class="lk" [class.open]="parametersOpen()">{{ (parametersOpen() ? 'params.unlocked' : 'params.locked') | t }}</em>
+            <svg class="i chev" icon="chevr"></svg>
+          </a>
+          <a class="row final" routerLink="/tabs/validation">
+            <svg class="i lead" icon="check-circle"></svg>
+            <span class="tx"><strong>{{ 'home.final' | t }}</strong></span>
+            <svg class="i chev" icon="chevr"></svg>
+          </a>
+        </div>
+      </section>
+    }
+  </main>
+</ion-content>
+
+<!-- A file, in a sheet that rises from the bottom -->
+<app-sheet [open]="!!picked()" [label]="sheetFile()?.fullName ?? ''" [closeLabel]="'common.close' | t" (closed)="closeSheet()">
+  @if (sheetFile(); as f) {
+    <div class="fs">
+      <div class="fh">
+        <span class="av">{{ initialsOf(f.fullName) }}</span>
+        <span class="tx"><strong>{{ f.fullName }}</strong><small>{{ f.studentId }}</small></span>
+        <span class="st" [style.--c]="colors[f.proposal]">{{ 'state.' + f.proposal | t }}</span>
+      </div>
+      <div class="cr">
+        <p><b>{{ f.annualCredits }}</b> / {{ f.totalCredits }} {{ 'file.credits' | t }}</p>
+        <span class="meter">
+          <i [style.width.%]="(f.annualCredits / f.totalCredits) * 100"></i>
+          <em [style.left.%]="(threshold / f.totalCredits) * 100"></em>
+        </span>
+        <small>{{ shortText(f) }}</small>
+      </div>
+      <dl>
+        <div><dt>{{ 'file.proposal' | t }}</dt><dd>{{ 'state.' + f.proposal | t }}</dd></div>
+        <div><dt>{{ 'file.case' | t }}</dt><dd>{{ 'home.filter.' + f.kind | t }}</dd></div>
+      </dl>
+      <button class="cta" type="button" (click)="record()">{{ 'file.record' | t }}</button>
+      <button class="ghost" type="button" (click)="closeSheet()">{{ 'common.close' | t }}</button>
+    </div>
+  }
+</app-sheet>

@@ -1,0 +1,19 @@
+<header class="page-head rise" style="--i: 0">
+  <div>
+    @if (back() || readOnly()) {
+      <p class="eyebrow">
+        @if (back()) {
+          <a [routerLink]="back()"><app-icon name="chev-l" />{{ backLabel() | t }}</a>
+        }
+        @if (readOnly()) {
+          <span class="chip"><app-icon name="eye" />{{ 'common.readOnly' | t }}</span>
+        }
+      </p>
+    }
+    <h1>{{ title() | t }}</h1>
+    @if (subtitle()) {
+      <p class="sub">{{ subtitle() | t }}</p>
+    }
+  </div>
+  <div class="actions"><ng-content /></div>
+</header>

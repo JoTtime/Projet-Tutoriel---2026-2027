@@ -1,0 +1,102 @@
+@if (data(); as d) {
+  <header class="dh rise" style="--i: 0">
+    <div>
+      <p class="eyebrow">{{ d.schools.length }} {{ 'admin.schools' | t }} · {{ d.academicYear }}</p>
+      <h1>{{ 'admin.title' | t }}</h1>
+    </div>
+    <div class="acts">
+      <a class="btn" routerLink="/administration/users"><app-icon name="up" />{{ 'admin.importUsers' | t }}</a>
+      <a class="btn p" routerLink="/administration/users"><app-icon name="uplus" />{{ 'admin.addUser' | t }}</a>
+    </div>
+  </header>
+
+  <!-- Key figures as bento tiles, each with what it counts -->
+  <div class="bento">
+    <a class="tile t-blue w2 rise" style="--i: 1" routerLink="/administration/users">
+      <div class="th"><span class="ti"><app-icon name="users" /></span>{{ 'admin.kpi.accounts' | t }}<app-icon class="go" name="arr" /></div>
+      <p class="big" [countUp]="d.usersTotal"></p>
+      <p class="ctx">{{ 'admin.kpi.accountsCtx' | t: { schools: d.schools.length, off: d.deactivated } }}</p>
+      <span class="deco" aria-hidden="true"><app-icon name="users" /></span>
+    </a>
+    <a class="tile t-amber rise" style="--i: 2" routerLink="/administration/users">
+      <div class="th"><span class="ti"><app-icon name="mail" /></span>{{ 'admin.pending' | t }}</div>
+      <p class="big" [countUp]="d.neverSignedIn"></p>
+      <p class="ctx">{{ 'admin.pendingText' | t }}</p>
+    </a>
+    <a class="tile t-teal rise" style="--i: 3" routerLink="/administration/passing-rules">
+      <div class="th"><span class="ti"><app-icon name="sliders" /></span>{{ 'admin.kpi.rules' | t }}</div>
+      <p class="big" [countUp]="d.activeRules"></p>
+      <p class="ctx">{{ 'admin.kpi.rulesHint' | t }}</p>
+    </a>
+  </div>
+
+  <div class="two">
+    <section class="sec-card rise" style="--i: 2">
+      <div class="sec-head">
+        <div><h2>{{ 'admin.users' | t }}</h2><p>{{ 'admin.usersLead' | t }}</p></div>
+        <a class="lk" routerLink="/administration/users">{{ 'admin.manage' | t }} <app-icon name="arr" /></a>
+      </div>
+      <div class="sec-body">
+      <div class="role-tiles">
+          @for (r of roles(); track r.role) {
+            <div class="rt" [style.--c]="r.color">
+              <b [countUp]="r.count"></b>
+              <span>{{ r.key | t }}</span>
+            </div>
+          }
+        </div>
+        @if (d.deactivated > 0) {
+          <p class="foot">{{ 'admin.deactivated' | t: { count: d.deactivated } }}</p>
+        }
+      </div>
+    </section>
+
+    <section class="sec-card rise" style="--i: 3">
+      <div class="sec-head">
+        <div><h2>{{ 'admin.setup' | t }}</h2><p>{{ 'admin.setupLead' | t }}</p></div>
+        <span class="chip blue">{{ setupDone() }} / {{ d.setup.length }}</span>
+      </div>
+      <div class="sec-body">
+      <ul class="checks">
+        @for (s of d.setup; track s.key) {
+          <li [class.todo]="!s.done">
+            <span class="cb"><app-icon [name]="s.done ? 'ok' : 'warn'" /></span>
+            <span class="t">{{ s.key | t }}</span>
+            <em>{{ s.detail }}</em>
+          </li>
+        }
+      </ul>
+      </div>
+    </section>
+  </div>
+
+  <!-- Recent changes, as a table -->
+  <section class="sec-card rise" style="--i: 4">
+    <div class="sec-head">
+      <div><h2>{{ 'admin.recent' | t }}</h2><p>{{ 'admin.recentLead' | t }}</p></div>
+      <a class="lk" routerLink="/audit">{{ 'admin.allActivity' | t }} <app-icon name="arr" /></a>
+    </div>
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th>{{ 'audit.col.when' | t }}</th>
+            <th>{{ 'audit.col.by' | t }}</th>
+            <th>{{ 'audit.col.action' | t }}</th>
+            <th>{{ 'audit.col.object' | t }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (e of d.recent; track e.at) {
+            <tr>
+              <td class="muted">{{ ago(e) }}</td>
+              <td>{{ e.actor }}</td>
+              <td><span class="chip"><app-icon [name]="icons[e.action] ?? 'hist'" />{{ e.action | t }}</span></td>
+              <td><strong>{{ e.object }}</strong>@if (e.reason) {<small>{{ e.reason }}</small>}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}

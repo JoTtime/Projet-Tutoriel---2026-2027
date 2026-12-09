@@ -1,0 +1,15 @@
+# Avoid CRLF problems between Windows and CI
+* text=auto
+*.sh   text eol=lf
+*.sql  text eol=lf
+*.yml  text eol=lf
+*.yaml text eol=lf
+*.java text eol=lf
+*.ts   text eol=lf
+*.html text eol=lf
+*.scss text eol=lf
+*.json text eol=lf
+*.properties text eol=lf
+mvnw   text eol=lf
+*.cmd  text eol=crlf
+*.ps1  text eol=crlf

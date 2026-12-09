@@ -1,0 +1,138 @@
+<header class="top" #topBar [style.backdrop-filter]="glass()" [style.-webkit-backdrop-filter]="glass()">
+  @if (workspace(); as ws) {
+    <div class="ses">
+      <em>{{ ws.tag }}</em>
+      <div><small>{{ 'shell.workspace' | t }}</small><b>{{ ws.label | t }}</b></div>
+      <span>{{ session()?.academicYear }} <app-icon name="cd" /></span>
+    </div>
+  } @else if (roleSpace; as rs) {
+    <div class="ses">
+      <em>{{ rs.tag }}</em>
+      <div><small>{{ 'shell.workspace' | t }}</small><b>{{ rs.label | t }}</b></div>
+      <span>{{ session()?.academicYear }}</span>
+    </div>
+  } @else if (session(); as s) {
+    <div class="ses">
+      <em>{{ s.tag }}</em>
+      <div><small>{{ 'shell.currentSession' | t }}</small><b>{{ s.programme }}, {{ s.level }}</b></div>
+      <span>{{ s.academicYear }} <app-icon name="cd" /></span>
+    </div>
+  }
+
+  <div class="usr">
+    <app-notification-bell />
+
+    <div class="menu-anchor">
+      <button type="button" class="ico" [attr.aria-label]="'shell.help' | t" [attr.aria-expanded]="helpOpen()" (click)="toggleHelp()">
+        <app-icon name="help" />
+      </button>
+      @if (helpOpen()) {
+        <div class="pop help" role="dialog" [attr.aria-label]="'shell.help' | t">
+          <b>{{ 'shell.helpTitle' | t }}</b>
+          <p>{{ 'shell.helpText' | t }}</p>
+        </div>
+      }
+    </div>
+
+    <div class="menu-anchor">
+      <button type="button" class="av" [attr.aria-expanded]="userMenuOpen()" aria-haspopup="menu" (click)="toggleUserMenu()">
+        <i>{{ initials }}</i>
+        <span><b>{{ fullName }}</b><small>{{ roleKey | t }}</small></span>
+        <app-icon name="cd" />
+      </button>
+      @if (userMenuOpen()) {
+        <div class="pop user" role="menu">
+          <div class="who">
+            <i>{{ initials }}</i>
+            <span><b>{{ fullName }}</b><small>{{ email }} · {{ roleKey | t }}</small></span>
+          </div>
+          <p class="lbl">{{ 'shell.appearance' | t }}</p>
+          <div class="seg" role="radiogroup" [attr.aria-label]="'shell.appearance' | t">
+            @for (t of themes; track t.value) {
+              <button
+                type="button"
+                role="radio"
+                [attr.aria-checked]="theme.choice() === t.value"
+                [class.on]="theme.choice() === t.value"
+                (click)="theme.switchTo(t.value, $event)"
+              >
+                <app-icon [name]="t.icon" />{{ t.label | t }}
+              </button>
+            }
+          </div>
+          <p class="lbl">{{ 'shell.language' | t }}</p>
+          <div class="seg lang" role="radiogroup" [attr.aria-label]="'shell.language' | t">
+            @for (l of languages; track l.value) {
+              <button
+                type="button"
+                role="radio"
+                [attr.aria-checked]="i18n.lang() === l.value"
+                [class.on]="i18n.lang() === l.value"
+                (click)="i18n.use(l.value)"
+              >
+                {{ l.label }}
+              </button>
+            }
+          </div>
+          <button type="button" class="out" role="menuitem" (click)="logout()"><app-icon name="out" />{{ 'shell.signOut' | t }}</button>
+        </div>
+      }
+    </div>
+  </div>
+</header>
+
+<nav class="side" #side [class.wide]="!collapsed()" [attr.aria-label]="'shell.mainNav' | t">
+  <a class="brand" routerLink="/" [attr.aria-label]="'shell.homeAria' | t">
+    <img src="assets/images/iusj-badge.png" alt="Institut Universitaire Saint Jean" width="52" height="52" /><span class="lb">Delibero</span>
+  </a>
+  <span class="ind" aria-hidden="true"></span>
+  @for (group of groups; track group.section) {
+    <p class="sec">{{ group.section | t }}</p>
+    @for (item of group.items; track item.path) {
+      <a
+        [routerLink]="item.path"
+        routerLinkActive="on"
+        [routerLinkActiveOptions]="{ exact: !!item.exact }"
+        #rla="routerLinkActive"
+        [attr.aria-current]="rla.isActive ? 'page' : null"
+        [attr.aria-label]="item.label | t"
+      >
+        <app-icon [name]="item.icon" /><span class="lb">{{ item.label | t }}</span><span class="tip">{{ item.label | t }}</span>
+      </a>
+    }
+  }
+
+  <div class="foot">
+    @for (item of bottomItems; track item.path) {
+      <a [routerLink]="item.path" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: !!item.exact }" [attr.aria-label]="item.label | t">
+        <app-icon [name]="item.icon" /><span class="lb">{{ item.label | t }}</span><span class="tip">{{ item.label | t }}</span>
+      </a>
+    }
+    <button
+      type="button"
+      class="mode"
+      role="switch"
+      [attr.aria-checked]="theme.isDark()"
+      [attr.aria-label]="'shell.darkMode' | t"
+      (click)="theme.switchTo(theme.isDark() ? 'light' : 'dark', $event)"
+    >
+      <app-icon [name]="theme.isDark() ? 'moon' : 'sun'" /><span class="lb">{{ 'shell.darkMode' | t }}</span>
+      <span class="sw" aria-hidden="true"><i></i></span>
+    </button>
+    <button
+      type="button"
+      class="fold"
+      [attr.aria-label]="(collapsed() ? 'shell.expand' : 'shell.collapse') | t"
+      [attr.aria-expanded]="!collapsed()"
+      (click)="toggleSidebar()"
+    >
+      <app-icon name="panel" /><span class="lb">{{ 'shell.collapse' | t }}</span>
+    </button>
+  </div>
+</nav>
+
+<main>
+  <div class="wrap">
+    <router-outlet />
+  </div>
+</main>

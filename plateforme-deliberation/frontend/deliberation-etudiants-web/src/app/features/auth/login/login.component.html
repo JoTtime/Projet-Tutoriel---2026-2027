@@ -1,0 +1,315 @@
+<div class="page">
+  <section class="left">
+    <div class="brand">
+      <div class="top">
+        <img src="assets/images/iusj-badge.png" alt="Institut Universitaire Saint Jean" width="72" height="72" />
+        <span class="logo">Delibero</span>
+      </div>
+      <p class="school">{{ 'login.schools' | t }}</p>
+    </div>
+
+    <div class="mid">
+      <h1>{{ 'login.heroTitle' | t }} <span>{{ 'login.heroAccent' | t }}</span></h1>
+    </div>
+
+    <!-- What the platform produces: a student's credits against the threshold, and the signed PV -->
+    <div class="demo" aria-hidden="true">
+      <div class="pv">
+        <b>Procès-verbal de délibération</b>
+        <i>ADMIS</i><i>ADMIS</i><i>AJOURNÉ</i><i>ADMIS APRÈS RATTRAPAGE</i><i>ADMIS</i><i>BLOQUÉ POUR DETTE</i>
+        <span class="stamp">PV<br />SIGNÉ</span>
+      </div>
+      <div class="mark">
+        <div class="hd">
+          <div><strong>Abega Mballa Aurélie Pascaline</strong><small>SJI2501-018 · Engineering, Level 1</small></div>
+          <span class="badge"><app-icon name="ok" />{{ 'login.demoBadge' | t }}</span>
+        </div>
+        <div class="sc"><i class="ticks"></i><i class="bandm"></i><i class="ln"></i><i class="dot"></i><span class="t42">42</span><span class="t45">45</span></div>
+        <p class="hist"><app-icon name="hist" />{{ 'login.demoHistory' | t }}</p>
+      </div>
+    </div>
+
+    <div class="pts">
+      <div><b>{{ 'login.pt1' | t }}</b></div>
+      <div><b>{{ 'login.pt2' | t }}</b></div>
+      <div><b>{{ 'login.pt3' | t }}</b></div>
+    </div>
+  </section>
+
+  <section class="right">
+    <div class="hang">
+      <svg class="lanyard" viewBox="0 0 110 150" aria-hidden="true">
+        <path d="M2 0h34l22 112H44z" fill="#2848d0" />
+        <path d="M108 0H74L52 112h14z" fill="#1b2a5c" />
+        <rect x="42" y="104" width="26" height="22" rx="4" fill="#c9d3f5" />
+        <rect x="36" y="124" width="38" height="9" rx="4" fill="#dfe4f7" />
+      </svg>
+      <main class="panel" [class.shake]="shake()" (animationend)="shake.set(false)">
+        <div class="card-head">
+          <p class="logo">Delibero</p>
+        </div>
+
+        @switch (view()) {
+          @case ('signin') {
+            <div class="view">
+              <h2>{{ 'login.title' | t }}</h2>
+
+              <button class="google" type="button" [disabled]="loading()" (click)="continueWithGoogle()">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.7z" />
+                  <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24z" />
+                  <path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.3a12 12 0 0 0 0 10.8l4-3.1z" />
+                  <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z" />
+                </svg>
+                {{ 'login.google' | t }}
+              </button>
+
+              <p class="or"><span>{{ 'login.or' | t }}</span></p>
+
+              <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+                <div class="f" [class.bad]="invalid(form.controls.email)" [class.ok]="emailOk()">
+                  <label for="u">{{ 'login.email' | t }}</label>
+                  <div class="in">
+                    <app-icon name="mail" />
+                    <input
+                      id="u"
+                      type="email"
+                      formControlName="email"
+                      placeholder="name@saintjean.cm"
+                      autocomplete="username"
+                      autocapitalize="none"
+                      spellcheck="false"
+                      [attr.aria-invalid]="invalid(form.controls.email)"
+                      aria-describedby="u-err"
+                    />
+                    <span class="tick" aria-hidden="true"><app-icon name="ok" /></span>
+                  </div>
+                  @if (invalid(form.controls.email)) {
+                    <p class="fe" id="u-err">{{ 'login.emailError' | t }}</p>
+                  }
+                </div>
+
+                <div class="f" [class.bad]="invalid(form.controls.password)">
+                  <label for="p">
+                    {{ 'login.password' | t }}
+                    <a href="#forgot" (click)="$event.preventDefault(); openForgot()">{{ 'login.forgot' | t }}</a>
+                  </label>
+                  <div class="in">
+                    <app-icon name="lock" />
+                    <input
+                      id="p"
+                      [type]="showPassword() ? 'text' : 'password'"
+                      formControlName="password"
+                      [placeholder]="'login.passwordPlaceholder' | t"
+                      autocomplete="current-password"
+                      [attr.aria-invalid]="invalid(form.controls.password)"
+                      aria-describedby="p-err"
+                    />
+                    <button
+                      class="eye"
+                      type="button"
+                      [attr.aria-label]="(showPassword() ? 'login.hidePassword' : 'login.showPassword') | t"
+                      (click)="showPassword.set(!showPassword())"
+                    >
+                      <app-icon [name]="showPassword() ? 'eye-off' : 'eye'" />
+                    </button>
+                  </div>
+                  @if (invalid(form.controls.password)) {
+                    <p class="fe" id="p-err">{{ 'login.passwordError' | t }}</p>
+                  }
+                </div>
+
+                <label class="remember">
+                  <input type="checkbox" [checked]="remember()" (change)="remember.set(!remember())" />
+                  <span class="box" aria-hidden="true"><app-icon name="ok" /></span>
+                  {{ 'login.remember' | t }}
+                </label>
+
+                @if (errorKey()) {
+                  <p class="err" role="alert">{{ errorKey() | t }}</p>
+                }
+
+                <button
+                  class="go"
+                  type="submit"
+                  [class.ready]="canSignIn()"
+                  [class.busy]="loading()"
+                  [class.done]="done()"
+                  [disabled]="loading() || done()"
+                  [attr.aria-busy]="loading()"
+                >
+                  <span class="lbl">{{ 'login.submit' | t }} <app-icon name="arr" /></span>
+                  <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                  <span class="ck" aria-hidden="true"><app-icon name="ok" /></span>
+                  @if (loading()) {
+                    <span class="sr">{{ 'login.signingIn' | t }}</span>
+                  }
+                </button>
+              </form>
+            </div>
+          }
+
+          @case ('forgot') {
+            <div class="view">
+              <div class="steps" aria-hidden="true"><i class="on"></i><i [class.on]="resetSent()"></i><i></i></div>
+              @if (!resetSent()) {
+                <h2>{{ 'login.reset.title' | t }}</h2>
+                <p class="hint">{{ 'login.reset.hint' | t }}</p>
+                <form [formGroup]="resetForm" (ngSubmit)="sendReset()" novalidate>
+                  <div class="f" [class.bad]="invalid(resetForm.controls.email)" [class.ok]="resetEmailOk()">
+                    <label for="re">{{ 'login.email' | t }}</label>
+                    <div class="in">
+                      <app-icon name="mail" />
+                      <input
+                        id="re"
+                        type="email"
+                        formControlName="email"
+                        placeholder="name@saintjean.cm"
+                        autocomplete="username"
+                        autocapitalize="none"
+                        spellcheck="false"
+                      />
+                      <span class="tick" aria-hidden="true"><app-icon name="ok" /></span>
+                    </div>
+                    @if (invalid(resetForm.controls.email)) {
+                      <p class="fe">{{ 'login.emailError' | t }}</p>
+                    }
+                  </div>
+                  <button class="go" type="submit" [class.ready]="resetEmailOk()" [class.busy]="loading()" [disabled]="loading()">
+                    <span class="lbl">{{ 'login.reset.submit' | t }}</span>
+                    <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                  </button>
+                </form>
+              } @else {
+                <div class="sent" role="status">
+                  <svg class="env" viewBox="0 0 120 96" aria-hidden="true">
+                    <path class="back" d="M8 38 60 4l52 34v50a6 6 0 0 1-6 6H14a6 6 0 0 1-6-6z" />
+                    <g class="sheet">
+                      <rect x="24" y="14" width="72" height="56" rx="5" />
+                      <path d="M34 30h40M34 40h52M34 50h30" />
+                    </g>
+                    <path class="front" d="M8 38l52 34 52-34v50a6 6 0 0 1-6 6H14a6 6 0 0 1-6-6z" />
+                  </svg>
+                  <h2>{{ 'login.reset.checkTitle' | t }}</h2>
+                  <p class="hint">{{ 'login.reset.checkText' | t }} <b>{{ masked(resetForm.controls.email.value) }}</b></p>
+                  <ul class="facts">
+                    <li><app-icon name="clock" />{{ 'login.reset.expires' | t }}</li>
+                    <li><app-icon name="mail" />{{ 'login.reset.spam' | t }}</li>
+                  </ul>
+                  <button class="resend" type="button" [disabled]="resendIn() > 0" (click)="resend()">
+                    @if (resendIn() > 0) {
+                      {{ 'login.reset.resendIn' | t: { s: resendIn() } }}
+                    } @else {
+                      {{ 'login.reset.resend' | t }}
+                    }
+                  </button>
+                </div>
+              }
+              <button class="back" type="button" (click)="backToSignIn()"><app-icon name="chev-l" />{{ 'login.reset.back' | t }}</button>
+            </div>
+          }
+
+          @case ('change') {
+            <div class="view">
+              <div class="steps" aria-hidden="true"><i class="on"></i><i class="on"></i><i [class.on]="done()"></i></div>
+              @if (!done()) {
+                <h2>{{ 'login.change.title' | t }}</h2>
+                <p class="hint">{{ 'login.change.hint' | t }}</p>
+                <form [formGroup]="changeForm" (ngSubmit)="saveNewPassword()" novalidate>
+                  <div class="f" [class.bad]="invalid(changeForm.controls.newPassword)">
+                    <label for="np">{{ 'login.change.new' | t }}</label>
+                    <div class="in">
+                      <app-icon name="lock" />
+                      <input id="np" [type]="showPassword() ? 'text' : 'password'" formControlName="newPassword" autocomplete="new-password" />
+                      <button
+                        class="eye"
+                        type="button"
+                        [attr.aria-label]="(showPassword() ? 'login.hidePassword' : 'login.showPassword') | t"
+                        (click)="showPassword.set(!showPassword())"
+                      >
+                        <app-icon [name]="showPassword() ? 'eye-off' : 'eye'" />
+                      </button>
+                    </div>
+                    <div class="meter" [attr.data-s]="strength()" aria-hidden="true">
+                      <i></i><i></i><i></i><i></i><span>{{ strengthKey() ? (strengthKey() | t) : '' }}</span>
+                    </div>
+                    <ul class="rules">
+                      @for (r of rules(); track r.key) {
+                        <li [class.ok]="r.ok"><span class="rb"><app-icon name="ok" /></span>{{ r.key | t: { n: 10 } }}</li>
+                      }
+                    </ul>
+                  </div>
+                  <div class="f" [class.bad]="mismatch()" [class.ok]="passwordsMatch()">
+                    <label for="cp">{{ 'login.change.confirm' | t }}</label>
+                    <div class="in">
+                      <app-icon name="lock" />
+                      <input id="cp" [type]="showPassword() ? 'text' : 'password'" formControlName="confirm" autocomplete="new-password" />
+                      <span class="tick" aria-hidden="true"><app-icon name="ok" /></span>
+                    </div>
+                    @if (mismatch()) {
+                      <p class="fe">{{ 'login.change.mismatch' | t }}</p>
+                    } @else if (passwordsMatch()) {
+                      <p class="fm">{{ 'login.change.match' | t }}</p>
+                    }
+                  </div>
+                  @if (errorKey()) {
+                    <p class="err" role="alert">{{ errorKey() | t }}</p>
+                  }
+                  <button
+                    class="go"
+                    type="submit"
+                    [class.ready]="rules()[0].ok && passwordsMatch()"
+                    [class.busy]="loading()"
+                    [disabled]="loading()"
+                  >
+                    <span class="lbl">{{ 'login.change.submit' | t }}</span>
+                    <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                  </button>
+                </form>
+              } @else {
+                <div class="success" role="status">
+                  <span class="big"><app-icon name="ok" /></span>
+                  <h2>{{ 'login.change.doneTitle' | t }}</h2>
+                  <p class="hint">{{ 'login.change.doneText' | t }}</p>
+                </div>
+              }
+              @if (!done()) {
+                <button class="back" type="button" (click)="backToSignIn()"><app-icon name="chev-l" />{{ 'login.reset.back' | t }}</button>
+              }
+            </div>
+          }
+        }
+
+
+      </main>
+    </div>
+  </section>
+</div>
+
+@if (pickerOpen()) {
+  <div class="scrim" (click)="pickerOpen.set(false)"></div>
+  <div class="picker" role="dialog" aria-modal="true" [attr.aria-label]="'login.pickerTitle' | t">
+    <p class="gh">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.7z" />
+        <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24z" />
+        <path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.3a12 12 0 0 0 0 10.8l4-3.1z" />
+        <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z" />
+      </svg>
+      {{ 'login.pickerHead' | t }}
+    </p>
+    <h3>{{ 'login.pickerTitle' | t }}</h3>
+    <p class="ps">{{ 'login.pickerSub' | t }}</p>
+    <ul>
+      @for (u of mockAccounts; track u.email) {
+        <li>
+          <button type="button" (click)="pickAccount(u.email)">
+            <i>{{ u.firstName[0] }}{{ u.lastName[0] }}</i>
+            <span><b>{{ u.firstName }} {{ u.lastName }}</b>{{ u.email }}</span>
+          </button>
+        </li>
+      }
+    </ul>
+    <p class="demo">{{ 'login.pickerDemo' | t }}</p>
+  </div>
+}

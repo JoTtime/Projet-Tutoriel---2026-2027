@@ -1,0 +1,15 @@
+# Angular / Ionic build output (webDir of Capacitor)
+/www
+/.angular
+/node_modules
+/coverage
+/out-tsc
+
+# Android build output (the android/ project itself is kept)
+/android/app/build
+/android/build
+/android/.gradle
+/android/local.properties
+/android/app/release
+*.keystore
+*.jks

@@ -1,0 +1,127 @@
+/*
+ * Delibero design tokens, shared by the web app (deliberation-etudiants-web)
+ * and the jury mobile app (deliberation-jury-mobile). Both apps reference this
+ * file from their angular.json "styles" array, so a change here reaches both.
+ *
+ * Light values come from the mock-ups (docs/design/Deliberation platform design.zip).
+ * Dark values follow the IntelliJ New UI dark greys, with the same blue accent.
+ * Decision-state colours come from the correction brief (design document, Table 9).
+ *
+ * Theme switch: data-theme="light" | "dark" on <html>. Without the attribute the
+ * light theme applies.
+ */
+
+:root {
+  /* Typography */
+  /* One family everywhere (titles only change weight and size). */
+  --font-text: 'Figtree', 'Segoe UI', system-ui, sans-serif;
+  --font-title: var(--font-text);
+
+  /* Motion: slow and smooth, as in the reference video (Oasel dashboard). */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --dur-fast: 280ms;
+  --dur: 600ms;
+  --dur-slow: 900ms;
+
+  /* Veil over photos: a light navy wash in the light theme (see the dark theme below). */
+  --photo-veil: linear-gradient(to top, rgba(20, 33, 79, 0.62) 0%, rgba(20, 33, 79, 0.3) 45%, rgba(20, 33, 79, 0.1) 100%);
+  --photo-side: linear-gradient(to right, rgba(20, 33, 79, 0.55) 0%, rgba(20, 33, 79, 0.12) 55%, rgba(20, 33, 79, 0) 100%);
+
+  /* Brand */
+  --navy: #1f2a78;
+  --blue: #2848d0;
+  --blue-deep: #1f3aa8;
+  /* 'sand' tones are light blue since 9 Dec 2026 (the whole app moved from beige to light blue) */
+  --sand: #e3e8f4;
+  --ink: #14214f;
+
+  /* Surfaces and text (light) */
+  /* light blue page and white cards (user's choice, 9 Dec 2026; was beige) */
+  --bg: #f4f6fc;
+  --surface: #ffffff;
+  --surface-2: #f7f8fc;
+  --text: #1a2456;
+  --muted: #5d6a8f;
+  --line: #e3e7f1;
+  --line-soft: #eceff7;
+  --field-line: #d3d9e8;
+  --placeholder: #8c97b8;
+  --table-head: #f2f4fa;
+  --blue-soft: #e2e8fb;
+  --blue-text: #2848d0;
+  --amber: #f2b705;
+  --amber-soft: #fff1c2;
+  --amber-ink: #8a6400;
+  --red: #d9363e;
+  --green: #007a55;
+  --danger: #c8161d;
+  --danger-soft: #fde6e6;
+  --teal: #007a55;
+  --teal-soft: #dcf1e8;
+  --teal-ink: #00664a;
+  --sand-surface-1: #eaeef8;
+  --sand-surface-2: #dde3f2;
+  --hero-text-accent: #aebffa;
+
+  /* Decision states (DecisionState codes of the analysis) */
+  --state-admis: #007a55;
+  --state-admis-apres-rattrapage: #2c9a6f;
+  --state-sous-condition: #e0a800;
+  --state-a-deliberer: #2848d0;
+  --state-ajourne: #d9363e;
+  --state-bloque-pour-dette: #c8161d;
+
+  /* Shape and depth */
+  --radius-sm: 10px;
+  --radius: 14px;
+  --radius-card: 16px;
+  --radius-hero: 20px;
+  --shadow-card: 0 1px 2px rgba(27, 42, 92, 0.04), 0 8px 20px -14px rgba(27, 42, 92, 0.18);
+  --shadow-float: 0 18px 40px -18px rgba(27, 42, 92, 0.28);
+  --card-border: rgba(27, 42, 92, 0.07);
+  --focus: 2px solid var(--blue);
+
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --photo-veil: linear-gradient(to top, rgba(10, 10, 12, 0.78) 0%, rgba(10, 10, 12, 0.42) 50%, rgba(10, 10, 12, 0.18) 100%);
+  --photo-side: linear-gradient(to right, rgba(10, 10, 12, 0.6) 0%, rgba(10, 10, 12, 0.15) 55%, rgba(10, 10, 12, 0) 100%);
+  --bg: #1e1f22;
+  --surface: #2b2d30;
+  --surface-2: #323438;
+  --text: #dfe1e5;
+  --ink: #dfe1e5;
+  --muted: #a8acb4;
+  --line: #393b40;
+  --line-soft: #34363a;
+  --field-line: #4e5157;
+  --placeholder: #868a91;
+  --table-head: #323438;
+  --blue-soft: #283554;
+  --blue-text: #8fa6f5;
+  --amber-soft: #3e3522;
+  --amber-ink: #f2c55c;
+  --danger-soft: #47292b;
+  --teal-soft: #22393a;
+  --teal-ink: #7fd1c3;
+  --sand: #3a352c;
+  --sand-surface-1: #35322c;
+  --sand-surface-2: #2e2b26;
+  --shadow-card: 0 12px 22px -14px rgba(0, 0, 0, 0.75);
+  --shadow-float: 0 28px 70px -26px rgba(0, 0, 0, 0.8);
+  --card-border: rgba(255, 255, 255, 0.06);
+
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

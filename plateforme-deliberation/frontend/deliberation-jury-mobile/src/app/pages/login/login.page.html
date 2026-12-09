@@ -1,0 +1,189 @@
+<ion-content [fullscreen]="true">
+  <div class="app">
+    <section class="top">
+      <app-brand class="brand" [size]="34" />
+      <div class="ttl">
+        <h1>{{ 'login.title' | t }}</h1>
+        <p>{{ 'login.hint' | t }}</p>
+      </div>
+    </section>
+
+    <main class="sheet" [class.shake]="shake()" (animationend)="shake.set(false)">
+      <span class="grab" aria-hidden="true"></span>
+      @switch (view()) {
+        @case ('signin') {
+          <div class="view">
+            @if (expired()) {
+              <p class="info" role="status">{{ 'login.expired' | t }}</p>
+            }
+            <button class="google" type="button" [disabled]="loading()" (click)="continueWithGoogle()">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.7z" />
+                <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24z" />
+                <path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.3a12 12 0 0 0 0 10.8l4-3.1z" />
+                <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z" />
+              </svg>
+              {{ 'login.google' | t }}
+            </button>
+            <p class="or"><span>{{ 'login.or' | t }}</span></p>
+
+            <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+              <div class="f" [class.ok]="emailOk()" [class.bad]="invalid(form.controls.email)">
+                <svg class="i fi" icon="user"></svg>
+                <input
+                  id="u"
+                  type="email"
+                  inputmode="email"
+                  formControlName="email"
+                  [placeholder]="'login.email' | t"
+                  [attr.aria-label]="'login.email' | t"
+                  autocomplete="username"
+                  autocapitalize="none"
+                  autocorrect="off"
+                  spellcheck="false"
+                  enterkeyhint="next"
+                  [attr.aria-invalid]="invalid(form.controls.email)"
+                />
+                <span class="tick" aria-hidden="true"><svg class="i" icon="check"></svg></span>
+              </div>
+              @if (invalid(form.controls.email)) {
+                <p class="fe">{{ 'login.emailError' | t }}</p>
+              }
+
+              <div class="f" [class.bad]="invalid(form.controls.password)">
+                <svg class="i fi" icon="lock"></svg>
+                <input
+                  id="p"
+                  [type]="showPassword() ? 'text' : 'password'"
+                  formControlName="password"
+                  [placeholder]="'login.password' | t"
+                  [attr.aria-label]="'login.password' | t"
+                  autocomplete="current-password"
+                  enterkeyhint="go"
+                  [attr.aria-invalid]="invalid(form.controls.password)"
+                />
+                <button class="eye" type="button" [attr.aria-label]="(showPassword() ? 'login.hidePassword' : 'login.showPassword') | t" (click)="showPassword.set(!showPassword())">
+                  <svg class="i" [icon]="showPassword() ? 'eye-off' : 'eye'"></svg>
+                </button>
+              </div>
+              @if (invalid(form.controls.password)) {
+                <p class="fe">{{ 'login.passwordError' | t }}</p>
+              }
+
+              <button type="button" class="fg" (click)="openForgot()">{{ 'login.forgot' | t }}</button>
+
+              @if (errorKey()) {
+                <p class="srv" role="alert">{{ errorKey() | t }}</p>
+              }
+
+              <button class="go" type="submit" [class.ready]="canSignIn()" [class.busy]="loading()" [class.done]="done()" [disabled]="loading() || done()" [attr.aria-busy]="loading()">
+                <span class="lbl">{{ 'login.submit' | t }}</span>
+                <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="ck" aria-hidden="true"><svg class="i" icon="check"></svg></span>
+              </button>
+            </form>
+          </div>
+        }
+
+        @case ('forgot') {
+          <div class="view">
+            <button class="rb" type="button" [attr.aria-label]="'common.back' | t" (click)="backToSignIn()"><svg class="i" icon="chev"></svg></button>
+            @if (!resetSent()) {
+              <h2>{{ 'login.reset.title' | t }}</h2>
+              <p class="hint">{{ 'login.reset.hint' | t }}</p>
+              <form [formGroup]="resetForm" (ngSubmit)="sendReset()" novalidate>
+                <div class="f" [class.ok]="resetEmailOk()" [class.bad]="invalid(resetForm.controls.email)">
+                  <svg class="i fi" icon="user"></svg>
+                  <input id="re" type="email" inputmode="email" formControlName="email" [placeholder]="'login.email' | t" [attr.aria-label]="'login.email' | t" autocomplete="username" autocapitalize="none" spellcheck="false" />
+                  <span class="tick" aria-hidden="true"><svg class="i" icon="check"></svg></span>
+                </div>
+                <button class="go" type="submit" [class.ready]="resetEmailOk()" [class.busy]="loading()" [disabled]="loading()">
+                  <span class="lbl">{{ 'login.reset.submit' | t }}</span>
+                  <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                </button>
+              </form>
+            } @else {
+              <div class="sent" role="status">
+                <svg class="env" viewBox="0 0 120 96" aria-hidden="true">
+                  <path class="bk" d="M8 38 60 4l52 34v50a6 6 0 0 1-6 6H14a6 6 0 0 1-6-6z" />
+                  <g class="sheet2"><rect x="24" y="14" width="72" height="56" rx="5" /><path d="M34 30h40M34 40h52M34 50h30" /></g>
+                  <path class="fr" d="M8 38l52 34 52-34v50a6 6 0 0 1-6 6H14a6 6 0 0 1-6-6z" />
+                </svg>
+                <h2>{{ 'login.reset.checkTitle' | t }}</h2>
+                <p class="hint">{{ 'login.reset.checkText' | t }} <b>{{ masked(resetForm.controls.email.value) }}</b></p>
+                <ul class="facts">
+                  <li><svg class="i" icon="history"></svg>{{ 'login.reset.expires' | t }}</li>
+                  <li><svg class="i" icon="bell"></svg>{{ 'login.reset.spam' | t }}</li>
+                </ul>
+                <button class="resend" type="button" [disabled]="resendIn() > 0" (click)="resend()">
+                  @if (resendIn() > 0) {
+                    {{ 'login.reset.resendIn' | t: { s: resendIn() } }}
+                  } @else {
+                    {{ 'login.reset.resend' | t }}
+                  }
+                </button>
+              </div>
+            }
+          </div>
+        }
+
+        @case ('change') {
+          <div class="view">
+            <button class="rb" type="button" [attr.aria-label]="'common.back' | t" (click)="backToSignIn()"><svg class="i" icon="chev"></svg></button>
+            <h2>{{ 'login.change.title' | t }}</h2>
+            <p class="hint">{{ 'login.change.hint' | t }}</p>
+            <form [formGroup]="changeForm" (ngSubmit)="saveNewPassword()" novalidate>
+              <div class="f" [class.bad]="invalid(changeForm.controls.newPassword)">
+                <svg class="i fi" icon="lock"></svg>
+                <input id="np" [type]="showPassword() ? 'text' : 'password'" formControlName="newPassword" [placeholder]="'login.change.new' | t" [attr.aria-label]="'login.change.new' | t" autocomplete="new-password" />
+                <button class="eye" type="button" [attr.aria-label]="(showPassword() ? 'login.hidePassword' : 'login.showPassword') | t" (click)="showPassword.set(!showPassword())">
+                  <svg class="i" [icon]="showPassword() ? 'eye-off' : 'eye'"></svg>
+                </button>
+              </div>
+              <div class="f" [class.ok]="passwordsMatch()" [class.bad]="mismatch()">
+                <svg class="i fi" icon="lock"></svg>
+                <input id="cp" [type]="showPassword() ? 'text' : 'password'" formControlName="confirm" [placeholder]="'login.change.confirm' | t" [attr.aria-label]="'login.change.confirm' | t" autocomplete="new-password" />
+                <span class="tick" aria-hidden="true"><svg class="i" icon="check"></svg></span>
+              </div>
+              <ul class="rules">
+                @for (r of rules(); track r.key) {
+                  <li [class.ok]="r.ok"><span class="rb2"><svg class="i" icon="check"></svg></span>{{ r.key | t: { n: 10 } }}</li>
+                }
+              </ul>
+              @if (errorKey()) {
+                <p class="srv" role="alert">{{ errorKey() | t }}</p>
+              }
+              <button class="go" type="submit" [class.ready]="rules()[0].ok && passwordsMatch()" [class.busy]="loading()" [class.done]="done()" [disabled]="loading() || done()">
+                <span class="lbl">{{ 'login.change.submit' | t }}</span>
+                <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="ck" aria-hidden="true"><svg class="i" icon="check"></svg></span>
+              </button>
+            </form>
+          </div>
+        }
+      }
+
+      <p class="help">{{ 'login.help' | t }}</p>
+    </main>
+  </div>
+
+  @if (pickerOpen()) {
+    <div class="scrim" (click)="pickerOpen.set(false)"></div>
+    <div class="picker" role="dialog" aria-modal="true" [attr.aria-label]="'login.pickerTitle' | t">
+      <span class="grab" aria-hidden="true"></span>
+      <h3>{{ 'login.pickerTitle' | t }}</h3>
+      <p class="ps">{{ 'login.pickerSub' | t }}</p>
+      <ul>
+        @for (a of accounts; track a.email) {
+          <li>
+            <button type="button" (click)="pickAccount(a.email)">
+              <i>{{ a.fullName[0] }}{{ a.fullName.split(' ')[1]?.[0] }}</i>
+              <span><b>{{ a.fullName }}</b>{{ a.email }}</span>
+            </button>
+          </li>
+        }
+      </ul>
+      <p class="demo">{{ 'login.pickerDemo' | t }}</p>
+    </div>
+  }
+</ion-content>

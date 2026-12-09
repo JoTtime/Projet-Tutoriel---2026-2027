@@ -1,0 +1,40 @@
+<app-page-header title="ph.audit.title" subtitle="ph.audit.sub" [readOnly]="true">
+  <button type="button" class="btn" (click)="exportLog()"><app-icon name="dl" />{{ 'audit.dash.export' | t }}</button>
+</app-page-header>
+
+<section class="sec-card rise" style="--i: 1">
+  <div class="sec-head">
+    <div class="filters" role="group" [attr.aria-label]="'audit.col.action' | t">
+      @for (a of actions; track a) {
+        <button type="button" class="filter" [class.on]="action() === a" [attr.aria-pressed]="action() === a" (click)="action.set(a)">
+          {{ (a || 'audit.all') | t }} <b>{{ count(a) }}</b>
+        </button>
+      }
+    </div>
+  </div>
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th>{{ 'audit.col.when' | t }}</th>
+          <th>{{ 'audit.col.by' | t }}</th>
+          <th>{{ 'audit.col.action' | t }}</th>
+          <th>{{ 'audit.col.object' | t }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (e of events(); track e.at) {
+          <tr>
+            <td class="muted">{{ i18n.timeAgo(e.at) }}</td>
+            <td>{{ e.actor }}</td>
+            <td><span class="chip" [class.amber]="e.sensitive">{{ e.action | t }}</span></td>
+            <td><strong>{{ e.object }}</strong>@if (e.reason) {<small>{{ e.reason }}</small>}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <p class="sec-foot"><span>{{ 'audit.footer' | t }}</span><span>{{ 'audit.legend' | t }}</span></p>
+</section>
+
+<div class="toast" [class.on]="toast()" role="status"><app-icon name="lock" />{{ toast() }}</div>

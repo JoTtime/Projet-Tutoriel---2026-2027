@@ -1,0 +1,112 @@
+@if (data(); as d) {
+  <header class="dh rise" style="--i: 0">
+    <div>
+      <p class="eyebrow">{{ 'audit.dash.period' | t }}</p>
+      <h1>{{ 'audit.dash.title' | t }}</h1>
+    </div>
+    <div class="acts">
+      <a class="btn p" routerLink="/audit"><app-icon name="dl" />{{ 'audit.dash.export' | t }}</a>
+    </div>
+  </header>
+
+  <!-- Key figures as bento tiles, each with what it counts -->
+  <div class="bento">
+    <div class="tile t-blue w2 rise" style="--i: 1">
+      <div class="th"><span class="ti"><app-icon name="hist" /></span>{{ 'audit.dash.events' | t }}</div>
+      <p class="big" [countUp]="d.total"></p>
+      <p class="ctx">{{ 'audit.dash.eventsText' | t }}</p>
+      <svg class="spark" viewBox="0 0 30 100" preserveAspectRatio="none" aria-hidden="true">
+        <path class="sa" [attr.d]="chart().sparkArea" />
+        <path class="sl" [attr.d]="chart().spark" />
+      </svg>
+    </div>
+    <div class="tile t-amber rise" style="--i: 2">
+      <div class="th"><span class="ti"><app-icon name="repeat" /></span>{{ 'audit.dash.changed' | t }}</div>
+      <p class="big" [countUp]="d.decisionsChanged"></p>
+      <p class="ctx">{{ 'audit.dash.changedText' | t }}</p>
+    </div>
+    <div class="tile t-rose rise" style="--i: 3">
+      <div class="th"><span class="ti"><app-icon name="edit" /></span>{{ 'audit.dash.corrections' | t }}</div>
+      <p class="big" [countUp]="d.markCorrections"></p>
+      <p class="ctx">{{ 'audit.dash.correctionsText' | t }}</p>
+    </div>
+  </div>
+
+  <div class="two wide-left">
+    <section class="sec-card rise" style="--i: 2">
+      <div class="sec-head">
+        <div><h2>{{ 'audit.dash.activity' | t }}</h2><p>{{ 'audit.dash.activityLead' | t }}</p></div>
+        <span class="chip blue">{{ 'audit.dash.perDay' | t }}</span>
+      </div>
+      <div class="sec-body">
+      <div class="area-chart" (mouseleave)="hover.set(-1)">
+        <svg [attr.viewBox]="'0 0 ' + chart().n + ' 100'" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="au-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="var(--blue)" stop-opacity="0.3" />
+              <stop offset="1" stop-color="var(--blue)" stop-opacity="0" />
+            </linearGradient>
+          </defs>
+          <path class="fill" [attr.d]="chart().area" fill="url(#au-fill)" />
+          <path class="line" [attr.d]="chart().line" />
+        </svg>
+        <div class="cols">
+          @for (v of d.perDay; track $index; let i = $index) {
+            <i [class.hv]="hover() === i" [style.--h.%]="(v / chart().max) * 92" (mouseenter)="hover.set(i)">
+              <em>{{ v }}<small>{{ dayLabel(i) }}</small></em>
+            </i>
+          }
+        </div>
+      </div>
+      <div class="axis"><span>{{ dayLabel(0) }}</span><span>{{ dayLabel(14) }}</span><span>{{ dayLabel(d.perDay.length - 1) }}</span></div>
+      </div>
+    </section>
+
+    <section class="sec-card rise" style="--i: 3">
+      <div class="sec-head">
+        <div><h2>{{ 'audit.dash.byAction' | t }}</h2><p>{{ 'audit.dash.byActionLead' | t }}</p></div>
+      </div>
+      <div class="sec-body">
+      <ul class="acts-list">
+          @for (a of d.byAction; track a.action; let i = $index) {
+            <li [class.warn]="i === 2 || i === 3">
+              <span class="ai"><app-icon [name]="icons[a.action] ?? 'hist'" /></span>
+              <span class="t">{{ a.action | t }}</span>
+              <b>{{ a.count }}</b>
+            </li>
+          }
+        </ul>
+      </div>
+    </section>
+  </div>
+
+  <!-- Changes to look at, as a table -->
+  <section class="sec-card rise" style="--i: 4">
+    <div class="sec-head">
+      <div><h2>{{ 'audit.dash.sensitive' | t }}</h2><p>{{ 'audit.dash.sensitiveLead' | t }}</p></div>
+      <a class="lk" routerLink="/audit">{{ 'audit.dash.openLog' | t }} <app-icon name="arr" /></a>
+    </div>
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th>{{ 'audit.col.when' | t }}</th>
+            <th>{{ 'audit.col.by' | t }}</th>
+            <th>{{ 'audit.col.action' | t }}</th>
+            <th>{{ 'audit.col.object' | t }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (e of d.sensitive; track e.at) {
+            <tr>
+              <td class="muted">{{ ago(e) }}</td>
+              <td>{{ e.actor }}</td>
+              <td><span class="chip" [class.amber]="e.sensitive"><app-icon [name]="icons[e.action] ?? 'hist'" />{{ e.action | t }}</span></td>
+              <td><strong>{{ e.object }}</strong>@if (e.reason) {<small>{{ e.reason }}</small>}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}
