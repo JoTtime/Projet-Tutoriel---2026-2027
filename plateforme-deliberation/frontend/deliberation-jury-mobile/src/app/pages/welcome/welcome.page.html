@@ -1,0 +1,73 @@
+<ion-content [fullscreen]="true">
+  @if (phase() === 'splash') {
+    <section class="splash" aria-live="polite">
+      <svg class="ribbon" viewBox="0 0 400 520" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="rb1" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#2848d0" stop-opacity="0.95" />
+            <stop offset="1" stop-color="#2848d0" stop-opacity="0.2" />
+          </linearGradient>
+          <linearGradient id="rb2" x1="1" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#8fa6f5" stop-opacity="0.7" />
+            <stop offset="1" stop-color="#2848d0" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+        <path class="r1" d="M-40 420 C 80 300, 180 520, 300 380 S 460 260, 460 300 L460 560 L-40 560 Z" fill="url(#rb1)" />
+        <path class="r2" d="M-40 470 C 60 380, 200 560, 320 440 S 440 360, 460 380 L460 560 L-40 560 Z" fill="url(#rb2)" />
+        <path class="r3" d="M-20 360 C 120 260, 220 470, 420 330" fill="none" stroke="rgba(255,255,255,0.25)" stroke-width="1.5" />
+      </svg>
+      <div class="mark">
+        <img src="assets/images/iusj-badge.png" alt="" width="84" height="84" />
+        <h1>Delibero</h1>
+        <p class="tl">{{ 'welcome.tagline' | t }}</p>
+        <p class="sub">Saint Jean Ingénieur</p>
+      </div>
+    </section>
+  } @else {
+    <section class="intro">
+      <div class="top">
+        <div class="steps" aria-hidden="true">
+          @for (s of steps; track s.key; let i = $index) {
+            <i [class.on]="i <= step()"></i>
+          }
+        </div>
+        <button type="button" class="skip" (click)="finish()">{{ 'welcome.skip' | t }}</button>
+      </div>
+
+      @for (s of steps; track s.key; let i = $index) {
+        @if (i === step()) {
+          <div class="slide">
+            <h1>
+              {{ 'welcome.' + s.key + '.title' | t }}
+              <span>{{ 'welcome.' + s.key + '.accent' | t }}</span>
+            </h1>
+            <p>{{ 'welcome.' + s.key + '.text' | t }}</p>
+
+            <div class="art" aria-hidden="true">
+              <div class="phone">
+                <div class="card">
+                  <span class="tg">N1</span>
+                  <b>{{ i === 0 ? 14 : i === 1 ? 44 : 23 }}</b>
+                  <small>{{ 'welcome.' + s.key + '.figure' | t }}</small>
+                  <span class="bar"><i [style.width.%]="i === 0 ? 39 : i === 1 ? 73 : 100"></i></span>
+                </div>
+                <div class="rows">
+                  <span><i></i><em class="a"></em></span>
+                  <span><i></i><em class="b"></em></span>
+                  <span><i></i><em class="c"></em></span>
+                </div>
+              </div>
+              <span class="bub b1"><svg class="i" [icon]="s.icon"></svg></span>
+              <span class="bub b2"><svg class="i" icon="lock"></svg></span>
+            </div>
+          </div>
+        }
+      }
+
+      <button type="button" class="go" (click)="next()">
+        {{ (step() === steps.length - 1 ? 'welcome.start' : 'welcome.next') | t }}
+        <svg class="i" icon="arrow"></svg>
+      </button>
+    </section>
+  }
+</ion-content>

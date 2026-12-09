@@ -1,0 +1,44 @@
+<app-page-header title="ph.reports.title" subtitle="ph.reports.sub" [readOnly]="readOnly">
+  <a class="btn" routerLink="statistics"><app-icon name="chart" />{{ 'ph.statistics.title' | t }}</a>
+</app-page-header>
+
+<section class="sec-card rise" style="--i: 1">
+  <div class="sec-head">
+    <div>
+      <h2>{{ 'reports.docs' | t }}</h2>
+      <p>{{ 'reports.lead' | t }}</p>
+    </div>
+  </div>
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th>{{ 'reports.col.doc' | t }}</th>
+          <th>{{ 'reports.col.cohort' | t }}</th>
+          <th>{{ 'reports.col.status' | t }}</th>
+          <th class="r">{{ 'reports.col.updated' | t }}</th>
+          <th><span class="visually-hidden">{{ 'reports.download' | t }}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (d of rows; track $index) {
+          <tr>
+            <td><strong>{{ d.type | t }}</strong></td>
+            <td>{{ d.cohort }}</td>
+            <td>
+              <span class="chip" [class.amber]="d.status === 'draft'">{{ 'reports.status.' + d.status | t }}</span>
+            </td>
+            <td class="r muted">{{ d.updatedAt ? i18n.timeAgo(d.updatedAt) : '–' }}</td>
+            <td class="r">
+              @if (d.updatedAt) {
+                <button type="button" class="ib" [attr.aria-label]="'reports.download' | t" (click)="download()"><app-icon name="dl" /></button>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<div class="toast" [class.on]="toast()" role="status"><app-icon name="lock" />{{ toast() }}</div>

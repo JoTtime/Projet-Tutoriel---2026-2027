@@ -1,0 +1,7 @@
+{
+  "name": "deliberation-jury-mobile",
+  "integrations": {
+    "capacitor": {}
+  },
+  "type": "angular-standalone"
+}

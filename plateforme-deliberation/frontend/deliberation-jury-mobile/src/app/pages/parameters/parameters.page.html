@@ -1,0 +1,123 @@
+<ion-content>
+  <div class="ph2">
+    <button class="bk" type="button" [attr.aria-label]="'common.back' | t" (click)="back()"><svg class="i" icon="chev"></svg></button>
+    <h1>{{ 'params.title' | t }}</h1>
+  </div>
+
+  @if (session(); as s) {
+    <div class="pgb">
+      <p class="nt ctx">
+        <b>{{ s.tag }}</b> {{ s.title }} · {{ s.academicYear }} · {{ 'sessionStatus.' + s.status | t }}
+      </p>
+
+      <div class="lockb" [class.open]="editable()" role="status">
+        <span class="li"><svg class="i" [icon]="editable() ? 'unlock' : 'lock'"></svg></span>
+        <div>
+          <strong>{{ (editable() ? 'params.unlocked' : 'params.locked') | t }}</strong>
+          <span>{{ lockKey(s) | t: { count: s.decisionsRecorded, status: ('sessionStatus.' + s.status | t) } }}</span>
+        </div>
+      </div>
+
+      @if (data(); as d) {
+        <p class="gl">{{ 'params.validation' | t }} <small class="ver">v{{ d.current.version }}</small></p>
+        <form class="grp" [formGroup]="form" (ngSubmit)="save()" novalidate>
+          <div class="set">
+            <span class="t">{{ 'params.compensationEnabled' | t }}<small>{{ 'params.compensationEnabledHint' | t }}</small></span>
+            <button
+              type="button"
+              class="sw"
+              role="switch"
+              [attr.aria-checked]="form.controls.compensationEnabled.value"
+              [attr.aria-label]="'params.compensationEnabled' | t"
+              [disabled]="!editable()"
+              (click)="toggleCompensation()"
+            ></button>
+          </div>
+          <label class="fld">
+            <small>{{ 'params.compensationFloor' | t }}</small>
+            <input type="number" inputmode="decimal" step="0.25" min="0" max="20" formControlName="compensationFloor" />
+          </label>
+          <label class="fld">
+            <small>{{ 'params.eliminationMark' | t }}</small>
+            <input type="number" inputmode="decimal" step="0.25" min="0" max="20" formControlName="eliminationMark" />
+          </label>
+          <label class="fld">
+            <small>{{ 'params.passMark' | t }}</small>
+            <input type="number" inputmode="decimal" step="0.25" min="0" max="20" formControlName="passMark" />
+          </label>
+          <label class="fld">
+            <small>{{ 'params.minSemesterGpa' | t }}</small>
+            <input type="number" inputmode="decimal" step="0.01" min="0" max="4" formControlName="minSemesterGpa" />
+          </label>
+          <div class="fld">
+            <small id="rm">{{ 'params.resitMode' | t }}</small>
+            <div class="seg" role="radiogroup" aria-labelledby="rm">
+              @for (m of resitModes; track m) {
+                <button
+                  type="button"
+                  role="radio"
+                  [attr.aria-checked]="form.controls.resitMode.value === m"
+                  [disabled]="!editable()"
+                  (click)="setResitMode(m)"
+                >
+                  {{ 'params.resit.' + m | t }}<small>{{ m }}</small>
+                </button>
+              }
+            </div>
+          </div>
+          @if (editable()) {
+            <label class="fld rs">
+              <small>{{ 'params.reason' | t }}</small>
+              <textarea rows="2" formControlName="reason" [placeholder]="'params.reasonPlaceholder' | t"></textarea>
+            </label>
+          }
+        </form>
+
+        @if (editable()) {
+          @if (error()) {
+            <p class="err" role="alert">{{ error() }}</p>
+          }
+          <button class="cta" type="button" [disabled]="saving()" (click)="save()">
+            {{ (saving() ? 'params.saving' : 'params.save') | t }}
+          </button>
+          <p class="nt">{{ 'params.saveNote' | t }}</p>
+        }
+
+        <p class="gl">{{ 'params.school' | t }}</p>
+        <div class="grp">
+          <div class="kv"><span>{{ 'params.debtsForRepeaters' | t }}</span><b>{{ (d.school.debtsForRepeaters ? 'common.yes' : 'common.no') | t }}</b></div>
+          <div class="kv"><span>{{ 'params.maxThresholdMargin' | t }}</span><b>{{ 'params.credits' | t: { count: d.school.maxThresholdMargin } }}</b></div>
+          <div class="kv"><span>{{ 'params.minJuryMembers' | t }}</span><b>{{ d.school.minJuryMembers }}</b></div>
+          <div class="kv"><span>{{ 'params.gpaScale' | t }}</span><b>{{ 'params.gpaScaleValue' | t: { decree: d.school.gpaScale } }}</b></div>
+        </div>
+        <p class="nt">{{ 'params.schoolNote' | t: { school: d.school.schoolName } }}</p>
+
+        <p class="gl">{{ 'params.history' | t }}</p>
+        <div class="grp">
+          <div class="hv">
+            <b class="tag cur">v{{ d.current.version }}</b>
+            <div>
+              <strong>{{ 'params.current' | t }} · {{ d.current.changedBy }}</strong>
+              <span>{{ reasonText(d.current.reason) }}</span>
+              <small>{{ i18n.date(d.current.changedAt) }}</small>
+            </div>
+          </div>
+          @for (v of d.history; track v.version) {
+            <div class="hv">
+              <b class="tag">v{{ v.version }}</b>
+              <div>
+                <strong>{{ 'params.archived' | t }} · {{ v.changedBy }}</strong>
+                <span>{{ reasonText(v.reason) }}</span>
+                <small>{{ i18n.date(v.changedAt) }}</small>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+
+  @if (toast()) {
+    <div class="toast" role="status">{{ toast() }}</div>
+  }
+</ion-content>

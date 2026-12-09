@@ -1,0 +1,258 @@
+<ion-content [fullscreen]="true">
+  <div #dock slot="fixed" class="dk" style="--p: 0">
+    <div class="dr">
+      <button class="pbk" type="button" [attr.aria-label]="'common.back' | t" (click)="back()"><svg class="i" icon="chev"></svg></button>
+      <app-bell-button />
+    </div>
+    <div class="dc" aria-hidden="true">
+      <div class="dav">{{ initials() }}</div>
+      <b>{{ title() }} {{ lastName() }}</b>
+      <span>{{ roleKey | t }}</span>
+    </div>
+  </div>
+
+  <header class="top">
+    <div #identity class="idn">
+      <div>
+        <h1>{{ title() }} <span>{{ lastName() }}</span></h1>
+        <span class="rolep2">{{ roleKey | t }}</span>
+      </div>
+      <div class="av6" aria-hidden="true">{{ initials() }}</div>
+    </div>
+  </header>
+
+  <main>
+    <h3 class="sl">{{ 'profile.section.account' | t }}</h3>
+    <div class="grp">
+      <button class="set" type="button" (click)="open('details')">
+        <span class="si"><svg class="i" icon="user"></svg></span><span class="t">{{ 'profile.sub.details' | t }}</span>
+        <svg class="i go" aria-hidden="true"><use href="#i-chevr" /></svg>
+      </button>
+      <button class="set" type="button" (click)="open('role')">
+        <span class="si"><svg class="i" icon="shield"></svg></span><span class="t">{{ 'profile.sub.role' | t }}</span><span class="v">{{ roleKey | t }}</span>
+        <svg class="i go" aria-hidden="true"><use href="#i-chevr" /></svg>
+      </button>
+      <button class="set" type="button" (click)="open('sessions')">
+        <span class="si"><svg class="i" icon="files"></svg></span><span class="t">{{ 'profile.sub.sessions' | t }}</span><span class="v">{{ sessions.sessions().length }}</span>
+        <svg class="i go" aria-hidden="true"><use href="#i-chevr" /></svg>
+      </button>
+      <button class="set" type="button" (click)="open('security')">
+        <span class="si t2"><svg class="i" icon="lock"></svg></span><span class="t">{{ 'profile.sub.security' | t }}</span>
+        <svg class="i go" aria-hidden="true"><use href="#i-chevr" /></svg>
+      </button>
+      <button class="set" type="button" (click)="open('activity')">
+        <span class="si t2"><svg class="i" icon="history"></svg></span><span class="t">{{ 'profile.sub.activity' | t }}</span>
+        <svg class="i go" aria-hidden="true"><use href="#i-chevr" /></svg>
+      </button>
+    </div>
+
+    <h3 class="sl">{{ 'profile.section.preferences' | t }}</h3>
+    <div class="grp">
+      <div class="set">
+        <span class="si"><svg class="i" icon="globe"></svg></span><span class="t" id="lang-label">{{ 'profile.language' | t }}</span>
+        <div class="lang" role="radiogroup" aria-labelledby="lang-label">
+          @for (l of languages; track l.value) {
+            <button type="button" role="radio" [attr.aria-checked]="i18n.lang() === l.value" (click)="setLanguage(l.value)">{{ l.label }}</button>
+          }
+        </div>
+      </div>
+      <button class="set" type="button" (click)="themeOpen.set(true)">
+        <span class="si"><svg class="i" [icon]="theme.isDark() ? 'moon' : 'sun'"></svg></span><span class="t">{{ 'profile.theme' | t }}</span>
+        <span class="v">{{ 'theme.' + theme.choice() | t }}</span>
+        <svg class="i go" aria-hidden="true"><use href="#i-chevr" /></svg>
+      </button>
+      <div class="set">
+        <span class="si"><svg class="i" icon="bell"></svg></span><span class="t" id="notif-label">{{ 'profile.notifications' | t }}</span>
+        <button class="sw" type="button" role="switch" [attr.aria-checked]="center.enabled()" aria-labelledby="notif-label" (click)="toggleNotifications()"></button>
+      </div>
+    </div>
+
+    <button class="so" type="button" (click)="signOutOpen.set(true)"><svg class="i" icon="out"></svg>{{ 'profile.signOut' | t }}</button>
+    <p class="ver2">{{ 'profile.version' | t: { version: '1.0' } }}</p>
+  </main>
+</ion-content>
+
+@if (toast()) {
+  <div class="toast" role="status">{{ toast() }}</div>
+}
+
+<!-- Sub-pages: slide in from the right, as in the mock-up -->
+<ion-modal class="page-modal" [isOpen]="page() !== null" (didDismiss)="closePage()" [enterAnimation]="enterRight" [leaveAnimation]="leaveRight">
+  <ng-template>
+    <ion-content>
+      <div class="ph2">
+        <button class="bk" type="button" [attr.aria-label]="'common.back' | t" (click)="closePage()"><svg class="i" icon="chev"></svg></button>
+        <h2>{{ 'profile.sub.' + shown() | t }}</h2>
+      </div>
+      <div class="pgb">
+        @switch (shown()) {
+          @case ('security') {
+            <form class="grp" [formGroup]="passwordForm" (ngSubmit)="changePassword()" id="pwd" novalidate>
+              <label class="fld"><small>{{ 'profile.pwd.current' | t }}</small><input type="password" formControlName="current" autocomplete="current-password" /></label>
+              <label class="fld">
+                <small>{{ 'profile.pwd.new' | t }}</small>
+                <input type="password" formControlName="next" [placeholder]="'profile.pwd.placeholder' | t" autocomplete="new-password" />
+              </label>
+              <label class="fld"><small>{{ 'profile.pwd.confirm' | t }}</small><input type="password" formControlName="confirm" autocomplete="new-password" /></label>
+            </form>
+            @if (passwordError()) {
+              <p class="err" role="alert">{{ passwordError() }}</p>
+            }
+            <button class="cta" type="submit" form="pwd" [disabled]="savingPassword()">
+              {{ (savingPassword() ? 'profile.pwd.updating' : 'profile.pwd.update') | t }}
+            </button>
+
+            <h3 class="gl">{{ 'profile.signIn' | t }}</h3>
+            <div class="grp">
+              <div class="kv"><span>{{ 'profile.signInWith' | t }}</span><b>{{ 'profile.signInWithValue' | t }}</b></div>
+              <div class="kv"><span>{{ 'profile.sessionLength' | t }}</span><b>{{ 'profile.sessionLengthValue' | t }}</b></div>
+            </div>
+            <p class="nt">{{ 'profile.sessionNote' | t }}</p>
+
+            <h3 class="gl">{{ 'profile.devices' | t }}</h3>
+            <div class="grp">
+              @for (d of devices(); track d.id) {
+                <div class="dev">
+                  <span class="si"><svg class="i" [icon]="d.current ? 'phone' : 'devices'"></svg></span>
+                  <span class="t">{{ d.name }}<small>{{ d.current ? ('profile.thisDevice' | t) : ('profile.lastSeen' | t: { when: i18n.timeAgo(d.lastSeen) }) }}</small></span>
+                  @if (!d.current) {
+                    <button type="button" (click)="removeDevice(d)">{{ 'profile.remove' | t }}</button>
+                  }
+                </div>
+              }
+            </div>
+            <p class="nt">{{ 'profile.encrypted' | t }}</p>
+          }
+
+          @case ('activity') {
+            <p class="nt">{{ 'profile.activityNote' | t }}</p>
+            <ul class="tl">
+              @for (a of activity(); track a.id) {
+                <li><strong>{{ a.action }}</strong><small>{{ a.detail }}</small></li>
+              }
+            </ul>
+            <button class="btn2" type="button" (click)="exportHistory()"><svg class="i" icon="files"></svg>{{ 'profile.export' | t }}</button>
+          }
+        }
+      </div>
+    </ion-content>
+  </ng-template>
+</ion-modal>
+
+<!-- Sign-out confirmation sheet -->
+<!-- Small information (details, role and rights, sessions): a sheet that rises from the bottom -->
+<ion-modal class="sheet-modal" [isOpen]="pop() !== null" (didDismiss)="pop.set(null)" [enterAnimation]="enterBottom" [leaveAnimation]="leaveBottom">
+  <ng-template>
+    <div class="sheet info" role="dialog" aria-labelledby="pop-title">
+      <i aria-hidden="true"></i>
+      <h3 id="pop-title">{{ 'profile.sub.' + popShown() | t }}</h3>
+      <div class="pop-body">
+        @switch (popShown()) {
+          @case ('details') {
+            <div class="grp">
+              <div class="kv"><span>{{ 'profile.lastName' | t }}</span><b>{{ profile()?.lastName }}</b></div>
+              <div class="kv"><span>{{ 'profile.firstName' | t }}</span><b>{{ profile()?.firstName }}</b></div>
+              <div class="kv"><span>{{ 'profile.email' | t }}</span><b>{{ profile()?.email }}</b></div>
+              <div class="kv"><span>{{ 'profile.school' | t }}</span><b>{{ profile()?.school }}</b></div>
+            </div>
+            <p class="nt">{{ 'profile.detailsNote' | t }}</p>
+          }
+
+          @case ('role') {
+            <div class="grp">
+              <div class="kv"><span>{{ 'profile.yourRole' | t }}</span><b>{{ roleKey | t }}</b></div>
+              <div class="kv"><span>{{ 'profile.access' | t }}</span><b>{{ 'profile.accessMobile' | t }}</b></div>
+            </div>
+            @if (isChair) {
+              <p class="nt">{{ 'profile.chairIntro' | t }}</p>
+            }
+            <h3 class="gl">{{ 'profile.asMember' | t }}</h3>
+            <div class="grp">
+              <div class="rt"><svg class="i" icon="check"></svg><span>{{ 'profile.right.consult' | t }}</span></div>
+              <div class="rt"><svg class="i" icon="check"></svg><span>{{ 'profile.right.record' | t }}</span></div>
+              <div class="rt"><svg class="i" icon="check"></svg><span>{{ 'profile.right.condition' | t }}</span></div>
+              <div class="rt"><svg class="i" icon="check"></svg><span>{{ 'profile.right.bulk' | t }}</span></div>
+            </div>
+            @if (isChair) {
+              <h3 class="gl">{{ 'profile.asChair' | t }}</h3>
+              <div class="grp">
+                <div class="rt"><svg class="i" icon="check"></svg><span>{{ 'profile.right.threshold' | t }}</span></div>
+                <div class="rt">
+                  <svg class="i" icon="check"></svg>
+                  <span>{{ 'profile.right.parameters' | t }}<small>{{ 'profile.right.parametersHint' | t }}</small></span>
+                </div>
+                <div class="rt">
+                  <svg class="i" icon="check"></svg>
+                  <span>{{ 'profile.right.close' | t }}<small>{{ 'profile.right.closeHint' | t }}</small></span>
+                </div>
+                <div class="rt"><svg class="i" icon="check"></svg><span>{{ 'profile.right.sign' | t }}</span></div>
+                <div class="rt">
+                  <svg class="i" icon="check"></svg>
+                  <span>{{ 'profile.right.reopen' | t }}<small>{{ 'profile.right.reopenHint' | t }}</small></span>
+                </div>
+              </div>
+            } @else {
+              <p class="nt">{{ 'profile.memberNote' | t }}</p>
+            }
+          }
+
+          @case ('sessions') {
+            <div class="grp">
+              @for (s of sessions.active(); track s.id) {
+                <div class="ses">
+                  <b class="tg">{{ s.tag }}</b>
+                  <span><strong>{{ s.title }}</strong><small>{{ s.academicYear }}</small></span>
+                  <span class="st2" [class]="statusTone[s.status]">{{ 'sessionStatus.' + s.status | t }}</span>
+                </div>
+              }
+            </div>
+            @if (sessions.archived().length > 0) {
+              <h3 class="gl">{{ 'profile.archived' | t }}</h3>
+              <div class="grp">
+                @for (s of sessions.archived(); track s.id) {
+                  <div class="ses">
+                    <b class="tg">{{ s.tag }}</b>
+                    <span><strong>{{ s.title }}</strong><small>{{ s.academicYear }}</small></span>
+                    <span class="st2 g">{{ 'sessionStatus.' + s.status | t }}</span>
+                  </div>
+                }
+              </div>
+            }
+            <p class="nt">{{ 'profile.archivedNote' | t }}</p>
+          }
+
+        }
+      </div>
+    </div>
+  </ng-template>
+</ion-modal>
+
+<!-- Theme, in a sheet that rises from the bottom -->
+<ion-modal class="sheet-modal" [isOpen]="themeOpen()" (didDismiss)="themeOpen.set(false)" [enterAnimation]="enterBottom" [leaveAnimation]="leaveBottom">
+  <ng-template>
+    <div class="sheet" role="dialog" aria-labelledby="th-title">
+      <i aria-hidden="true"></i>
+      <h3 id="th-title">{{ 'theme.title' | t }}</h3>
+      <p>{{ 'theme.lead' | t }}</p>
+      <div class="opts" role="radiogroup" aria-labelledby="th-title">
+        @for (o of themes; track o.value) {
+          <button type="button" role="radio" [attr.aria-checked]="theme.choice() === o.value" (click)="pickTheme(o.value, $event)">
+            <svg class="i" [icon]="o.icon"></svg><span>{{ 'theme.' + o.value | t }}</span><b aria-hidden="true"></b>
+          </button>
+        }
+      </div>
+    </div>
+  </ng-template>
+</ion-modal>
+
+<ion-modal class="sheet-modal" [isOpen]="signOutOpen()" (didDismiss)="signOutOpen.set(false)" [enterAnimation]="enterBottom" [leaveAnimation]="leaveBottom">
+  <ng-template>
+    <div class="sheet" role="dialog" aria-labelledby="so-title">
+      <i aria-hidden="true"></i>
+      <h3 id="so-title">{{ 'profile.so.title' | t }}</h3>
+      <p>{{ 'profile.so.text' | t }}</p>
+      <button class="b d" type="button" (click)="signOut()">{{ 'profile.signOut' | t }}</button>
+      <button class="b o" type="button" (click)="signOutOpen.set(false)">{{ 'profile.so.stay' | t }}</button>
+    </div>
+  </ng-template>
+</ion-modal>

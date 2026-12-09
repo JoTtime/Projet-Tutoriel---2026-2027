@@ -1,0 +1,560 @@
+/*
+ * Delibero jury app: global styles.
+ * Brand tokens come from ../shared/delibero-tokens.css (same file as the web app).
+ * Values below follow the mobile mock-ups (Sign in mobile, Phone preview, Profile v8).
+ */
+
+:root {
+  --ion-font-family: var(--font-text);
+  --ion-background-color: var(--m-bg);
+  --ion-text-color: var(--text);
+  --ion-color-primary: var(--blue);
+  --ion-color-primary-rgb: 40, 72, 208;
+  --ion-color-primary-contrast: #ffffff;
+  --ion-color-primary-shade: #3552cc;
+  --ion-color-primary-tint: #4f6bdf;
+
+  /* Mobile surfaces (light). The dark values are below, under [data-theme='dark']. */
+  --m-bg: #f4f6fc;
+  --m-card: #ffffff;
+  --m-card-2: #f7f8fc;
+  --m-raise: 0 1px 2px rgba(27, 42, 92, 0.04), 0 6px 16px -10px rgba(27, 42, 92, 0.16);
+  --m-hair: rgba(27, 42, 92, 0.06);
+  --m-dark-card: var(--blue);
+  --m-nav: #ffffff;
+
+  /* Mobile values of the mock-ups */
+  --m-line: #e3e7f1;
+  --m-row-line: #eceff7;
+  --m-slate: #8c98bd;
+  --m-coral: #e8705f;
+  --m-sky: var(--blue-soft);
+  --m-danger: #c4503f;
+
+  /* Safe areas (status bar and gesture bar of the phone) */
+  --safe-top: var(--ion-safe-area-top, env(safe-area-inset-top, 0px));
+  --safe-bottom: var(--ion-safe-area-bottom, env(safe-area-inset-bottom, 0px));
+  /* Room left at the bottom of a tab page for the floating tab bar */
+  --nav-space: calc(84px + var(--safe-bottom));
+}
+
+html,
+body {
+  font-family: var(--font-text);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+svg {
+  display: block;
+}
+
+/* Stroke icons of the sprite */
+.i {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+ion-content {
+  --background: var(--m-bg);
+  --color: var(--text);
+}
+
+/* ---------- Sub-page parts (Profile v8 mock-up) ---------- */
+
+.ph2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: calc(12px + var(--safe-top)) 16px 12px;
+
+  h1,
+  h2 {
+    margin: 0;
+    flex: 1;
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+  }
+
+  .bk {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--m-card);
+    box-shadow: var(--m-raise);
+    display: grid;
+    place-items: center;
+    flex: none;
+    transition: transform 0.35s var(--ease-spring);
+
+    &:active {
+      transform: scale(0.9);
+    }
+
+    .i {
+      transform: rotate(90deg);
+    }
+  }
+
+  .lnk {
+    color: var(--blue);
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+}
+
+.pgb {
+  padding: 0 16px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.grp {
+  background: var(--m-card);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: var(--m-raise);
+}
+
+.set {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  border-top: 1px solid var(--m-row-line);
+
+  &:first-child {
+    border-top: 0;
+  }
+
+  .t {
+    flex: 1;
+    font-size: 14.5px;
+    font-weight: 600;
+  }
+
+  .v {
+    color: var(--muted);
+    font-size: 13.5px;
+  }
+
+  .go {
+    width: 18px;
+    height: 18px;
+    color: var(--m-slate);
+  }
+}
+
+button.set:active {
+  background: var(--m-card-2);
+}
+
+/* Row icon: an outline icon on its own, no coloured box */
+.si {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: none !important;
+  color: var(--text) !important;
+
+  .i {
+    width: 20px;
+    height: 20px;
+  }
+
+  &.t2 {
+    background: var(--amber-soft);
+    color: var(--amber-ink);
+  }
+}
+
+.sw {
+  position: relative;
+  width: 46px;
+  height: 28px;
+  border-radius: 14px;
+  background: #d6dbea;
+  flex: none;
+  transition: background 0.2s;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--m-card);
+    box-shadow: 0 1px 4px rgba(20, 33, 79, 0.3);
+    transition: transform 0.2s;
+  }
+
+  &[aria-checked='true'] {
+    background: var(--blue);
+
+    &::after {
+      transform: translateX(18px);
+    }
+  }
+}
+
+.nt {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.gl {
+  margin: 4px 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.kv {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 14px;
+  border-top: 1px solid var(--m-row-line);
+  font-size: 14.5px;
+
+  &:first-child {
+    border-top: 0;
+  }
+
+  span {
+    color: var(--muted);
+  }
+
+  b {
+    font-weight: 600;
+    text-align: right;
+  }
+}
+
+.rt {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-top: 1px solid var(--m-row-line);
+  font-size: 14.5px;
+  line-height: 1.3;
+
+  &:first-child {
+    border-top: 0;
+  }
+
+  .i {
+    width: 20px;
+    height: 20px;
+    color: var(--teal);
+    margin-top: 1px;
+  }
+
+  small {
+    display: block;
+    color: var(--muted);
+    font-size: 12.5px;
+    margin-top: 2px;
+  }
+}
+
+.fld {
+  display: block;
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--m-row-line);
+
+  &:first-child {
+    border-top: 0;
+  }
+
+  small {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    margin-bottom: 4px;
+  }
+
+  input {
+    width: 100%;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    font-size: 15px;
+    color: var(--text);
+    background: none;
+    outline: 0;
+  }
+
+  &:focus-within {
+    box-shadow: inset 3px 0 0 var(--blue);
+  }
+}
+
+.cta {
+  width: 100%;
+  height: 52px;
+  border-radius: 16px;
+  background: var(--blue);
+  color: #fff;
+  font-weight: 600;
+  font-size: 15.5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  &:disabled {
+    opacity: 0.6;
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.985);
+  }
+}
+
+.btn2 {
+  height: 48px;
+  border-radius: 15px;
+  border: 1.5px solid var(--m-line);
+  font-weight: 600;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+
+  .i {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.err {
+  margin: 0;
+  color: var(--m-danger);
+  font-size: 13px;
+}
+
+/* Short message at the bottom of the screen */
+.toast {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: calc(76px + var(--safe-bottom));
+  z-index: 60;
+  background: var(--blue);
+  color: #fff;
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-size: 13.5px;
+  box-shadow: 0 12px 28px -12px rgba(14, 24, 64, 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---------- Overlays (Ionic modals styled as the mock-ups) ---------- */
+
+:root {
+  --ion-backdrop-color: #14214f;
+}
+
+ion-modal.drawer-modal {
+  --width: min(84vw, 320px);
+  --height: 100%;
+  --border-radius: 0 28px 28px 0;
+  --backdrop-opacity: 0.38;
+  --box-shadow: 0 0 40px rgba(20, 33, 79, 0.25);
+  justify-content: flex-start;
+}
+
+ion-modal.page-modal {
+  --width: 100%;
+  --height: 100%;
+  --border-radius: 0;
+  --backdrop-opacity: 0.2;
+}
+
+ion-modal.sheet-modal {
+  --height: auto;
+  --width: 100%;
+  --border-radius: 28px 28px 0 0;
+  --backdrop-opacity: 0.38;
+  --box-shadow: 0 -10px 40px rgba(20, 33, 79, 0.22);
+  align-items: flex-end;
+
+  .ion-page {
+    position: relative;
+    display: block;
+    contain: content;
+  }
+}
+
+/* ---------- Side drawer: the page slides right and turns in 3D to reveal it ---------- */
+ion-app {
+  /* behind the page that turns: the light page colour (dark theme: the IntelliJ grey) */
+  background: var(--m-card-2);
+  perspective: 1500px;
+}
+
+ion-app > ion-router-outlet,
+.drawer-scrim {
+  transform-origin: left center;
+  transition:
+    transform 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.6s;
+}
+
+ion-app > ion-router-outlet {
+  z-index: 1;
+  background: var(--ion-background-color, #fff);
+}
+
+.drawer-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+ion-app.drawer-open > ion-router-outlet,
+ion-app.drawer-open > .drawer-scrim {
+  transform: translateX(70%) scale(0.84) rotateY(-16deg);
+  border-radius: 36px;
+}
+
+ion-app.drawer-open > ion-router-outlet {
+  overflow: hidden;
+  box-shadow: -24px 30px 70px rgba(0, 0, 0, 0.55);
+}
+
+ion-app.drawer-open > .drawer-scrim {
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ion-app > ion-router-outlet,
+  .drawer-scrim {
+    transition-duration: 0.01s;
+  }
+}
+
+
+/* ---------- Dark theme (IntelliJ greys, same accent) ---------- */
+[data-theme='dark'] {
+  --m-bg: #1e1f22;
+  --m-card: #2b2d30;
+  --m-card-2: #323438;
+  --m-raise: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 18px -12px rgba(0, 0, 0, 0.6);
+  --m-hair: rgba(255, 255, 255, 0.07);
+  --m-dark-card: var(--blue);
+  --m-nav: #2b2d30;
+  --m-line: #393b40;
+  --m-row-line: #34363a;
+  --m-slate: #868a91;
+  --m-sky: var(--blue-soft);
+  --ion-background-color: var(--m-bg);
+  --ion-text-color: var(--text);
+  color-scheme: dark;
+}
+
+/* Theme switch: the new theme opens as a circle from the switch (ThemeService). */
+html.theme-vt::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html.theme-vt::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation: theme-reveal 0.85s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+@keyframes theme-reveal {
+  from {
+    clip-path: circle(0 at var(--vt-x, 50%) var(--vt-y, 50%));
+  }
+  to {
+    clip-path: circle(var(--vt-r, 150vmax) at var(--vt-x, 50%) var(--vt-y, 50%));
+  }
+}
+
+html.theme-fade *,
+html.theme-fade *::before,
+html.theme-fade *::after {
+  transition:
+    background-color 0.6s ease,
+    color 0.6s ease,
+    border-color 0.6s ease !important;
+}
+
+/* Liquid glass look (with the [glass] directive, which adds the refraction): clear, a light rim and a highlight */
+.lg {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0) 45%),
+    rgba(255, 255, 255, 0.16) !important;
+  border: 0 !important;
+  box-shadow:
+    inset 2px 2px 1px -1px rgba(255, 255, 255, 0.95),
+    inset -2px -2px 1px -1px rgba(255, 255, 255, 0.5),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.5),
+    0 10px 22px -12px rgba(27, 42, 92, 0.35) !important;
+}
+
+[data-theme='dark'] .lg {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 45%),
+    rgba(30, 31, 34, 0.35) !important;
+  box-shadow:
+    inset 2px 2px 1px -1px rgba(255, 255, 255, 0.35),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+    0 10px 22px -12px rgba(0, 0, 0, 0.6) !important;
+}

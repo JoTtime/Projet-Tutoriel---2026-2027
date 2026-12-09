@@ -1,0 +1,259 @@
+/* Settings: two columns of divided sections (user's photo), in the Delibero design. */
+
+:host {
+  display: block;
+}
+
+.cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px 28px;
+  align-items: start;
+}
+
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Section label */
+.sl {
+  margin: 8px 0 0 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.box {
+  background: var(--surface);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+
+  &.out {
+    margin-top: 18px;
+
+    .row {
+      color: var(--danger);
+    }
+  }
+}
+
+.row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+
+  & + .row {
+    border-top: 1px solid var(--line-soft);
+  }
+
+  > app-icon ::ng-deep .i,
+  > app-icon .i {
+    width: 20px;
+    height: 20px;
+    color: var(--muted);
+  }
+}
+
+button.row {
+  cursor: pointer;
+
+  &:hover {
+    background: var(--surface-2);
+  }
+}
+
+.who .av {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--blue-soft);
+  color: var(--blue-text);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.tx {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+
+  strong {
+    font-size: 14.5px;
+    font-weight: 600;
+  }
+
+  small {
+    margin-top: 2px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+}
+
+.val {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* Switch */
+.sw {
+  position: relative;
+  width: 44px;
+  height: 26px;
+  flex: none;
+  border: 0;
+  border-radius: 13px;
+  background: var(--line);
+  cursor: pointer;
+  transition: background-color 0.35s var(--ease);
+
+  i {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    transition: transform 0.45s var(--ease-spring);
+  }
+
+  &[aria-checked='true'] {
+    background: var(--blue);
+
+    i {
+      transform: translateX(18px);
+    }
+  }
+}
+
+/* Theme previews */
+.previews {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.pv {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+
+  .mini {
+    position: relative;
+    height: 96px;
+    border-radius: 12px;
+    background: #f4f6fc;
+    border: 2px solid transparent;
+    box-shadow: 0 0 0 1px var(--line);
+    overflow: hidden;
+    transition:
+      border-color 0.35s var(--ease),
+      box-shadow 0.35s var(--ease);
+
+    i {
+      position: absolute;
+      border-radius: 6px;
+      background: #ffffff;
+    }
+
+    .sd {
+      left: 8px;
+      top: 8px;
+      bottom: 8px;
+      width: 22%;
+    }
+
+    .ln {
+      left: calc(22% + 16px);
+      top: 10px;
+      width: 36%;
+      height: 6px;
+      background: #2848d0;
+    }
+
+    .bk {
+      left: calc(22% + 16px);
+      right: 8px;
+      top: 24px;
+      height: 30px;
+    }
+
+    .bk2 {
+      left: calc(22% + 16px);
+      right: 8px;
+      top: 60px;
+      height: 20px;
+    }
+
+    &.dark {
+      background: #1e1f22;
+
+      i {
+        background: #2b2d30;
+      }
+
+      .ln {
+        background: #2848d0;
+      }
+    }
+  }
+
+  .lbl {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 500;
+
+    b {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 1.5px solid var(--line);
+      transition: border 0.35s var(--ease);
+    }
+  }
+
+  &.on {
+    .mini {
+      border-color: var(--blue);
+    }
+
+    .lbl b {
+      border: 5px solid var(--blue);
+    }
+  }
+}
+
+@media (max-width: 1100px) {
+  .cols {
+    grid-template-columns: 1fr;
+  }
+}

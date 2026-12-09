@@ -1,0 +1,42 @@
+<app-page-header title="ph.delib.title" subtitle="ph.delib.sub" [readOnly]="readOnly" />
+
+<section class="sec-card rise" style="--i: 1">
+  <div class="sec-head">
+    <div>
+      <h2>2025/2026</h2>
+      <p>{{ 'delib.lead' | t }}</p>
+    </div>
+    <span class="chip blue">{{ 'delib.count' | t: { count: rows.length } }}</span>
+  </div>
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th>{{ 'delib.col.cohort' | t }}</th>
+          <th>{{ 'delib.col.schools' | t }}</th>
+          <th>{{ 'delib.col.rule' | t }}</th>
+          <th>{{ 'delib.col.progress' | t }}</th>
+          <th>{{ 'delib.col.step' | t }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of rows; track r.tag) {
+          <tr>
+            <td><strong>{{ r.cohort }}</strong><small>{{ r.tag }}</small></td>
+            <td>{{ r.school }}</td>
+            <td>{{ r.rule }}</td>
+            <td>
+              <span class="dashes" [attr.aria-label]="'delib.steps' | t: { done: r.done, total: steps.length }">
+                @for (s of steps; track s; let i = $index) {
+                  <i [class.on]="i < r.done"></i>
+                }
+                <span>{{ 'delib.steps' | t: { done: r.done, total: steps.length } }}</span>
+              </span>
+            </td>
+            <td><span class="chip" [class.blue]="r.done === 3 || r.done === 4">{{ 'delib.step.' + stepOf(r.done) | t }}</span></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>

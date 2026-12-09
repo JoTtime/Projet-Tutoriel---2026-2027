@@ -1,0 +1,545 @@
+/* Files of the deliberation: same rows, chips and sheet as the home, on the light blue page. */
+
+:host {
+  display: contents;
+}
+
+ion-content {
+  --background: var(--m-bg);
+}
+
+.pg {
+  position: relative;
+  margin-top: -26px;
+  padding: 0 16px var(--nav-space);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: rise 0.9s 0.15s var(--ease) both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+    filter: blur(6px);
+  }
+}
+
+/* Blue band on top: back, title, the session and its figures */
+.top {
+  position: relative;
+  overflow: hidden;
+  padding: calc(10px + var(--safe-top)) 16px 44px;
+  color: #fff;
+  /* the students of the deliberation, under a dark gradient */
+  background:
+    linear-gradient(180deg, rgba(14, 20, 46, 0.62) 0%, rgba(14, 20, 46, 0.3) 45%, rgba(14, 20, 46, 0.78) 100%),
+    url('/assets/images/slide-graduation.jpg') center 35% / cover no-repeat;
+  border-radius: 0 0 28px 28px;
+
+  .orb {
+    display: none;
+  }
+
+  .tb {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+  }
+
+  .bk {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.16);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+
+    .i {
+      width: 20px;
+      height: 20px;
+      transform: rotate(90deg);
+    }
+  }
+}
+
+/* Current session, tap to change it */
+.ses {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+  color: #fff;
+  text-align: left;
+
+  .tg {
+    height: 32px;
+    min-width: 40px;
+    padding: 0 8px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    background: #fff;
+    color: var(--blue);
+    font-size: 13px;
+  }
+
+  .tx small {
+    color: rgba(255, 255, 255, 0.78) !important;
+  }
+
+  .dn {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.stats {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 14px;
+
+  div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 12px;
+
+    & + div {
+      border-left: 1px solid rgba(255, 255, 255, 0.22);
+    }
+
+    &:first-child {
+      padding-left: 2px;
+    }
+  }
+
+  b {
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+
+  small {
+    font-size: 11.5px;
+    color: rgba(255, 255, 255, 0.78);
+  }
+}
+
+/* Search */
+.search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 50px;
+  padding: 0 14px;
+  border-radius: 16px;
+  background: var(--m-card);
+  box-shadow: var(--m-raise);
+  color: var(--m-slate);
+
+  .i {
+    width: 20px;
+    height: 20px;
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    font: inherit;
+    font-size: 15px;
+    color: var(--text);
+
+    &::placeholder {
+      color: var(--m-slate);
+    }
+  }
+
+  &:focus-within {
+    box-shadow: 0 0 0 1.5px var(--blue);
+  }
+}
+
+/* Group label */
+.sl {
+  margin: 4px 0 -4px 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Filter chips with their count */
+.chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  margin: 0 -16px;
+  padding: 2px 16px 2px;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  button {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 18px;
+    background: var(--m-card);
+    border: 1px solid var(--m-line);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+    transition:
+      background-color 0.45s var(--ease),
+      color 0.45s var(--ease),
+      border-color 0.45s var(--ease);
+
+    small {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    &.on {
+      background: var(--m-dark-card);
+      border-color: var(--m-dark-card);
+      color: #fff;
+      font-weight: 600;
+
+      small {
+        color: rgba(255, 255, 255, 0.75);
+      }
+    }
+  }
+}
+
+/* White box holding rows, with a hairline between two rows */
+.box {
+  border-radius: 18px;
+  background: var(--m-card);
+  box-shadow: var(--m-raise);
+  overflow: hidden;
+}
+
+.row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  text-align: left;
+  color: var(--text);
+  position: relative;
+
+  & + .row::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 14px;
+    right: 14px;
+    border-top: 1px solid var(--m-row-line);
+  }
+}
+
+button.row:active,
+a.row:active {
+  background: var(--m-card-2);
+}
+
+.av {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--sand-surface-1);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.tx {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+
+  strong {
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  small {
+    margin-top: 1px;
+    font-size: 12.5px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* Decision state: dot and label on a pale tint of its colour */
+.st {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--c) 12%, transparent);
+  color: color-mix(in srgb, var(--c) 85%, var(--text));
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+
+  &::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--c);
+  }
+}
+
+/* dark theme: lighten the state colour so blue and red stay readable on the grey cards */
+:host-context([data-theme='dark']) .st {
+  background: color-mix(in srgb, var(--c) 22%, transparent);
+  color: color-mix(in srgb, var(--c) 50%, #fff);
+}
+
+.lead {
+  width: 22px;
+  height: 22px;
+  color: var(--text);
+}
+
+.chev {
+  width: 16px;
+  height: 16px;
+  color: var(--m-slate);
+  transform: rotate(0deg);
+}
+
+.value {
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.lk {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  padding: 4px 9px;
+  border-radius: 8px;
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--amber-soft);
+  color: var(--amber-ink);
+
+  .i {
+    width: 13px;
+    height: 13px;
+  }
+
+  &.open {
+    background: var(--teal-soft);
+    color: var(--teal-ink);
+  }
+}
+
+.empty {
+  margin: 0;
+  padding: 22px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--muted);
+
+  .i {
+    width: 26px;
+    height: 26px;
+  }
+}
+
+.note {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+
+  .i {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+/* ---------- File sheet ---------- */
+.fs {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.fh {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  .av {
+    width: 46px;
+    height: 46px;
+    font-size: 15px;
+  }
+
+  .tx strong {
+    font-size: 17px;
+  }
+}
+
+.cr {
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--m-card-2);
+
+  p {
+    margin: 0;
+    font-size: 14px;
+    color: var(--muted);
+
+    b {
+      font-size: 26px;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  .meter {
+    position: relative;
+    display: block;
+    height: 6px;
+    margin: 10px 0 8px;
+    border-radius: 3px;
+    background: var(--m-line);
+
+    i {
+      display: block;
+      height: 100%;
+      border-radius: 3px;
+      background: var(--amber);
+      transform-origin: left;
+      animation: grow 1s 0.3s var(--ease) both;
+    }
+
+    em {
+      position: absolute;
+      top: -4px;
+      width: 2px;
+      height: 14px;
+      border-radius: 1px;
+      background: var(--text);
+    }
+  }
+
+  small {
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+}
+
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+dl {
+  margin: 0;
+  display: grid;
+  gap: 0;
+  border-radius: 16px;
+  border: 1px solid var(--m-row-line);
+
+  div {
+    display: flex;
+    justify-content: space-between;
+    padding: 12px 14px;
+
+    & + div {
+      border-top: 1px solid var(--m-row-line);
+    }
+  }
+
+  dt {
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+
+  dd {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+}
+
+.cta {
+  height: 52px;
+  border-radius: 16px;
+  background: var(--blue);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  transition: transform 0.2s;
+
+  &:active {
+    transform: scale(0.98);
+  }
+}
+
+.ghost {
+  height: 44px;
+  margin-top: -6px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--muted);
+}

@@ -1,0 +1,239 @@
+@if (data(); as d) {
+  <nav class="bc" [attr.aria-label]="'common.breadcrumb' | t">
+    <a routerLink="/deliberation">{{ 'nav.deliberations' | t }}</a><app-icon name="cr" />{{ d.session.schoolName }}<app-icon name="cr" /><b>{{ d.session.tag }}</b>
+  </nav>
+
+  <section class="hero dash rise" style="--i: 0">
+    <div class="slides" aria-hidden="true">
+      @for (img of slides; track img; let i = $index) {
+        <img [src]="img" alt="" [class.on]="slide() === i" />
+      }
+    </div>
+    <div class="thumbs" role="tablist" [attr.aria-label]="'dash.photos' | t">
+      @for (img of slides; track img; let i = $index) {
+        <button type="button" role="tab" [attr.aria-selected]="slide() === i" [class.on]="slide() === i" (click)="showSlide(i)">
+          <img [src]="img" alt="" />
+        </button>
+      }
+    </div>
+    <div class="ttl">
+      <h1>{{ d.session.programme }}, <span>{{ d.session.level }}</span></h1>
+      <p>{{ d.session.cycle }} &nbsp;·&nbsp; {{ d.session.academicYear }} &nbsp;·&nbsp; {{ 'dash.chairedBy' | t: { name: d.session.chairName } }}</p>
+    </div>
+    <div class="prog">
+      <div class="ph"><b>{{ 'dash.progress' | t }}</b><span>{{ 'dash.stepOf' | t: { step: currentStep(), total: d.steps.length } }}</span></div>
+      @for (s of d.steps; track s.label; let i = $index) {
+        <div class="st" [class.d]="s.status === 'done'" [class.c]="s.status === 'current'">
+          <i>
+            @if (s.status === 'done') {
+              <app-icon name="ok" />
+            } @else {
+              {{ i + 1 }}
+            }
+          </i>
+          <div>
+            <b>{{ s.label | t }}</b>
+            @if (s.detail) {
+              <small>{{ s.detail }}</small>
+            }
+          </div>
+        </div>
+      }
+    </div>
+    <div class="bts">
+      <button class="btn" type="button" (click)="showToast('dash.toast.rule')">
+        <app-icon name="layers" />{{ 'dash.rule' | t: { version: d.ruleVersion } }} <app-icon name="cd" />
+      </button>
+      <button
+        class="btn"
+        type="button"
+        [title]="'dash.listsTitle' | t"
+        (click)="showToast('dash.toast.lists')"
+      >
+        <app-icon name="dl" />{{ 'dash.downloadLists' | t }}
+      </button>
+    </div>
+  </section>
+
+  <div class="ban rise" style="--i: 1">
+    <div class="ic"><app-icon name="copy" /></div>
+    <div>
+      <h2><span>{{ 'dash.banner.files' | t: { count: d.borderlineUndecided } }}</span> {{ 'dash.banner.need' | t }}</h2>
+      <p>{{ 'dash.banner.text' | t: { from: d.thresholds.exceptionalThreshold, to: d.thresholds.admissionThreshold - 1 } }}</p>
+    </div>
+    <a class="btn p" routerLink="/deliberation/borderline-cases">{{ 'dash.banner.action' | t }} <app-icon name="arr" /></a>
+  </div>
+
+  <!-- Key figures as bento tiles, each with what it counts -->
+  <div class="bento kpi">
+    <a class="tile t-blue w2 rise" style="--i: 2" routerLink="/deliberation/borderline-cases">
+      <div class="th"><span class="ti"><app-icon name="gavel" /></span>{{ 'dash.tile.review' | t }}<app-icon class="go" name="arr" /></div>
+      <p class="big"><span [countUp]="d.borderlineCount - d.decisionsMade"></span> <small>{{ 'dash.tile.toDecide' | t }}</small></p>
+      <span class="segbar" aria-hidden="true">
+        @for (n of fileSegs(); track n) {
+          <i [class.on]="n < d.decisionsMade" [style.--n]="n"></i>
+        }
+      </span>
+      <p class="ctx">{{ 'dash.tile.decided' | t: { done: d.decisionsMade, total: d.borderlineCount, from: d.thresholds.exceptionalThreshold, to: d.thresholds.admissionThreshold - 1 } }}</p>
+      <span class="deco" aria-hidden="true"><app-icon name="gavel" /></span>
+    </a>
+    <div class="tile t-sky rise" style="--i: 3">
+      <div class="th"><span class="ti"><app-icon name="users" /></span>{{ 'dash.card.students' | t }}</div>
+      <p class="big" [countUp]="d.totalStudents"></p>
+      <p class="ctx">{{ (d.recordsVerified ? 'dash.card.verified' : 'dash.card.notVerified') | t }}</p>
+      <span class="deco" aria-hidden="true"><app-icon name="cap" /></span>
+    </div>
+    <div class="tile t-amber rise" style="--i: 4">
+      <div class="th"><span class="ti"><app-icon name="warn" /></span>{{ 'dash.card.blocked' | t }}</div>
+      <p class="big" [countUp]="d.blockedForDebt"></p>
+      <p class="ctx">{{ 'dash.card.blockedNote' | t }}</p>
+      <span class="deco" aria-hidden="true"><app-icon name="lock" /></span>
+    </div>
+  </div>
+
+  <div class="g2">
+    <div class="card rise" style="--i: 6">
+      <div class="hd">
+        <h3>{{ 'dash.chart.title' | t }}</h3>
+        <a class="lk" routerLink="/reports/statistics">{{ 'dash.chart.stats' | t }} <app-icon name="ext" /></a>
+      </div>
+      <p class="sub">
+        {{ 'dash.chart.sub' | t: { students: histogramStudents(), total: d.thresholds.annualCredits, blocked: d.blockedForDebt } }}
+      </p>
+      <div class="ch" role="img" [attr.aria-label]="'dash.chart.aria' | t: { count: histogramStudents() }">
+        <span class="yl" style="top: 34px">{{ yMax() }}</span>
+        <span class="yl" style="top: calc(34px + (100% - 56px) / 2)">{{ yMax() / 2 }}</span>
+        <span class="yl" style="bottom: 22px">0</span>
+        <div class="gl" style="top: 34px"></div>
+        <div class="gl" style="top: calc(34px + (100% - 56px) / 2)"></div>
+        <div class="plot">
+          <div
+            class="bd"
+            [style.left.%]="(band().start / band().total) * 100"
+            [style.width.%]="(band().size / band().total) * 100"
+          >
+            <span class="bl ex">{{ d.thresholds.exceptionalThreshold }} · {{ 'dash.chart.exceptional' | t }}</span>
+            <span class="bl ad">{{ d.thresholds.admissionThreshold }} · {{ 'dash.chart.admission' | t }}</span>
+          </div>
+          <svg class="area" [attr.viewBox]="'0 0 ' + curve().w + ' 100'" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="ar-fill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="var(--blue)" stop-opacity="0.35" />
+                <stop offset="1" stop-color="var(--blue)" stop-opacity="0" />
+              </linearGradient>
+              <linearGradient id="ar-margin" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="var(--amber)" stop-opacity="0.75" />
+                <stop offset="1" stop-color="var(--amber)" stop-opacity="0.12" />
+              </linearGradient>
+              <clipPath id="ar-band"><rect [attr.x]="curve().bandX" y="0" [attr.width]="curve().bandW" height="100" /></clipPath>
+            </defs>
+            <path class="fill" [attr.d]="curve().area" fill="url(#ar-fill)" />
+            <path class="fill margin" [attr.d]="curve().area" fill="url(#ar-margin)" clip-path="url(#ar-band)" />
+            <path class="line" [attr.d]="curve().line" />
+          </svg>
+          <div class="pts" (mouseleave)="hover.set(-1)">
+            @for (b of bars(); track b.credits; let i = $index) {
+              <i
+                [class]="b.zone"
+                [class.hv]="hover() === i"
+                [style.--h.%]="b.height"
+                (mouseenter)="hover.set(i)"
+                [attr.title]="'dash.chart.bar' | t: { count: b.count, credits: b.credits }"
+              >
+                <em>{{ b.count }}<small>{{ b.credits }} cr</small></em>
+              </i>
+            }
+          </div>
+        </div>
+        <div class="xa">
+          @for (k of axis(); track k) {
+            <span>{{ k }}</span>
+          }
+        </div>
+      </div>
+      <div class="lgd">
+        <span><i class="margin"></i>{{ 'dash.chart.marginLegend' | t }}</span>
+        <span><i class="met"></i>{{ 'dash.chart.met' | t }}</span>
+      </div>
+    </div>
+
+    <div class="card rise" style="--i: 7">
+      <div class="hd"><h3>{{ 'dash.outcomes.title' | t }}</h3><span class="pill">{{ 'dash.outcomes.pill' | t }}</span></div>
+      <div class="dn">
+        <svg width="200" height="200" viewBox="0 0 200 200" aria-hidden="true">
+          <g fill="none" stroke-width="26">
+            @for (o of outcomes(); track o.state) {
+              <circle cx="100" cy="100" r="82" [attr.stroke]="o.info.color" [attr.stroke-dasharray]="o.dash" [attr.stroke-dashoffset]="o.offset" [style.--d]="$index" />
+            }
+          </g>
+        </svg>
+        <div><b [countUp]="d.totalStudents"></b><small>{{ 'dash.outcomes.students' | t }}</small></div>
+      </div>
+      <ul class="lr-list">
+        @for (o of outcomes(); track o.state) {
+          <li class="lr">
+            <i [style.background]="o.info.color"></i>{{ o.info.label }}<span>{{ o.percent }}%</span><b>{{ o.count }}</b>
+          </li>
+        }
+      </ul>
+      <div class="ft"><app-icon name="lock" />{{ 'dash.outcomes.note' | t }}</div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div>
+      <h2>{{ 'dash.files.title' | t }} <span class="pill">{{ d.borderlineCount }}</span></h2>
+      <p class="sub" style="margin-top: 4px">{{ 'dash.files.sub' | t }}</p>
+    </div>
+    <a class="lk" routerLink="/deliberation/borderline-cases">{{ 'dash.files.view' | t }} <app-icon name="arr" /></a>
+  </div>
+  <div class="tb">
+    <div class="tr h">
+      <span>{{ 'dash.files.student' | t }}</span><span>{{ 'dash.files.annual' | t }}</span><span>{{ 'dash.files.gap' | t }}</span>
+      <span>{{ 'dash.files.distance' | t }}</span><span>{{ 'dash.files.resit' | t }}</span>
+    </div>
+    @for (f of d.borderlineFiles; track f.studentId) {
+      <div class="tr">
+        <div class="nm"><i>{{ initials(f.fullName) }}</i><div>{{ f.fullName }}<small>{{ f.studentId }}</small></div></div>
+        <div class="cr"><b>{{ f.annualCredits }}</b> <span>/ {{ d.thresholds.annualCredits }}</span></div>
+        <div><span class="gp">{{ 'dash.files.gapValue' | t: { count: gap(d, f) } }}</span></div>
+        <div class="ds" [attr.aria-label]="'dash.files.distanceAria' | t: { credits: f.annualCredits, threshold: d.thresholds.admissionThreshold }">
+          <em style="left: 34%">{{ d.thresholds.exceptionalThreshold }}</em><em style="left: 65%">{{ d.thresholds.admissionThreshold }}</em>
+          <i class="tk"></i><i class="bn"></i><i class="ln"></i>
+          <i class="dl" [style.left.%]="position(d, f)" [style.width.%]="85 - position(d, f)"></i>
+          <i class="p" [style.left.%]="position(d, f)"></i><i class="h" style="left: 85%"></i>
+        </div>
+        <div class="rs">
+          <div><b>{{ f.resitUnit }}</b><small [class.warn]="!f.resitClosesGap">{{ f.resitDetail }}</small></div>
+          <app-icon name="cr" />
+        </div>
+      </div>
+    }
+    <div class="tf">
+      <span>{{ 'dash.files.showing' | t: { shown: d.borderlineFiles.length, total: d.borderlineCount } }}</span>
+      <span class="key"><span><i></i>{{ 'dash.files.now' | t }}</span><span><i class="o"></i>{{ 'dash.files.after' | t }}</span></span>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>{{ 'dash.other.title' | t }}</h2>
+    <a class="lk" routerLink="/deliberation">{{ 'dash.other.all' | t }} <app-icon name="arr" /></a>
+  </div>
+  <div class="od">
+    @for (o of d.otherDeliberations; track o.id) {
+      <a class="card" routerLink="/deliberation">
+        <div class="hd"><b>{{ o.title }}</b><app-icon name="ext" /></div>
+        <p>{{ o.rule }}</p>
+        <div class="sg" [attr.aria-label]="'dash.other.steps' | t: { done: o.stepsDone }">
+          @for (i of segments; track i) {
+            <i [class.f]="i < o.stepsDone"></i>
+          }
+        </div>
+      </a>
+    }
+  </div>
+} @else {
+  <p class="loading" aria-live="polite">{{ 'dash.loading' | t }}</p>
+}
+
+<div class="toast" [class.on]="toast()" role="status"><app-icon name="ok" />{{ toast() }}</div>

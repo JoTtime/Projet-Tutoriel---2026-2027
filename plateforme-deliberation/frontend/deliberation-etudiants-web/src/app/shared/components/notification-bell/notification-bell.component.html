@@ -1,0 +1,46 @@
+<button
+  type="button"
+  class="bell"
+  [class.dot]="center.unreadCount() > 0"
+  [attr.aria-expanded]="open()"
+  aria-controls="notif-panel"
+  [attr.aria-label]="'notif.bellAria' | t: { count: center.unreadCount() }"
+  (click)="toggle()"
+>
+  <app-icon name="bell" />
+</button>
+
+@if (open()) {
+  <section class="panel" id="notif-panel" role="dialog" [attr.aria-label]="'notif.title' | t">
+    <header>
+      <b>{{ 'notif.title' | t }}</b>
+      @if (center.unreadCount() > 0) {
+        <button type="button" class="lk" (click)="center.markAllRead()">{{ 'notif.markAll' | t }}</button>
+      }
+    </header>
+    @if (center.items().length === 0) {
+      <p class="empty">{{ 'notif.empty' | t }}</p>
+    } @else {
+      <ul>
+        @for (n of center.items(); track n.id) {
+          <li [class.unread]="!n.readAt">
+            <button type="button" (click)="center.markRead(n.id)">
+              <span class="ti"><app-icon [name]="icons[n.type]" /></span>
+              <span class="tx">
+                <b>{{ 'notif.type.' + n.type | t }}</b>
+                <span>{{ n.message }}</span>
+                <small>
+                  {{ i18n.timeAgo(n.createdAt) }}
+                  @if (n.deliberationTag) {
+                    · <em>{{ n.deliberationTag }}</em>
+                  }
+                </small>
+              </span>
+            </button>
+          </li>
+        }
+      </ul>
+    }
+    <footer><app-icon name="lock" />{{ 'notif.footer' | t }}</footer>
+  </section>
+}
