@@ -1,8 +1,10 @@
-import { DOCUMENT, Injectable, inject, signal } from '@angular/core';
+import { DOCUMENT, Injectable, computed, inject, signal } from '@angular/core';
 
 export type ThemeChoice = 'light' | 'dark' | 'system';
+export type BrandChoice = 'blue' | 'red';
 
 const KEY = 'delibero.theme';
+const BRAND_KEY = 'delibero.brand';
 
 type DocumentWithTransitions = Document & {
   startViewTransition?: (update: () => void) => { ready: Promise<void>; finished: Promise<void> };
@@ -17,13 +19,43 @@ type DocumentWithTransitions = Document & {
 export class ThemeService {
   private readonly document = inject(DOCUMENT) as DocumentWithTransitions;
   private readonly media = this.document.defaultView?.matchMedia?.('(prefers-color-scheme: dark)');
+  /** Number of the latest theme switch: only the latest one may end the circle (see switchTo). */
+  private switchId = 0;
 
   readonly choice = signal<ThemeChoice>(this.read());
   readonly isDark = signal(false);
+  readonly brand = signal<BrandChoice>(this.readBrand());
+  readonly schoolTag = computed(() => (this.brand() === 'red' ? 'SJM' : 'SJI'));
+  readonly schoolName = computed(() => (this.brand() === 'red' ? 'Saint Jean Management' : 'Saint Jean Ingénieur'));
 
   constructor() {
     this.apply();
+    this.applyBrand();
     this.media?.addEventListener?.('change', () => this.apply());
+  }
+
+  setBrand(brand: BrandChoice): void {
+    this.brand.set(brand);
+    try {
+      if (brand === 'red') {
+        localStorage.setItem(BRAND_KEY, brand);
+      } else {
+        localStorage.removeItem(BRAND_KEY);
+      }
+    } catch {
+      /* storage unavailable: keep the choice for this visit only */
+    }
+    this.applyBrand();
+  }
+
+  /** Switches to red for @saintjeanmanagement accounts and back to blue otherwise (reversible). */
+  applyBrandFromEmail(email: string | null | undefined): void {
+    const normalized = (email ?? '').trim().toLowerCase();
+    this.setBrand(normalized.includes('@saintjeanmanagement') ? 'red' : 'blue');
+  }
+
+  resetBrand(): void {
+    this.setBrand('blue');
   }
 
   set(choice: ThemeChoice): void {
@@ -61,8 +93,21 @@ export class ThemeService {
     html.style.setProperty('--vt-y', `${y}px`);
     html.style.setProperty('--vt-r', `${r}px`);
     html.classList.add('theme-vt');
+    const id = ++this.switchId;
     const transition = this.document.startViewTransition(() => this.set(choice));
-    void transition.finished.finally(() => html.classList.remove('theme-vt'));
+    // Two frames after the end, so the screen is fully drawn in the new theme before the liquid glass
+    // (simplified during the switch, see global.scss) comes back: no flash of the old theme.
+    // A switch made while a circle is still growing ends the first one: that end must not remove the
+    // class the new circle needs.
+    void transition.finished.finally(() =>
+      view.requestAnimationFrame(() =>
+        view.requestAnimationFrame(() => {
+          if (id === this.switchId) {
+            html.classList.remove('theme-vt');
+          }
+        })
+      )
+    );
   }
 
   private read(): ThemeChoice {
@@ -79,5 +124,22 @@ export class ThemeService {
     const dark = choice === 'dark' || (choice === 'system' && !!this.media?.matches);
     this.isDark.set(dark);
     this.document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  }
+
+  private readBrand(): BrandChoice {
+    try {
+      return localStorage.getItem(BRAND_KEY) === 'red' ? 'red' : 'blue';
+    } catch {
+      return 'blue';
+    }
+  }
+
+  private applyBrand(): void {
+    const html = this.document.documentElement;
+    if (this.brand() === 'red') {
+      html.setAttribute('data-brand', 'red');
+    } else {
+      html.removeAttribute('data-brand');
+    }
   }
 }

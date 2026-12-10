@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { IonContent } from '@ionic/angular/standalone';
@@ -153,6 +153,7 @@ export class FilesPage {
 
   readonly picked = signal<JuryFile | null>(null);
   readonly sheetFile = signal<JuryFile | null>(null);
+  private readonly sheet = viewChild(SheetComponent);
 
   constructor() {
     this.sessions.load();
@@ -191,6 +192,7 @@ export class FilesPage {
 
   record(): void {
     this.picked.set(null);
+    this.sheet()?.hideNow();
     void this.router.navigate(['/screen', 'decisions']);
   }
 

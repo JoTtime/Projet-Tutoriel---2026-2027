@@ -12,6 +12,7 @@ import { parametersEditable } from '../../core/models/session.model';
 import { AuthService } from '../../core/services/auth.service';
 import { DrawerService } from '../../core/services/drawer.service';
 import { SessionService } from '../../core/services/session.service';
+import { ThemeService } from '../../core/services/theme.service';
 import { BellButtonComponent } from '../../shared/components/bell-button.component';
 import { BrandComponent } from '../../shared/components/brand.component';
 import { GlassDirective } from '../../shared/components/glass.directive';
@@ -44,6 +45,7 @@ export class HomePage {
   private readonly router = inject(Router);
   readonly sessions = inject(SessionService);
   readonly drawer = inject(DrawerService);
+  readonly theme = inject(ThemeService);
 
   readonly stuck = signal(false);
   readonly isChair = this.auth.isChair();
@@ -121,6 +123,7 @@ export class HomePage {
 
   /** 190 px down the page: once it has scrolled above the screen, the top bar gets its background. */
   private readonly mark = viewChild<ElementRef<HTMLElement>>('mark');
+  private readonly sheet = viewChild(SheetComponent);
 
   constructor() {
     // An observer instead of scroll events: scroll events ran change detection on every frame and made the phone lag.
@@ -172,6 +175,7 @@ export class HomePage {
 
   record(): void {
     this.picked.set(null);
+    this.sheet()?.hideNow();
     void this.router.navigate(['/screen', 'decisions']);
   }
 

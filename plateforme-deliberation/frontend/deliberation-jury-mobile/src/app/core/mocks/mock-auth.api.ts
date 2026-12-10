@@ -26,7 +26,7 @@ export class MockAuthApi {
 
   login(request: LoginRequest): Observable<LoginResponse> {
     const email = request.email.trim().toLowerCase();
-    const account = MOCK_ACCOUNTS.find((a) => a.email === email);
+    const account = this.findAccount(email);
     if (!account || request.password.length === 0) {
       return timer(700).pipe(mergeMap(() => throwError(() => new HttpErrorResponse({ status: 401 }))));
     }
@@ -42,7 +42,7 @@ export class MockAuthApi {
   /** The mock token is "mock:<e-mail>", produced by the account picker of the sign-in screen. */
   loginWithGoogle(idToken: string): Observable<LoginResponse> {
     const email = idToken.replace(/^mock:/, '').toLowerCase();
-    const account = MOCK_ACCOUNTS.find((a) => a.email === email);
+    const account = this.findAccount(email);
     if (!account) {
       return timer(700).pipe(mergeMap(() => throwError(() => new HttpErrorResponse({ status: 401 }))));
     }
@@ -62,5 +62,18 @@ export class MockAuthApi {
   changePassword(accessToken: string, _currentPassword: string, _newPassword: string): Observable<void> {
     this.changed.add(accessToken.replace('mock-token-', ''));
     return of(undefined).pipe(delay(500));
+  }
+
+  private findAccount(email: string) {
+    const exact = MOCK_ACCOUNTS.find((a) => a.email === email);
+    if (exact) {
+      return exact;
+    }
+    if (email.includes('@saintjeaningenieur') || email.includes('@saintjeanmanagement')) {
+      const local = email.split('@')[0];
+      const base = MOCK_ACCOUNTS.find((a) => a.email.split('@')[0] === local) ?? MOCK_ACCOUNTS[0];
+      return { ...base, email, temporary: false };
+    }
+    return undefined;
   }
 }

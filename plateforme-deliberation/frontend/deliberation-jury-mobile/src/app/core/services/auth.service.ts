@@ -3,6 +3,7 @@ import { Observable, map, tap } from 'rxjs';
 
 import { AuthApi, LoginRequest, LoginResponse } from '../api/auth.api';
 import { MOBILE_ROLES, ROLE_KEYS, Role } from '../models/role.model';
+import { ThemeService } from './theme.service';
 import { TokenStorageService } from './token-storage.service';
 
 export type { LoginRequest, LoginResponse } from '../api/auth.api';
@@ -18,6 +19,7 @@ export class WebOnlyAccountError extends Error {
 export class AuthService {
   private readonly api = inject(AuthApi);
   private readonly storage = inject(TokenStorageService);
+  private readonly theme = inject(ThemeService);
 
   /**
    * Checks the e-mail and password. Only the Jury Member and the Jury Chair may use the app.
@@ -65,6 +67,7 @@ export class AuthService {
 
   logout(): void {
     this.storage.clear();
+    this.theme.resetBrand();
   }
 
   isAuthenticated(now = Date.now()): boolean {

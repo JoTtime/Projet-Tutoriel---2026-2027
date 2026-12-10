@@ -8,6 +8,7 @@ import { IonContent } from '@ionic/angular/standalone';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
 import { MOCK_ACCOUNTS } from '../../core/mocks/mock-auth.api';
 import { AuthService, LoginResponse, WebOnlyAccountError } from '../../core/services/auth.service';
+import { ThemeService } from '../../core/services/theme.service';
 import { BrandComponent } from '../../shared/components/brand.component';
 import { IconDirective } from '../../shared/components/icon.directive';
 
@@ -32,6 +33,7 @@ export class LoginPage {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly theme = inject(ThemeService);
 
   readonly view = signal<View>('signin');
   readonly loading = signal(false);
@@ -83,6 +85,7 @@ export class LoginPage {
   readonly passwordsMatch = computed(() => this.confirmValue().length > 0 && this.confirmValue() === this.newPasswordValue());
 
   constructor() {
+    this.theme.resetBrand();
     inject(DestroyRef).onDestroy(() => clearInterval(this.countdown));
   }
 

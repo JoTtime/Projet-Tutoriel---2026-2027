@@ -443,15 +443,16 @@ ion-app {
   /* behind the page that turns: the light page colour (dark theme: the IntelliJ grey) */
   background: var(--m-card-2);
   perspective: 1500px;
+  overflow: hidden;
 }
 
+/* Only transform and opacity are animated: the phone moves them without redrawing the page. */
 ion-app > ion-router-outlet,
 .drawer-scrim {
   transform-origin: left center;
-  transition:
-    transform 0.6s cubic-bezier(0.22, 1, 0.36, 1),
-    border-radius 0.6s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.6s;
+  will-change: transform;
+  backface-visibility: hidden;
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 ion-app > ion-router-outlet {
@@ -459,26 +460,51 @@ ion-app > ion-router-outlet {
   background: var(--ion-background-color, #fff);
 }
 
+/* The scrim moves with the page and carries its shadow, which fades in (opacity) instead of
+   being drawn on the page itself (a 70 px blurred shadow on the page redraws it at every frame). */
 .drawer-scrim {
   position: absolute;
   inset: 0;
   z-index: 2;
   pointer-events: none;
+  border-radius: 36px;
+  box-shadow: -24px 30px 70px rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  transition:
+    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.38s;
 }
 
 ion-app.drawer-open > ion-router-outlet,
 ion-app.drawer-open > .drawer-scrim {
   transform: translateX(70%) scale(0.84) rotateY(-16deg);
-  border-radius: 36px;
-}
-
-ion-app.drawer-open > ion-router-outlet {
-  overflow: hidden;
-  box-shadow: -24px 30px 70px rgba(0, 0, 0, 0.55);
 }
 
 ion-app.drawer-open > .drawer-scrim {
+  opacity: 1;
   pointer-events: auto;
+}
+
+/* Rounded corners are set at once and kept until the page is back in place (DrawerService adds
+   drawer-moving for the length of the animation). */
+ion-app.drawer-open > ion-router-outlet,
+ion-app.drawer-moving > ion-router-outlet {
+  border-radius: 36px;
+  overflow: hidden;
+}
+
+/* While the page moves or the theme changes, the liquid glass (SVG refraction in backdrop-filter,
+   recomputed at every frame) is replaced by a plain frosted glass, much cheaper to draw. */
+ion-app.drawer-moving [glass],
+ion-app.drawer-moving .lg,
+ion-app.drawer-moving ion-tab-bar .band,
+ion-app.drawer-moving ion-tab-bar .lens,
+html.theme-vt [glass],
+html.theme-vt .lg,
+html.theme-vt ion-tab-bar .band,
+html.theme-vt ion-tab-bar .lens {
+  backdrop-filter: blur(8px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(8px) saturate(160%) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -507,15 +533,51 @@ ion-app.drawer-open > .drawer-scrim {
   color-scheme: dark;
 }
 
+/* Saint Jean Management brand override (mobile light + dark). */
+[data-brand='red'] {
+  --ion-color-primary-rgb: 200, 30, 30;
+  --ion-color-primary-shade: #991b1b;
+  --ion-color-primary-tint: #dc2626;
+  --m-bg: #ffffff;
+  --m-card-2: #f8f9fa;
+  --m-raise: 0 1px 2px rgba(24, 24, 27, 0.04), 0 6px 16px -10px rgba(24, 24, 27, 0.12);
+  --m-hair: rgba(24, 24, 27, 0.07);
+  --m-line: #e4e7ec;
+  --m-row-line: #f1f5f9;
+  --m-slate: #64748b;
+}
+
+[data-brand='red'][data-theme='dark'] {
+  --ion-color-primary-rgb: 224, 62, 62;
+  --ion-color-primary-shade: #b91c1c;
+  --ion-color-primary-tint: #f87171;
+  --m-bg: #1e1f22;
+  --m-card-2: #323438;
+  --m-raise: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 18px -12px rgba(0, 0, 0, 0.6);
+  --m-hair: rgba(255, 255, 255, 0.07);
+  --m-line: #393b40;
+  --m-row-line: #34363a;
+  --m-slate: #868a91;
+}
+
 /* Theme switch: the new theme opens as a circle from the switch (ThemeService). */
 html.theme-vt::view-transition-old(root) {
   animation: none;
   mix-blend-mode: normal;
 }
 
+/* 0.55 s with a fast start: the circle is visible from the first frames. */
 html.theme-vt::view-transition-new(root) {
   mix-blend-mode: normal;
-  animation: theme-reveal 0.85s cubic-bezier(0.65, 0, 0.35, 1) both;
+  animation: theme-reveal 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* During the circle, colours change at once (no colour transitions running underneath), so nothing is
+   left to change once the circle has covered the screen. Movements (transform, opacity) are kept. */
+html.theme-vt *,
+html.theme-vt *::before,
+html.theme-vt *::after {
+  transition-property: transform, opacity !important;
 }
 
 @keyframes theme-reveal {
