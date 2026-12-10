@@ -9,8 +9,9 @@ import { IconDirective } from '../../shared/components/icon.directive';
 const ONBOARDED = 'delibero.onboarded';
 
 interface Step {
-  key: string;
-  icon: string;
+  key: 'files' | 'decide' | 'record';
+  /** Campus photo behind the scene of the step. */
+  photo: string;
 }
 
 /**
@@ -31,9 +32,23 @@ export class WelcomePage {
   readonly phase = signal<'splash' | 'intro'>('splash');
   readonly step = signal(0);
   readonly steps: Step[] = [
-    { key: 'files', icon: 'files' },
-    { key: 'decide', icon: 'check' },
-    { key: 'record', icon: 'history' }
+    { key: 'files', photo: 'slide-campus.jpg' },
+    { key: 'decide', photo: 'slide-building.jpg' },
+    { key: 'record', photo: 'slide-graduation.jpg' }
+  ];
+
+  /** Scenes of the onboarding, with files of the demonstration session (decision codes stay French). */
+  readonly files = [
+    { initials: 'NT', name: 'Nguemo Tchakounte', credits: 44, state: 'A_DELIBERER' },
+    { initials: 'AM', name: 'Abega Mballa', credits: 43, state: 'A_DELIBERER' },
+    { initials: 'KF', name: 'Kamga Fotsing', credits: 42, state: 'SOUS_CONDITION' }
+  ];
+  readonly ticks = Array.from({ length: 13 }, (_, k) => k);
+  readonly minutes = [
+    { name: 'Nguemo Tchakounte', code: 'ADMIS' },
+    { name: 'Abega Mballa Aurélie', code: 'ADMIS' },
+    { name: 'Kamga Fotsing', code: 'ADMIS APRÈS RATTRAPAGE' },
+    { name: 'Essomba Ndjock', code: 'AJOURNÉ' }
   ];
 
   constructor() {

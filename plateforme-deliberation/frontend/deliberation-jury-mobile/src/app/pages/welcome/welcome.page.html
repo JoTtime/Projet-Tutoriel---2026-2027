@@ -24,50 +24,95 @@
       </div>
     </section>
   } @else {
+    <!-- Onboarding: a campus photo with a real scene of the app on it, then the text and the button -->
     <section class="intro">
-      <div class="top">
-        <div class="steps" aria-hidden="true">
-          @for (s of steps; track s.key; let i = $index) {
-            <i [class.on]="i <= step()"></i>
-          }
-        </div>
-        <button type="button" class="skip" (click)="finish()">{{ 'welcome.skip' | t }}</button>
-      </div>
-
       @for (s of steps; track s.key; let i = $index) {
         @if (i === step()) {
-          <div class="slide">
+          <div [class]="'stage ' + s.key" aria-hidden="true">
+            <span class="photo" [style.background-image]="'url(assets/images/' + s.photo + ')'"></span>
+
+            @switch (s.key) {
+              @case ('files') {
+                <!-- the files waiting for the jury, arriving one by one -->
+                <div class="sc-files">
+                  <div class="count">
+                    <span class="tg">N1</span>
+                    <b>14</b>
+                    <small>{{ 'welcome.files.figure' | t }}</small>
+                  </div>
+                  @for (f of files; track f.initials; let k = $index) {
+                    <div class="row" [style.--k]="k">
+                      <span class="av">{{ f.initials }}</span>
+                      <span class="tx"><strong>{{ f.name }}</strong><small>{{ 'home.credits' | t: { n: f.credits, total: 60 } }}</small></span>
+                      <span class="st" [class.amber]="f.state === 'SOUS_CONDITION'">{{ 'state.' + f.state | t }}</span>
+                    </div>
+                  }
+                </div>
+              }
+              @case ('decide') {
+                <!-- one borderline file: the credits on the ruler, inside the jury margin, then the decision -->
+                <div class="sc-decide">
+                  <div class="who">
+                    <span class="av">AM</span>
+                    <span class="tx"><strong>Abega Mballa Aurélie</strong><small>SJI2501-018 · {{ 'home.credits' | t: { n: 43, total: 60 } }}</small></span>
+                  </div>
+                  <div class="ruler">
+                    <span class="zone"></span>
+                    @for (t of ticks; track t) {
+                      <i [class.big]="t % 2 === 0"></i>
+                    }
+                    <span class="knob"></span>
+                  </div>
+                  <div class="marks"><span>40</span><span class="m">42</span><span class="m">44</span><span>46</span></div>
+                  <div class="verdict">
+                    <span class="was">{{ 'state.A_DELIBERER' | t }}</span>
+                    <svg class="i arrow" icon="arrow-r"></svg>
+                    <span class="now"><svg class="i" icon="check"></svg>ADMIS</span>
+                  </div>
+                </div>
+              }
+              @case ('record') {
+                <!-- the minutes fill in, then the decision trail and the signature -->
+                <div class="sc-record">
+                  <div class="pv">
+                    <b>Procès-verbal de délibération</b>
+                    <small>Engineering, Level 1 · 2025/2026</small>
+                    @for (r of minutes; track r.name; let k = $index) {
+                      <p [style.--k]="k"><span>{{ r.name }}</span><em>{{ r.code }}</em></p>
+                    }
+                    <span class="stamp">PV<br />SIGNÉ</span>
+                  </div>
+                  <div class="trail">
+                    <svg class="i" icon="history"></svg>
+                    <span><strong>Pr. Nkoulou</strong> · 14:32<small>{{ 'welcome.record.reason' | t }}</small></span>
+                  </div>
+                </div>
+              }
+            }
+          </div>
+
+          <div class="text">
+            <div class="steps" aria-hidden="true">
+              @for (d of steps; track d.key; let k = $index) {
+                <i [class.on]="k === step()" [class.done]="k < step()"></i>
+              }
+            </div>
             <h1>
               {{ 'welcome.' + s.key + '.title' | t }}
               <span>{{ 'welcome.' + s.key + '.accent' | t }}</span>
             </h1>
             <p>{{ 'welcome.' + s.key + '.text' | t }}</p>
-
-            <div class="art" aria-hidden="true">
-              <div class="phone">
-                <div class="card">
-                  <span class="tg">N1</span>
-                  <b>{{ i === 0 ? 14 : i === 1 ? 44 : 23 }}</b>
-                  <small>{{ 'welcome.' + s.key + '.figure' | t }}</small>
-                  <span class="bar"><i [style.width.%]="i === 0 ? 39 : i === 1 ? 73 : 100"></i></span>
-                </div>
-                <div class="rows">
-                  <span><i></i><em class="a"></em></span>
-                  <span><i></i><em class="b"></em></span>
-                  <span><i></i><em class="c"></em></span>
-                </div>
-              </div>
-              <span class="bub b1"><svg class="i" [icon]="s.icon"></svg></span>
-              <span class="bub b2"><svg class="i" icon="lock"></svg></span>
-            </div>
           </div>
         }
       }
 
-      <button type="button" class="go" (click)="next()">
-        {{ (step() === steps.length - 1 ? 'welcome.start' : 'welcome.next') | t }}
-        <svg class="i" icon="arrow"></svg>
-      </button>
+      <div class="actions">
+        <button type="button" class="skip" (click)="finish()">{{ 'welcome.skip' | t }}</button>
+        <button type="button" class="go" (click)="next()">
+          {{ (step() === steps.length - 1 ? 'welcome.start' : 'welcome.next') | t }}
+          <svg class="i" icon="arrow"></svg>
+        </button>
+      </div>
     </section>
   }
 </ion-content>
