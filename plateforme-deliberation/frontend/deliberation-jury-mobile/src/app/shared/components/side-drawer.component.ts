@@ -84,7 +84,7 @@ import { IconDirective } from './icon.directive';
   `,
   styles: `
     :host {
-      position: fixed;
+      position: absolute;
       inset: 0;
       z-index: 0;
       display: block;
@@ -100,7 +100,7 @@ import { IconDirective } from './icon.directive';
       color: var(--text);
       overflow-y: auto;
       visibility: hidden;
-      transition: visibility 0s 0.55s;
+      transition: visibility 0s 0.38s;
     }
 
     .dw.on {
@@ -108,16 +108,16 @@ import { IconDirective } from './icon.directive';
       transition: none;
     }
 
-    /* Everything slides in from the left, one row after the other */
+    /* Smooth, lightweight reveal */
     .who,
     .sec,
     .row,
     .foot {
       opacity: 0;
-      transform: translateX(-22px);
+      transform: translateX(-14px);
       transition:
-        opacity 0.25s,
-        transform 0.25s;
+        opacity 0.22s ease-out,
+        transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .on .who,
@@ -127,8 +127,8 @@ import { IconDirective } from './icon.directive';
       opacity: 1;
       transform: none;
       transition:
-        opacity 0.45s calc(0.1s + var(--k, 0) * 0.035s),
-        transform 0.55s calc(0.1s + var(--k, 0) * 0.035s) cubic-bezier(0.22, 1, 0.36, 1);
+        opacity 0.28s 0.05s ease-out,
+        transform 0.34s 0.05s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .who {

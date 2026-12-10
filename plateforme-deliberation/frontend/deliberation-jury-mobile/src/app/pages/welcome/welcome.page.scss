@@ -498,7 +498,7 @@ ion-content {
         font-size: 10.5px;
         font-weight: 700;
         letter-spacing: 0.04em;
-        color: #2848d0;
+        color: var(--blue-text);
       }
     }
   }
@@ -513,9 +513,9 @@ ion-content {
     display: grid;
     place-items: center;
     text-align: center;
-    border: 2px solid #2848d0;
+    border: 2px solid var(--blue);
     background: #fff;
-    color: #2848d0;
+    color: var(--blue-text);
     font-size: 10px;
     font-weight: 800;
     line-height: 1.15;

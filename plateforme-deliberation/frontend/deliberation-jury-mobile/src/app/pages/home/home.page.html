@@ -18,7 +18,10 @@
     <span class="campus" aria-hidden="true"></span>
     <div class="hello">
       <h1>{{ 'home.welcome' | t }}<b>{{ displayName() }}</b></h1>
-      <p>{{ (isChair ? 'home.roleChair' : 'home.roleMember') | t }}</p>
+      <p class="role-line">
+        <span class="school-tag">{{ theme.schoolTag() }}</span>
+        <span>{{ (isChair ? 'home.roleChair' : 'home.roleMember') | t }}</span>
+      </p>
     </div>
   </header>
 

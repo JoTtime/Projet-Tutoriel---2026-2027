@@ -1,5 +1,6 @@
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   ElementRef,
@@ -10,6 +11,8 @@ import {
   output,
   signal
 } from '@angular/core';
+import { NavigationStart, Router } from '@angular/router';
+import { filter } from 'rxjs';
 
 /**
  * Sheet that rises from the bottom of the screen, over a dimmed page, to show details or to do something.
@@ -118,29 +121,49 @@ export class SheetComponent {
   /** Still in the DOM while it slides down. */
   readonly shown = signal(false);
   readonly leaving = signal(false);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
     const host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
+    const router = inject(Router);
     afterNextRender(() => document.body.appendChild(host));
-    inject(DestroyRef).onDestroy(() => host.remove());
 
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    const navSub = router.events.pipe(filter((e) => e instanceof NavigationStart)).subscribe(() => this.hideNow());
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.timer);
+      navSub.unsubscribe();
+      host.remove();
+    });
+
     effect(() => {
       if (this.open()) {
-        clearTimeout(timer);
+        clearTimeout(this.timer);
         this.leaving.set(false);
         this.shown.set(true);
       } else if (this.shown()) {
         this.leaving.set(true);
-        timer = setTimeout(() => {
+        this.timer = setTimeout(() => {
           this.shown.set(false);
           this.leaving.set(false);
+          this.cdr.detectChanges();
         }, 420);
       }
     });
   }
 
+  /** Immediately removes the sheet from DOM (e.g. before navigating away). */
+  hideNow(): void {
+    clearTimeout(this.timer);
+    this.leaving.set(false);
+    this.shown.set(false);
+    this.cdr.detectChanges();
+  }
+
   close(): void {
+    if (!this.open()) {
+      this.hideNow();
+    }
     this.closed.emit();
   }
 }

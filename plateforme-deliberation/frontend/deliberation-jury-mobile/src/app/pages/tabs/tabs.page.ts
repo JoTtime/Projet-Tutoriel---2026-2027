@@ -17,6 +17,7 @@ import { TranslatePipe } from '../../core/i18n/t.pipe';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationCenterService } from '../../core/services/notification-center.service';
 import { SessionService } from '../../core/services/session.service';
+import { ThemeService } from '../../core/services/theme.service';
 import { IconDirective } from '../../shared/components/icon.directive';
 import { curvedGlassFilter, glassFilter } from '../../shared/utils/liquid-glass';
 
@@ -118,6 +119,7 @@ export class TabsPage {
   private readonly band = viewChild<ElementRef<HTMLElement>>('band');
 
   constructor() {
+    inject(ThemeService).applyBrandFromEmail(inject(AuthService).getEmail());
     this.sessions.load();
     inject(NotificationCenterService).refresh();
 

@@ -1,4 +1,4 @@
-<ion-content [fullscreen]="true">
+<ion-content [fullscreen]="true" [attr.data-brand]="phase() === 'intro' && step() === 1 ? 'red' : null">
   @if (phase() === 'splash') {
     <section class="splash" aria-live="polite">
       <svg class="ribbon" viewBox="0 0 400 520" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
@@ -20,7 +20,7 @@
         <img src="assets/images/iusj-badge.png" alt="" width="84" height="84" />
         <h1>Delibero</h1>
         <p class="tl">{{ 'welcome.tagline' | t }}</p>
-        <p class="sub">Saint Jean Ingénieur</p>
+        <p class="sub">Saint Jean Ingénieur · Saint Jean Management</p>
       </div>
     </section>
   } @else {
@@ -54,7 +54,7 @@
                 <div class="sc-decide">
                   <div class="who">
                     <span class="av">AM</span>
-                    <span class="tx"><strong>Abega Mballa Aurélie</strong><small>SJI2501-018 · {{ 'home.credits' | t: { n: 43, total: 60 } }}</small></span>
+                    <span class="tx"><strong>Abega Mballa Aurélie</strong><small>SJM2501-018 · {{ 'home.credits' | t: { n: 43, total: 60 } }}</small></span>
                   </div>
                   <div class="ruler">
                     <span class="zone"></span>
