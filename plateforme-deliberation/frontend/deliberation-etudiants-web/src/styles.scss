@@ -1089,6 +1089,12 @@ main .wrap {
   view-transition-name: page;
 }
 
+/* An element with a view-transition-name becomes the containing block of its fixed children: the pop-ups of the
+   page would then be clipped under the header and the sidebar. No transition runs while a pop-up is open. */
+html.modal-open main .wrap {
+  view-transition-name: none;
+}
+
 ::view-transition-old(page) {
   animation: page-out 0.35s ease both;
 }

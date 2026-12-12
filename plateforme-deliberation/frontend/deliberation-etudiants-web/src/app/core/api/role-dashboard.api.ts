@@ -1,32 +1,62 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, delay, of } from 'rxjs';
+import { Observable, delay, map, of } from 'rxjs';
 
-import { API_BASE_URL, USE_MOCK_API } from '../config/api.config';
-import { MOCK_USERS } from '../mocks/mock-user-admin.api';
+import { API_BASE_URL } from '../config/api.config';
 import { AdminDashboard, AuditDashboard, AuditEvent } from '../models/role-dashboard.model';
 import { ROLES } from '../models/role.model';
 
-/** Dashboards of the Administrator and of the Auditor (the Academic Officer uses DashboardApi). */
-@Injectable({
-  providedIn: 'root',
-  useFactory: () => (USE_MOCK_API ? inject(MockRoleDashboardApi) : inject(HttpRoleDashboardApi))
-})
+/**
+ * Dashboards of the Administrator and of the Auditor (the Academic Officer uses DashboardApi).
+ * The Administrator dashboard always shows the REAL figures (GET /api/v1/dashboard), whatever USE_MOCK_API says:
+ * the accounts and schools are real. The Auditor dashboard stays on sample data until the backend serves the audit journal.
+ */
+@Injectable({ providedIn: 'root', useFactory: () => inject(HttpRoleDashboardApi) })
 export abstract class RoleDashboardApi {
   abstract admin(): Observable<AdminDashboard>;
   abstract audit(): Observable<AuditDashboard>;
 }
 
+/** Exact shape of the part of GET /api/v1/dashboard used here (backend DashboardResponse, stats of an administrator). */
+interface BackendDashboard {
+  stats?: {
+    totalUsers?: number;
+    activeUsers?: number;
+    inactiveUsers?: number;
+    neverSignedIn?: number;
+    usersPerRole?: Record<string, number>;
+    schools?: { code: string; name: string }[];
+  };
+}
+
 @Injectable({ providedIn: 'root' })
 export class HttpRoleDashboardApi extends RoleDashboardApi {
   private readonly http = inject(HttpClient);
+  private readonly sample = inject(MockRoleDashboardApi);
 
+  /** Real figures of the accounts of the administrator's schools. Setup steps, rules and recent changes have no backend yet. */
   admin(): Observable<AdminDashboard> {
-    return this.http.get<AdminDashboard>(`${API_BASE_URL}/dashboards/admin`);
+    return this.http.get<BackendDashboard>(`${API_BASE_URL}/dashboard`).pipe(
+      map((d) => {
+        const s = d.stats ?? {};
+        return {
+          usersByRole: ROLES.map((role) => ({ role, count: s.usersPerRole?.[role] ?? 0 })),
+          usersTotal: s.totalUsers ?? 0,
+          neverSignedIn: s.neverSignedIn ?? 0,
+          deactivated: s.inactiveUsers ?? 0,
+          schools: s.schools ?? [],
+          academicYear: null,
+          activeRules: null,
+          setup: [],
+          recent: []
+        };
+      })
+    );
   }
 
+  /** No audit endpoint yet: sample data, as before. */
   audit(): Observable<AuditDashboard> {
-    return this.http.get<AuditDashboard>(`${API_BASE_URL}/dashboards/audit`);
+    return this.sample.audit();
   }
 }
 
@@ -45,13 +75,16 @@ export const AUDIT_EVENTS: AuditEvent[] = [
 
 @Injectable({ providedIn: 'root' })
 export class MockRoleDashboardApi extends RoleDashboardApi {
+  /** Sample figures for tests and previews only: the app itself uses HttpRoleDashboardApi (real figures). */
   admin(): Observable<AdminDashboard> {
-    const usersByRole = ROLES.map((role) => ({ role, count: MOCK_USERS.filter((u) => u.roles.includes(role)).length }));
+    const counts: Record<string, number> = { ADMIN: 1, GESTIONNAIRE: 3, JURY: 8, PRESIDENT: 2, AUDITEUR: 1 };
+    const usersByRole = ROLES.map((role) => ({ role, count: counts[role] ?? 0 }));
+    return this.sample({ usersByRole, usersTotal: 15, neverSignedIn: 2, deactivated: 1 });
+  }
+
+  private sample(users: Pick<AdminDashboard, 'usersByRole' | 'usersTotal' | 'neverSignedIn' | 'deactivated'>): Observable<AdminDashboard> {
     return of({
-      usersByRole,
-      usersTotal: MOCK_USERS.length,
-      neverSignedIn: MOCK_USERS.filter((u) => u.active && u.lastSignInAt === null).length,
-      deactivated: MOCK_USERS.filter((u) => !u.active).length,
+      ...users,
       schools: [
         { code: 'SJI', name: 'Saint Jean Ingénieur' },
         { code: 'SJM', name: 'Saint Jean School of Management' }

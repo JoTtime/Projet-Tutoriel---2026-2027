@@ -192,6 +192,12 @@
   padding: 12px 20px;
 }
 
+.pg {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .rls {
   display: flex;
   flex-wrap: wrap;
@@ -694,4 +700,48 @@
     background: var(--navy);
     color: #fff;
   }
+}
+
+/* Temporary password(s) shown once, and the confirmation of a delete / reset */
+.dg.cred {
+  max-width: 620px;
+}
+
+.pw {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 6px 0 12px;
+  padding: 14px 16px;
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+
+  code {
+    font: 700 20px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing: 0.04em;
+    user-select: all;
+    overflow-wrap: anywhere;
+  }
+}
+
+.itb.cl .ir {
+  grid-template-columns: 1.1fr 1.4fr 1fr;
+}
+
+.itb.cl code {
+  font: 600 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  user-select: all;
+}
+
+.tpl {
+  display: grid;
+  gap: 6px;
+  justify-items: stretch;
+}
+
+.itb.cl .ir span {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

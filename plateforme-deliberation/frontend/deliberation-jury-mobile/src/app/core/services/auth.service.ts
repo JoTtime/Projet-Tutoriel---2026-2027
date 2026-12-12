@@ -2,18 +2,14 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map, tap } from 'rxjs';
 
 import { AuthApi, LoginRequest, LoginResponse } from '../api/auth.api';
+import { WebOnlyAccountError } from '../models/auth-errors';
 import { MOBILE_ROLES, ROLE_KEYS, Role } from '../models/role.model';
 import { ThemeService } from './theme.service';
 import { TokenStorageService } from './token-storage.service';
 
 export type { LoginRequest, LoginResponse } from '../api/auth.api';
 
-/** Thrown when the account has no jury role: those people use the web platform (D10). */
-export class WebOnlyAccountError extends Error {
-  constructor() {
-    super('WEB_ONLY');
-  }
-}
+export { WebOnlyAccountError } from '../models/auth-errors';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -58,11 +54,20 @@ export class AuthService {
     return this.api.requestPasswordReset(email.trim().toLowerCase());
   }
 
-  /** Replaces the temporary password, then opens the session. */
+  /**
+   * Replaces the temporary password, then opens the session with the NEW token: the server revokes
+   * the one received at sign-in as soon as the password changes.
+   */
   completeFirstSignIn(response: LoginResponse, temporaryPassword: string, newPassword: string): Observable<void> {
-    return this.api
-      .changePassword(response.accessToken, temporaryPassword, newPassword)
-      .pipe(tap(() => this.save(response)));
+    return this.api.changePassword(response.accessToken, temporaryPassword, newPassword).pipe(
+      tap((changed) => this.save({ ...response, accessToken: changed.accessToken, expiresInSeconds: changed.expiresInSeconds })),
+      map(() => undefined)
+    );
+  }
+
+  /** After a password change from the profile: keep the new token, the old one no longer works. */
+  replaceToken(token: string, expiresInSeconds?: number): void {
+    this.storage.renewToken(token, expiresInSeconds ? expiresInSeconds * 1000 : undefined);
   }
 
   logout(): void {
@@ -89,6 +94,10 @@ export class AuthService {
     return this.storage.getRoles().includes('PRESIDENT');
   }
 
+  updateIdentity(email: string, fullName: string): void {
+    this.storage.updateIdentity(email, fullName);
+  }
+
   getEmail(): string {
     return this.storage.getEmail() ?? '';
   }
@@ -105,6 +114,7 @@ export class AuthService {
   }
 
   private save(r: LoginResponse): void {
-    this.storage.save(r.accessToken, r.email, r.roles, r.fullName);
+    const lifetimeMs = r.expiresInSeconds ? r.expiresInSeconds * 1000 : undefined;
+    this.storage.save(r.accessToken, r.email, r.roles, r.fullName, Date.now(), lifetimeMs);
   }
 }

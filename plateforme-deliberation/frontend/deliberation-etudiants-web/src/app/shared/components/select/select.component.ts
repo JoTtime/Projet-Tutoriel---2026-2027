@@ -1,0 +1,236 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  computed,
+  forwardRef,
+  inject,
+  input,
+  signal
+} from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
+
+import { IconComponent } from '../icon/icon.component';
+
+/** One choice of the dropdown. */
+export interface SelectOption {
+  value: string;
+  label: string;
+  /** Small explanation under the label. */
+  hint?: string;
+  /** Small tag after the label (for example "Web" or "Mobile", or a school code). */
+  badge?: string;
+  badgeTone?: 'blue' | 'amber';
+}
+
+let nextId = 0;
+
+/**
+ * Dropdown that picks ONE value, usable with formControlName / ngModel.
+ * Keyboard: Arrow keys, Home, End, Enter or Space to choose, Escape to close, letters to jump.
+ * The list is positioned on the screen (fixed) so that a dialog with a scroll never clips it,
+ * and it opens upwards when there is no room below.
+ */
+@Component({
+  selector: 'app-select',
+  imports: [IconComponent],
+  templateUrl: './select.component.html',
+  styleUrl: './select.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => SelectComponent), multi: true }]
+})
+export class SelectComponent implements ControlValueAccessor {
+  readonly options = input.required<SelectOption[]>();
+  readonly placeholder = input('');
+  /** id of the trigger button, so that a <label for="..."> works. */
+  readonly inputId = input<string>();
+  /** id of the element that names the dropdown, when there is no <label for>. */
+  readonly labelledBy = input<string>();
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly doc = inject(DOCUMENT);
+
+  readonly listId = `select-list-${nextId++}`;
+  readonly value = signal<string | null>(null);
+  readonly disabled = signal(false);
+  readonly open = signal(false);
+  readonly active = signal(0);
+  readonly panelStyle = signal<Record<string, string>>({});
+
+  readonly selected = computed(() => this.options().find((o) => o.value === this.value()) ?? null);
+
+  private onChange: (value: string) => void = () => undefined;
+  private onTouched: () => void = () => undefined;
+  private readonly closeOnScroll = (event: Event): void => {
+    // scrolling inside the list itself must not close it
+    if (!(event.target instanceof Node) || !this.host.nativeElement.contains(event.target)) {
+      this.close();
+    }
+  };
+  private readonly closeOnOutsideClick = (event: MouseEvent): void => {
+    if (!this.host.nativeElement.contains(event.target as Node)) {
+      this.close();
+    }
+  };
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.unlisten());
+  }
+
+  optionId(index: number): string {
+    return `${this.listId}-${index}`;
+  }
+
+  // ------------------------------------------------------------------ ControlValueAccessor
+
+  writeValue(value: string | null): void {
+    this.value.set(value ?? null);
+  }
+
+  registerOnChange(fn: (value: string) => void): void {
+    this.onChange = fn;
+  }
+
+  registerOnTouched(fn: () => void): void {
+    this.onTouched = fn;
+  }
+
+  setDisabledState(disabled: boolean): void {
+    this.disabled.set(disabled);
+    if (disabled) {
+      this.close();
+    }
+  }
+
+  // ------------------------------------------------------------------ open / close / choose
+
+  toggle(): void {
+    this.open() ? this.close() : this.openList();
+  }
+
+  openList(): void {
+    if (this.disabled() || this.options().length === 0) {
+      return;
+    }
+    const trigger = this.host.nativeElement.querySelector('button')!.getBoundingClientRect();
+    const wanted = Math.min(280, this.options().length * 58 + 12);
+    const below = window.innerHeight - trigger.bottom - 12;
+    const above = trigger.top - 12;
+    const up = below < wanted && above > below;
+    const maxHeight = Math.max(140, Math.min(280, up ? above : below));
+    this.panelStyle.set({
+      left: `${trigger.left}px`,
+      width: `${trigger.width}px`,
+      maxHeight: `${maxHeight}px`,
+      ...(up ? { bottom: `${window.innerHeight - trigger.top + 6}px` } : { top: `${trigger.bottom + 6}px` })
+    });
+    const index = this.options().findIndex((o) => o.value === this.value());
+    this.active.set(index >= 0 ? index : 0);
+    this.open.set(true);
+    this.doc.addEventListener('scroll', this.closeOnScroll, true);
+    this.doc.addEventListener('mousedown', this.closeOnOutsideClick, true);
+    window.addEventListener('resize', this.closeOnResize);
+    setTimeout(() => this.scrollToActive());
+  }
+
+  close(): void {
+    if (this.open()) {
+      this.open.set(false);
+      this.unlisten();
+    }
+  }
+
+  pick(option: SelectOption): void {
+    this.value.set(option.value);
+    this.onChange(option.value);
+    this.onTouched();
+    this.close();
+  }
+
+  onBlur(): void {
+    if (!this.open()) {
+      this.onTouched();
+    }
+  }
+
+  onKey(event: KeyboardEvent): void {
+    const options = this.options();
+    switch (event.key) {
+      case 'ArrowDown':
+      case 'ArrowUp': {
+        event.preventDefault();
+        if (!this.open()) {
+          this.openList();
+          return;
+        }
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        this.active.set((this.active() + step + options.length) % options.length);
+        this.scrollToActive();
+        return;
+      }
+      case 'Home':
+      case 'End':
+        if (this.open()) {
+          event.preventDefault();
+          this.active.set(event.key === 'Home' ? 0 : options.length - 1);
+          this.scrollToActive();
+        }
+        return;
+      case 'Enter':
+      case ' ':
+        event.preventDefault();
+        if (this.open()) {
+          const option = options[this.active()];
+          if (option) {
+            this.pick(option);
+          }
+        } else {
+          this.openList();
+        }
+        return;
+      case 'Escape':
+        if (this.open()) {
+          // closes the list only: the dialog around must stay open
+          event.preventDefault();
+          event.stopPropagation();
+          this.close();
+        }
+        return;
+      case 'Tab':
+        this.close();
+        return;
+      default:
+        if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+          const letter = event.key.toLowerCase();
+          const from = this.open() ? this.active() + 1 : 0;
+          const ordered = [...options.slice(from), ...options.slice(0, from)];
+          const hit = ordered.find((o) => o.label.toLowerCase().startsWith(letter));
+          if (hit) {
+            const index = options.indexOf(hit);
+            if (this.open()) {
+              this.active.set(index);
+              this.scrollToActive();
+            } else {
+              this.pick(hit);
+            }
+          }
+        }
+    }
+  }
+
+  // ------------------------------------------------------------------ helpers
+
+  private readonly closeOnResize = (): void => this.close();
+
+  private unlisten(): void {
+    this.doc.removeEventListener('scroll', this.closeOnScroll, true);
+    this.doc.removeEventListener('mousedown', this.closeOnOutsideClick, true);
+    window.removeEventListener('resize', this.closeOnResize);
+  }
+
+  private scrollToActive(): void {
+    this.host.nativeElement.querySelector(`#${this.optionId(this.active())}`)?.scrollIntoView({ block: 'nearest' });
+  }
+}

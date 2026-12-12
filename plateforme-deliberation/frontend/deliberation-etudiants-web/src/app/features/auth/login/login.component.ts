@@ -4,22 +4,20 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { USE_MOCK_API } from '../../../core/config/api.config';
 import { TranslatePipe } from '../../../core/i18n/t.pipe';
-import { MOCK_USERS } from '../../../core/mocks/mock-user-admin.api';
 import { AuthService, LoginResponse, MobileOnlyAccountError } from '../../../core/services/auth.service';
-import { GoogleSignInService } from '../../../core/services/google-sign-in.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 
-type View = 'signin' | 'forgot' | 'change';
+type View = 'signin' | 'forgot' | 'change' | 'reset';
 
 /** Minimum length of a new password (same rule as the mobile app). */
 export const MIN_PASSWORD_LENGTH = 10;
 
 /**
- * Sign in, kept minimal (user's reference "Welcome back"): Google first, then e-mail and password (D6 bis).
- * Only accounts created by the Administrator can sign in, with Google as with a password.
- * "Forgot password?" asks for a reset link by e-mail. A temporary password must be changed at the first sign-in.
+ * Sign in, kept minimal (user's reference "Welcome back"): e-mail and password (D6 bis).
+ * Only accounts created by the Administrator can sign in.
+ * "Forgot password?" asks for a reset link by e-mail; the link (/reset-password?token=...) opens the "reset" view, where
+ * the person chooses a new password and then signs in. A temporary password must be changed at the first sign-in.
  */
 @Component({
   selector: 'app-login',
@@ -33,9 +31,13 @@ export class LoginComponent {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly google = inject(GoogleSignInService);
 
   readonly view = signal<View>('signin');
+  /** Single-use token of the reset link (kept here only: it is removed from the address bar at once). */
+  private readonly resetToken = signal<string | null>(null);
+  readonly isReset = computed(() => this.view() === 'reset');
+  /** The reset link was refused (unknown, used or expired): offer to ask for a new one. */
+  readonly linkInvalid = signal(false);
   readonly loading = signal(false);
   readonly errorKey = signal('');
   readonly showPassword = signal(false);
@@ -48,9 +50,6 @@ export class LoginComponent {
   readonly resendIn = signal(0);
   /** "Remember me": the session survives closing the browser. */
   readonly remember = signal(false);
-  /** Account picker shown by "Continue with Google" while the app runs on the mock API. */
-  readonly pickerOpen = signal(false);
-  readonly mockAccounts = MOCK_USERS.filter((u) => u.active);
   private pending: LoginResponse | null = null;
   private countdown: ReturnType<typeof setInterval> | undefined;
 
@@ -64,7 +63,8 @@ export class LoginComponent {
   });
 
   readonly changeForm = this.fb.nonNullable.group({
-    newPassword: ['', [Validators.required, Validators.minLength(MIN_PASSWORD_LENGTH)]],
+    // Same rules as the backend PasswordPolicy: 10+ characters here (8 on the server), upper, lower, digit.
+    newPassword: ['', [Validators.required, Validators.minLength(MIN_PASSWORD_LENGTH), Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/)]],
     confirm: ['', Validators.required]
   });
 
@@ -94,6 +94,13 @@ export class LoginComponent {
   readonly passwordsMatch = computed(() => this.confirmValue().length > 0 && this.confirmValue() === this.newPasswordValue());
 
   constructor() {
+    const token = this.route.snapshot.queryParamMap.get('token');
+    if (token) {
+      this.resetToken.set(token);
+      this.view.set('reset');
+      // The token must not stay in the address bar (history, screenshots, Referer header).
+      void this.router.navigate([], { queryParams: { token: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    }
     const destroyRef = inject(DestroyRef);
     destroyRef.onDestroy(() => {
       this.loading.set(false);
@@ -126,43 +133,6 @@ export class LoginComponent {
     });
   }
 
-  /** "Continue with Google": the Google popup, or the account picker of the mock API. */
-  continueWithGoogle(): void {
-    this.errorKey.set('');
-    if (USE_MOCK_API) {
-      this.pickerOpen.set(true);
-      return;
-    }
-    if (!this.google.configured) {
-      this.errorKey.set('login.error.google');
-      return;
-    }
-    this.google
-      .requestIdToken()
-      .then((token) => this.signInWithGoogle(token))
-      .catch(() => this.errorKey.set('login.error.google'));
-  }
-
-  pickAccount(email: string): void {
-    this.pickerOpen.set(false);
-    this.signInWithGoogle(`mock:${email}`);
-  }
-
-  private signInWithGoogle(idToken: string): void {
-    this.loading.set(true);
-    this.auth.loginWithGoogle(idToken, this.remember()).subscribe({
-      next: () => {
-        this.loading.set(false);
-        this.finish();
-      },
-      error: (err: unknown) => {
-        this.loading.set(false);
-        this.errorKey.set(this.errorFor(err));
-        this.bump();
-      }
-    });
-  }
-
   openForgot(): void {
     this.resetForm.setValue({ email: this.form.controls.email.value });
     this.resetSent.set(false);
@@ -184,6 +154,10 @@ export class LoginComponent {
   }
 
   saveNewPassword(): void {
+    if (this.isReset()) {
+      this.confirmReset();
+      return;
+    }
     if (this.changeForm.invalid || this.mismatch() || !this.pending) {
       this.changeForm.markAllAsTouched();
       return;
@@ -204,6 +178,51 @@ export class LoginComponent {
     });
   }
 
+  /** Sets the new password with the token of the e-mailed link; the person then signs in with it. */
+  private confirmReset(): void {
+    const token = this.resetToken();
+    if (this.changeForm.invalid || this.mismatch() || this.changeForm.controls.confirm.value !== this.changeForm.controls.newPassword.value || !token) {
+      this.changeForm.markAllAsTouched();
+      return;
+    }
+    this.loading.set(true);
+    this.errorKey.set('');
+    this.linkInvalid.set(false);
+    this.auth.confirmPasswordReset(token, this.changeForm.controls.newPassword.value).subscribe({
+      next: () => {
+        this.loading.set(false);
+        this.resetToken.set(null);
+        this.done.set(true);
+      },
+      error: (err: unknown) => {
+        this.loading.set(false);
+        if (resetLinkRefused(err)) {
+          this.linkInvalid.set(true);
+          this.errorKey.set('login.resetPwd.invalid');
+        } else {
+          this.errorKey.set(err instanceof HttpErrorResponse && err.status === 400 ? 'login.resetPwd.weak' : 'login.error.server');
+        }
+        this.bump();
+      }
+    });
+  }
+
+  /** From the reset page: go to the sign-in page. */
+  goToSignIn(): void {
+    void this.router.navigateByUrl('/login');
+  }
+
+  /** The link was refused: back to the "forgot password" form, with the address field empty. */
+  requestNewLink(): void {
+    this.resetToken.set(null);
+    this.linkInvalid.set(false);
+    this.changeForm.reset();
+    this.resetForm.reset();
+    this.resetSent.set(false);
+    this.errorKey.set('');
+    this.view.set('forgot');
+  }
+
   resend(): void {
     if (this.resendIn() > 0) {
       return;
@@ -221,6 +240,10 @@ export class LoginComponent {
   }
 
   backToSignIn(): void {
+    if (this.isReset()) {
+      this.goToSignIn();
+      return;
+    }
     this.pending = null;
     this.changeForm.reset();
     this.form.controls.password.reset();
@@ -278,8 +301,24 @@ export class LoginComponent {
     if (status === 401 || status === 400) {
       return 'login.error.credentials';
     }
-    return status === 403 ? 'login.error.deactivated' : 'login.error.server';
+    if (status === 423) {
+      return 'login.error.locked';
+    }
+    // Only the backend's own "account disabled" answer says deactivated; any other 403 (CORS, proxy...) is a server problem.
+    return status === 403 && accountDisabled(err) ? 'login.error.deactivated' : 'login.error.server';
   }
+}
+
+/** The backend answers 400 with details [INVALID_RESET_TOKEN] for an unknown, used or expired link. */
+function resetLinkRefused(err: unknown): boolean {
+  const body = err instanceof HttpErrorResponse ? (err.error as { details?: unknown } | null) : null;
+  return Array.isArray(body?.details) && body.details.includes('INVALID_RESET_TOKEN');
+}
+
+function accountDisabled(err: unknown): boolean {
+  const body = err instanceof HttpErrorResponse ? (err.error as { details?: unknown } | null) : null;
+  const details = body?.details;
+  return Array.isArray(details) && details.includes('ACCOUNT_DISABLED');
 }
 
 function isEmail(value: string): boolean {

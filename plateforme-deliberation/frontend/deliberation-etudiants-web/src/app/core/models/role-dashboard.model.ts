@@ -17,11 +17,15 @@ export interface AdminDashboard {
   usersTotal: number;
   neverSignedIn: number;
   deactivated: number;
+  /** The schools of the connected administrator (real). */
   schools: { code: string; name: string }[];
-  academicYear: string;
-  activeRules: number;
-  /** Configuration steps of the schools (UC-04 to UC-07 and the PV templates). */
+  /** null while the backend has no academic-year module: the screen then hides what depends on it. */
+  academicYear: string | null;
+  /** null while the backend has no rules module. */
+  activeRules: number | null;
+  /** Configuration steps of the schools (UC-04 to UC-07 and the PV templates). Empty until the backend serves them. */
   setup: { key: string; done: boolean; detail: string }[];
+  /** Recent changes from the audit log. Empty until the backend serves the audit journal. */
   recent: AuditEvent[];
 }
 

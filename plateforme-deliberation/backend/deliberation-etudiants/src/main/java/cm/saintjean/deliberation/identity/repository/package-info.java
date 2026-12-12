@@ -1,0 +1,2 @@
+/** Identity module - Spring Data repositories (database access). */
+package cm.saintjean.deliberation.identity.repository;

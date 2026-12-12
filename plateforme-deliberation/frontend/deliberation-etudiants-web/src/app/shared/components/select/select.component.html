@@ -1,0 +1,61 @@
+<button
+  type="button"
+  class="trg"
+  role="combobox"
+  aria-haspopup="listbox"
+  [id]="inputId() ?? null"
+  [class.open]="open()"
+  [class.empty]="!selected()"
+  [disabled]="disabled()"
+  [attr.aria-expanded]="open()"
+  [attr.aria-controls]="open() ? listId : null"
+  [attr.aria-labelledby]="labelledBy() ?? null"
+  [attr.aria-activedescendant]="open() ? optionId(active()) : null"
+  (click)="toggle()"
+  (keydown)="onKey($event)"
+  (blur)="onBlur()"
+>
+  @if (selected(); as s) {
+    <span class="val">
+      <span class="lbl">{{ s.label }}</span>
+      @if (s.badge) {
+        <span class="bd" [class.am]="s.badgeTone === 'amber'">{{ s.badge }}</span>
+      }
+    </span>
+  } @else {
+    <span class="ph">{{ placeholder() }}</span>
+  }
+  <span class="car"><app-icon name="cd" /></span>
+</button>
+
+@if (open()) {
+  <ul class="pnl" role="listbox" [id]="listId" [style]="panelStyle()">
+    @for (o of options(); track o.value; let i = $index) {
+      <li
+        role="option"
+        [id]="optionId(i)"
+        [class.act]="i === active()"
+        [class.sel]="o.value === value()"
+        [attr.aria-selected]="o.value === value()"
+        (mousedown)="$event.preventDefault()"
+        (click)="pick(o)"
+        (mousemove)="active.set(i)"
+      >
+        <span class="tx">
+          <span class="l1">
+            <b>{{ o.label }}</b>
+            @if (o.badge) {
+              <span class="bd" [class.am]="o.badgeTone === 'amber'">{{ o.badge }}</span>
+            }
+          </span>
+          @if (o.hint) {
+            <small>{{ o.hint }}</small>
+          }
+        </span>
+        @if (o.value === value()) {
+          <span class="ck"><app-icon name="ok" /></span>
+        }
+      </li>
+    }
+  </ul>
+}

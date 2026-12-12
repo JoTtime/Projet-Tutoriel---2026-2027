@@ -16,12 +16,25 @@ export const SESSION_MAX_MS = 12 * 60 * 60 * 1000;
  */
 @Injectable({ providedIn: 'root' })
 export class TokenStorageService {
-  save(token: string, email: string, roles: Role[], fullName = email, now = Date.now()): void {
+  /** `lifetimeMs`: lifetime of the backend token, when shorter than 12 hours the session ends with it. */
+  save(token: string, email: string, roles: Role[], fullName = email, now = Date.now(), lifetimeMs = SESSION_MAX_MS): void {
     sessionStorage.setItem(TOKEN_KEY, token);
     sessionStorage.setItem(EMAIL_KEY, email);
     sessionStorage.setItem(NAME_KEY, fullName);
     sessionStorage.setItem(ROLES_KEY, JSON.stringify(roles));
-    sessionStorage.setItem(EXPIRES_KEY, String(now + SESSION_MAX_MS));
+    sessionStorage.setItem(EXPIRES_KEY, String(now + Math.min(SESSION_MAX_MS, lifetimeMs)));
+  }
+
+  /** The password changed: the old token was revoked by the server. Keeps the new one and its end of session. */
+  renewToken(token: string, lifetimeMs = SESSION_MAX_MS, now = Date.now()): void {
+    sessionStorage.setItem(TOKEN_KEY, token);
+    sessionStorage.setItem(EXPIRES_KEY, String(now + Math.min(SESSION_MAX_MS, lifetimeMs)));
+  }
+
+  /** The person changed their name or e-mail: the session keeps showing the new ones. */
+  updateIdentity(email: string, fullName: string): void {
+    sessionStorage.setItem(EMAIL_KEY, email);
+    sessionStorage.setItem(NAME_KEY, fullName);
   }
 
   getToken(): string | null {

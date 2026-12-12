@@ -40,10 +40,6 @@
         <span class="si t2"><svg class="i" icon="lock"></svg></span><span class="t">{{ 'profile.sub.security' | t }}</span>
         <svg class="i go" aria-hidden="true"><use href="#i-chevr" /></svg>
       </button>
-      <button class="set" type="button" (click)="open('activity')">
-        <span class="si t2"><svg class="i" icon="history"></svg></span><span class="t">{{ 'profile.sub.activity' | t }}</span>
-        <svg class="i go" aria-hidden="true"><use href="#i-chevr" /></svg>
-      </button>
     </div>
 
     <h3 class="sl">{{ 'profile.section.preferences' | t }}</h3>
@@ -109,30 +105,8 @@
             </div>
             <p class="nt">{{ 'profile.sessionNote' | t }}</p>
 
-            <h3 class="gl">{{ 'profile.devices' | t }}</h3>
-            <div class="grp">
-              @for (d of devices(); track d.id) {
-                <div class="dev">
-                  <span class="si"><svg class="i" [icon]="d.current ? 'phone' : 'devices'"></svg></span>
-                  <span class="t">{{ d.name }}<small>{{ d.current ? ('profile.thisDevice' | t) : ('profile.lastSeen' | t: { when: i18n.timeAgo(d.lastSeen) }) }}</small></span>
-                  @if (!d.current) {
-                    <button type="button" (click)="removeDevice(d)">{{ 'profile.remove' | t }}</button>
-                  }
-                </div>
-              }
-            </div>
-            <p class="nt">{{ 'profile.encrypted' | t }}</p>
           }
 
-          @case ('activity') {
-            <p class="nt">{{ 'profile.activityNote' | t }}</p>
-            <ul class="tl">
-              @for (a of activity(); track a.id) {
-                <li><strong>{{ a.action }}</strong><small>{{ a.detail }}</small></li>
-              }
-            </ul>
-            <button class="btn2" type="button" (click)="exportHistory()"><svg class="i" icon="files"></svg>{{ 'profile.export' | t }}</button>
-          }
         }
       </div>
     </ion-content>
@@ -149,12 +123,18 @@
       <div class="pop-body">
         @switch (popShown()) {
           @case ('details') {
-            <div class="grp">
-              <div class="kv"><span>{{ 'profile.lastName' | t }}</span><b>{{ profile()?.lastName }}</b></div>
-              <div class="kv"><span>{{ 'profile.firstName' | t }}</span><b>{{ profile()?.firstName }}</b></div>
+            <form class="grp" [formGroup]="detailsForm" (ngSubmit)="saveDetails()" id="details" novalidate>
+              <label class="fld"><small>{{ 'profile.firstName' | t }}</small><input formControlName="firstName" autocomplete="given-name" /></label>
+              <label class="fld"><small>{{ 'profile.lastName' | t }}</small><input formControlName="lastName" autocomplete="family-name" /></label>
               <div class="kv"><span>{{ 'profile.email' | t }}</span><b>{{ profile()?.email }}</b></div>
               <div class="kv"><span>{{ 'profile.school' | t }}</span><b>{{ profile()?.school }}</b></div>
-            </div>
+            </form>
+            @if (detailsError()) {
+              <p class="err" role="alert">{{ detailsError() }}</p>
+            }
+            <button class="cta" type="submit" form="details" [disabled]="savingDetails()">
+              {{ (savingDetails() ? 'profile.details.saving' : 'profile.details.save') | t }}
+            </button>
             <p class="nt">{{ 'profile.detailsNote' | t }}</p>
           }
 

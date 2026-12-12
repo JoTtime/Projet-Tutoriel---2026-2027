@@ -6,7 +6,6 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { IonContent } from '@ionic/angular/standalone';
 
 import { TranslatePipe } from '../../core/i18n/t.pipe';
-import { MOCK_ACCOUNTS } from '../../core/mocks/mock-auth.api';
 import { AuthService, LoginResponse, WebOnlyAccountError } from '../../core/services/auth.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { BrandComponent } from '../../shared/components/brand.component';
@@ -43,8 +42,6 @@ export class LoginPage {
   readonly showPassword = signal(false);
   readonly resetSent = signal(false);
   readonly resendIn = signal(0);
-  readonly pickerOpen = signal(false);
-  readonly accounts = MOCK_ACCOUNTS;
   /** Shown when the 12-hour session has ended. */
   readonly expired = signal(inject(ActivatedRoute).snapshot.queryParamMap.has('expired'));
   private pending: LoginResponse | null = null;
@@ -60,7 +57,8 @@ export class LoginPage {
   });
 
   readonly changeForm = this.fb.nonNullable.group({
-    newPassword: ['', [Validators.required, Validators.minLength(MIN_PASSWORD_LENGTH)]],
+    // Same rules as the backend PasswordPolicy: 10+ characters here (8 on the server), upper, lower, digit.
+    newPassword: ['', [Validators.required, Validators.minLength(MIN_PASSWORD_LENGTH), Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/)]],
     confirm: ['', Validators.required]
   });
 
@@ -105,24 +103,6 @@ export class LoginPage {
           this.view.set('change');
           return;
         }
-        this.finish();
-      },
-      error: (err: unknown) => this.fail(err)
-    });
-  }
-
-  /** "Continue with Google": the account picker of the mock API (Google's own popup once the backend is live). */
-  continueWithGoogle(): void {
-    this.errorKey.set('');
-    this.pickerOpen.set(true);
-  }
-
-  pickAccount(email: string): void {
-    this.pickerOpen.set(false);
-    this.loading.set(true);
-    this.auth.loginWithGoogle(`mock:${email}`).subscribe({
-      next: () => {
-        this.loading.set(false);
         this.finish();
       },
       error: (err: unknown) => this.fail(err)
@@ -243,8 +223,18 @@ export class LoginPage {
     if (status === 401 || status === 400) {
       return 'login.error.credentials';
     }
-    return status === 403 ? 'login.error.deactivated' : 'login.error.server';
+    if (status === 423) {
+      return 'login.error.locked';
+    }
+    // Only the backend's own "account disabled" answer says deactivated; any other 403 (CORS, proxy...) is a server problem.
+    return status === 403 && accountDisabled(err) ? 'login.error.deactivated' : 'login.error.server';
   }
+}
+
+function accountDisabled(err: unknown): boolean {
+  const body = err instanceof HttpErrorResponse ? (err.error as { details?: unknown } | null) : null;
+  const details = body?.details;
+  return Array.isArray(details) && details.includes('ACCOUNT_DISABLED');
 }
 
 function isEmail(value: string): boolean {

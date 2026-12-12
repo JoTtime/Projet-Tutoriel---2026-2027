@@ -1,30 +1,156 @@
-import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Injectable } from '@angular/core';
+import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { Observable, of, throwError } from 'rxjs';
 
+import { ProfileApi } from '../../../core/api/profile.api';
+import { UserAdminApi, UserFigures, UserPage, UserQuery } from '../../../core/api/user-admin.api';
+import { ROLES, Role } from '../../../core/models/role.model';
+import { SchoolCode } from '../../../core/models/school.model';
+import {
+  CreatedAccount,
+  PasswordReset,
+  UserAccount,
+  UserAccountDraft,
+  UserImportPreview,
+  UserImportResult
+} from '../../../core/models/user-account.model';
 import { UsersComponent } from './users.component';
+
+const hoursAgo = (h: number): string => new Date(Date.now() - h * 3_600_000).toISOString();
+
+function account(id: number, first: string, last: string, roles: Role[], active = true, signedIn: string | null = hoursAgo(5)): UserAccount {
+  const email = `${first[0]}.${last}@test.local`.toLowerCase();
+  return { id, login: email, email, firstName: first, lastName: last, roles, schools: ['SJI'] as SchoolCode[], active, lastSignInAt: signedIn, mustChangePassword: false };
+}
+
+/** In-memory stand-in for the backend (filters, paging and figures), only used by this test. */
+@Injectable()
+class FakeUserAdminApi extends UserAdminApi {
+  private nextId = 100;
+  lastQuery: UserQuery | null = null;
+  users: UserAccount[] = [
+    account(1, 'Rita', 'Gest', ['GESTIONNAIRE']),
+    account(2, 'Paul', 'Chair', ['PRESIDENT']),
+    account(3, 'Sam', 'Jury', ['JURY']),
+    account(4, 'Cara', 'Jury', ['JURY'], true, null),
+    account(5, 'Marc', 'Both', ['GESTIONNAIRE', 'JURY'], true, null),
+    account(6, 'Herve', 'Audit', ['AUDITEUR']),
+    account(7, 'Aicha', 'Off', ['GESTIONNAIRE'], false),
+    account(8, 'Dan', 'Admin', ['ADMIN'])
+  ];
+
+  search(q: UserQuery): Observable<UserPage> {
+    this.lastQuery = q;
+    const text = q.q.trim().toLowerCase();
+    const matching = this.users.filter((u) => {
+      if (q.role && !u.roles.includes(q.role)) return false;
+      if (q.school && !u.schools.includes(q.school)) return false;
+      if (q.status === 'active' && !u.active) return false;
+      if (q.status === 'deactivated' && u.active) return false;
+      if (q.status === 'never' && !(u.active && !u.lastSignInAt)) return false;
+      return !text || `${u.firstName} ${u.lastName} ${u.email}`.toLowerCase().includes(text);
+    });
+    const totalPages = Math.ceil(matching.length / q.size);
+    const content = matching.slice(q.page * q.size, (q.page + 1) * q.size).map((u) => ({ ...u }));
+    return of({ users: content, page: q.page, totalPages, totalElements: matching.length });
+  }
+
+  figures(): Observable<UserFigures> {
+    const byRole = Object.fromEntries(ROLES.map((r) => [r, this.users.filter((u) => u.roles.includes(r)).length])) as Record<Role, number>;
+    return of({
+      total: this.users.length,
+      active: this.users.filter((u) => u.active).length,
+      deactivated: this.users.filter((u) => !u.active).length,
+      neverSignedIn: this.users.filter((u) => u.active && !u.lastSignInAt).length,
+      byRole
+    });
+  }
+
+  create(draft: UserAccountDraft): Observable<CreatedAccount> {
+    if (this.users.some((u) => u.email === draft.email)) {
+      return throwError(() => new HttpErrorResponse({ status: 409 }));
+    }
+    const user: UserAccount = { id: this.nextId++, login: draft.email, active: true, lastSignInAt: null, mustChangePassword: true, ...draft };
+    this.users = [user, ...this.users];
+    return of({ user, emailSent: false });
+  }
+
+  update(id: number, draft: UserAccountDraft): Observable<UserAccount> {
+    this.users = this.users.map((u) => (u.id === id ? { ...u, ...draft } : u));
+    return of({ ...this.users.find((u) => u.id === id)! });
+  }
+
+  setActive(id: number, active: boolean): Observable<UserAccount> {
+    this.users = this.users.map((u) => (u.id === id ? { ...u, active } : u));
+    return of({ ...this.users.find((u) => u.id === id)! });
+  }
+
+  resetPassword(): Observable<PasswordReset> {
+    return of({ emailSent: true });
+  }
+
+  remove(id: number): Observable<void> {
+    this.users = this.users.filter((u) => u.id !== id);
+    return of(undefined);
+  }
+
+  previewImport(file: File): Observable<UserImportPreview> {
+    const row = (line: number, error: string | null) => ({
+      line,
+      firstName: 'F' + line,
+      lastName: 'L' + line,
+      email: `i${line}@test.local`,
+      roles: 'JURY',
+      schools: 'SJI',
+      error
+    });
+    return of({ file, fileName: file.name, rows: [row(2, null), row(3, null), row(4, null), row(5, "unknown role 'DOYEN'"), row(6, 'email is not valid'), row(7, 'login already exists')] });
+  }
+
+  confirmImport(): Observable<UserImportResult> {
+    const added = [20, 21, 22].map((id) => account(id, 'Imp' + id, 'Ported', ['JURY'], true, null));
+    this.users = [...added, ...this.users];
+    return of({
+      createdCount: 3,
+      rejectedCount: 3,
+      accounts: added.map((u, i) => ({ line: i + 2, name: `${u.firstName} ${u.lastName}`, email: u.email, emailSent: i !== 0 }))
+    });
+  }
+}
 
 describe('UsersComponent', () => {
   let component: UsersComponent;
   let fixture: ComponentFixture<UsersComponent>;
+  let api: FakeUserAdminApi;
 
   beforeEach(async () => {
     localStorage.removeItem('delibero.lang');
     await TestBed.configureTestingModule({
       imports: [UsersComponent],
-      providers: [provideRouter([])]
+      providers: [
+        provideRouter([]),
+        { provide: UserAdminApi, useClass: FakeUserAdminApi },
+        // the signed-in administrator belongs to SJI and SJM
+        { provide: ProfileApi, useValue: { me: () => of({ firstName: 'Dan', lastName: 'Admin', email: 'd.admin@test.local', schools: ['SJI', 'SJM'] }) } }
+      ]
     }).compileComponents();
+    api = TestBed.inject(UserAdminApi) as FakeUserAdminApi;
   });
 
   function load(): void {
     fixture = TestBed.createComponent(UsersComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
-    tick(500);
+    tick(50);
     fixture.detectChanges();
   }
 
-  it('loads the accounts of the mock and counts them', fakeAsync(() => {
+  it('loads the first page and the cards from the backend figures', fakeAsync(() => {
     load();
+    expect(component.users().length).toBe(8);
+    expect(component.total()).toBe(8);
     expect(component.stats().total).toBe(8);
     expect(component.stats().active).toBe(7);
     expect(component.stats().deactivated).toBe(1);
@@ -32,56 +158,207 @@ describe('UsersComponent', () => {
     expect(component.stats().jury).toBe(4);
   }));
 
-  it('filters by name or e-mail, role and status', fakeAsync(() => {
+  it('asks the backend to filter by role, status and school instead of filtering in the browser', fakeAsync(() => {
     load();
-    component.query.set('s.fotso@');
-    expect(component.filtered().map((u) => u.lastName)).toEqual(['Fotso']);
+    component.setRole('JURY');
+    expect(api.lastQuery?.role).toBe('JURY');
+    expect(component.users().length).toBe(3);
 
-    component.query.set('');
-    component.roleFilter.set('JURY');
-    expect(component.filtered().length).toBe(3);
+    component.setRole('');
+    component.setStatus('deactivated');
+    expect(api.lastQuery?.status).toBe('deactivated');
+    expect(component.users().map((u) => u.email)).toEqual(['a.off@test.local']);
 
-    component.roleFilter.set('');
-    component.statusFilter.set('deactivated');
-    expect(component.filtered().map((u) => u.email)).toEqual(['a.bello@saintjean.cm']);
+    component.setStatus('');
+    component.setSchool('SJM');
+    expect(api.lastQuery?.school).toBe('SJM');
+    expect(component.users().length).toBe(0);
+  }));
+
+  it('waits for a pause in typing before searching, then goes back to the first page', fakeAsync(() => {
+    load();
+    component.onSearch('s.jury@');
+    expect(component.searchText()).toBe('s.jury@');
+    expect(api.lastQuery?.q).toBe('');           // nothing sent yet
+    tick(300);
+    expect(api.lastQuery?.q).toBe('s.jury@');
+    expect(component.users().map((u) => u.firstName)).toEqual(['Sam']);
+    expect(component.pageIndex()).toBe(0);
+  }));
+
+  it('"Review accounts" shows only the active accounts that never signed in', fakeAsync(() => {
+    load();
+    component.reviewAccounts();
+    expect(api.lastQuery?.status).toBe('never');
+    expect(component.users().map((u) => u.firstName)).toEqual(['Cara', 'Marc']);
+  }));
+
+  it('pages through the accounts', fakeAsync(() => {
+    api.users = [...api.users, ...Array.from({ length: 30 }, (_, i) => account(200 + i, 'User', 'N' + i, ['JURY']))];
+    load();
+    expect(component.total()).toBe(38);
+    expect(component.totalPages()).toBe(2);
+    expect(component.users().length).toBe(25);
+    component.goTo(1);
+    expect(component.pageIndex()).toBe(1);
+    expect(component.users().length).toBe(13);
+    component.goTo(5);                            // out of range: ignored
+    expect(component.pageIndex()).toBe(1);
   }));
 
   it('shows Web for office roles, Mobile for the jury and both for mixed roles (D10)', fakeAsync(() => {
     load();
     const access = (email: string): string => component.accessKey(component.users().find((u) => u.email === email)!);
-    expect(access('d.essomba@saintjean.cm')).toBe('users.access.web');
-    expect(access('p.nkoulou@saintjean.cm')).toBe('users.access.mobile');
-    expect(access('m.owona@saintjean.cm')).toBe('users.access.both');
+    expect(access('d.admin@test.local')).toBe('users.access.web');
+    expect(access('p.chair@test.local')).toBe('users.access.mobile');
+    expect(access('m.both@test.local')).toBe('users.access.both');
   }));
 
-  it('asks for an e-mail address and refuses one already used', fakeAsync(() => {
+  it('refuses an e-mail already used, then creates the account without ever showing a password', fakeAsync(() => {
     load();
     component.openDialog();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('input[type="email"]')).not.toBeNull();
-    component.form.patchValue({ firstName: 'Jean', lastName: 'Fotso', email: 'S.Fotso@saintjean.cm' });
+    expect(document.body.querySelector('input[type="email"]')).not.toBeNull();
+    component.form.patchValue({ firstName: 'Jean', lastName: 'Fotso', email: 'S.Jury@test.local', role: 'JURY', school: 'SJI' });
     component.save();
-    tick(300);
     expect(component.formError()).toContain('already used');
-    component.form.patchValue({ email: 'j.fotso@saintjean.cm', roles: ['JURY', 'PRESIDENT'] });
+
+    component.form.patchValue({ email: 'j.fotso@test.local', role: 'PRESIDENT' });
     component.save();
-    tick(300);
     expect(component.dialogOpen()).toBeFalse();
-    expect(component.users()[0].roles).toEqual(['JURY', 'PRESIDENT']);
-    tick(3500);
+    expect(component.users()[0].roles).toEqual(['PRESIDENT']);
+    expect(component.users()[0].schools).toEqual(['SJI']);
+    expect(component.stats().total).toBe(9);
+    // the e-mail could not be sent in this test: the toast says so, and no password is displayed anywhere
+    expect(component.toast()).toContain('could not be sent');
+    fixture.detectChanges();
+    expect(document.body.querySelector('.pw code')).toBeNull();
+    expect(document.body.textContent).not.toContain('Temp-Pass');
+    flush();
   }));
 
-  it('imports the ready rows of an Excel file', fakeAsync(() => {
+  it('asks for confirmation before deactivating, and reactivates straight away', fakeAsync(() => {
+    load();
+    const sam = component.users().find((u) => u.firstName === 'Sam')!;
+    component.toggleActive(sam);
+    expect(component.pending()).toEqual({ action: 'deactivate', user: sam });
+    expect(api.users.find((u) => u.id === sam.id)!.active).toBeTrue();   // nothing happened yet
+
+    component.confirmPending();
+    expect(component.pending()).toBeNull();
+    expect(api.users.find((u) => u.id === sam.id)!.active).toBeFalse();
+    expect(component.stats().deactivated).toBe(2);
+
+    const off = component.users().find((u) => u.firstName === 'Aicha')!;
+    component.toggleActive(off);                 // reactivation: no dialog
+    expect(component.pending()).toBeNull();
+    expect(api.users.find((u) => u.id === off.id)!.active).toBeTrue();
+    flush();
+  }));
+
+  it('does not deactivate when the confirmation is cancelled', fakeAsync(() => {
+    load();
+    const sam = component.users().find((u) => u.firstName === 'Sam')!;
+    component.toggleActive(sam);
+    component.pending.set(null);
+    component.confirmPending();
+    expect(api.users.find((u) => u.id === sam.id)!.active).toBeTrue();
+  }));
+
+  it('resets a password after confirmation: the new password is only e-mailed', fakeAsync(() => {
+    load();
+    const sam = component.users().find((u) => u.firstName === 'Sam')!;
+    component.askReset(sam);
+    expect(component.pending()).toEqual({ action: 'reset', user: sam });
+    component.confirmPending();
+    expect(component.pending()).toBeNull();
+    expect(component.toast()).toContain('e-mailed');
+    expect(component.users().find((u) => u.id === sam.id)!.mustChangePassword).toBeTrue();
+    flush();
+  }));
+
+  it('deletes an account after confirmation', fakeAsync(() => {
+    load();
+    const off = component.users().find((u) => u.firstName === 'Aicha')!;
+    component.askDelete(off);
+    component.confirmPending();
+    expect(component.users().some((u) => u.id === off.id)).toBeFalse();
+    expect(component.stats().total).toBe(7);
+    flush();
+  }));
+
+  it('does not delete anything when the confirmation is cancelled', fakeAsync(() => {
+    load();
+    component.askDelete(component.users()[0]);
+    component.pending.set(null);
+    component.confirmPending();
+    expect(component.stats().total).toBe(8);
+  }));
+
+  it('never offers the Administrator role for another account, only on the administrator itself', fakeAsync(() => {
+    load();
+    component.openDialog();
+    expect(component.formRoles()).not.toContain('ADMIN');
+    component.openDialog(component.users().find((u) => u.firstName === 'Rita')!);
+    expect(component.formRoles()).not.toContain('ADMIN');
+    component.openDialog(component.users().find((u) => u.firstName === 'Dan')!);
+    expect(component.formRoles()).toContain('ADMIN');
+    // the single Administrator account keeps its role and serves both schools: both dropdowns are locked
+    expect(component.form.controls.role.disabled).toBeTrue();
+    expect(component.form.controls.role.value).toBe('ADMIN');
+    expect(component.form.controls.school.disabled).toBeTrue();
+    expect(component.form.controls.school.value).toBe('ALL');
+    component.openDialog();
+    expect(component.form.controls.role.enabled).toBeTrue();   // a new account unlocks them again
+    flush();
+  }));
+
+  it('offers one role and one school in two dropdowns and requires both', fakeAsync(() => {
+    load();
+    component.openDialog();
+    expect(component.roleOptions().map((o) => o.value)).toEqual(['GESTIONNAIRE', 'JURY', 'PRESIDENT', 'AUDITEUR']);
+    expect(component.roleOptions().find((o) => o.value === 'JURY')?.badge).toBe('Mobile');
+    expect(component.roleOptions().find((o) => o.value === 'AUDITEUR')?.badge).toBe('Web');
+    expect(component.schoolOptions().map((o) => o.value)).toEqual(['SJI', 'SJM']);
+    // nothing is preselected: the administrator must choose
+    expect(component.form.controls.role.value).toBe('');
+    expect(component.form.controls.school.value).toBe('');
+
+    component.form.patchValue({ firstName: 'Ana', lastName: 'Bell', email: 'ana.bell@test.local' });
+    component.save();
+    expect(component.formError()).toContain('role');
+    component.form.patchValue({ role: 'JURY' });
+    component.save();
+    expect(component.formError()).toContain('school');
+    expect(component.dialogOpen()).toBeTrue();
+    component.form.patchValue({ school: 'SJM' });
+    component.save();
+    expect(component.dialogOpen()).toBeFalse();
+    expect(component.users()[0].roles).toEqual(['JURY']);
+    expect(component.users()[0].schools).toEqual(['SJM']);
+    flush();
+  }));
+
+  it('opens an account that had several roles on its main role and one school', fakeAsync(() => {
+    load();
+    const both = component.users().find((u) => u.email === 'm.both@test.local')!;
+    component.openDialog(both);
+    expect(both.roles).toContain(component.form.controls.role.value as Role);
+    expect(component.form.controls.school.value).toBe('SJI');
+    flush();
+  }));
+
+  it('imports the ready rows of a file and reports the e-mails that could not be sent', fakeAsync(() => {
     load();
     component.openImport();
-    const file = new File(['x'], 'users.xlsx');
+    const file = new File(['x'], 'users.csv');
     component.onFile({ target: { files: [file], value: '' } } as unknown as Event);
-    tick(700);
     expect(component.readyRows()).toBe(3);
     expect(component.errorRows()).toBe(3);
     component.confirmImport();
-    tick(700);
     expect(component.stats().total).toBe(11);
-    tick(3500);
+    expect(component.toast()).toContain('1 e-mails could not be sent');
+    flush();
+    expect(api.users.length).toBe(11);
   }));
 });

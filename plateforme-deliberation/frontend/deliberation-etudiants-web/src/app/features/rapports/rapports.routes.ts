@@ -1,5 +1,8 @@
 import { Routes } from '@angular/router';
 
+import { ACCESS } from '../../core/config/access.config';
+import { roleGuard } from '../../core/guards/role.guard';
+
 export const RAPPORTS_ROUTES: Routes = [
   {
     path: '',
@@ -8,6 +11,7 @@ export const RAPPORTS_ROUTES: Routes = [
   },
   {
     path: 'pv',
+    canActivate: [roleGuard(ACCESS.pv)],
     loadComponent: () =>
       import('./pv/pv.component').then((m) => m.PvComponent)
   },

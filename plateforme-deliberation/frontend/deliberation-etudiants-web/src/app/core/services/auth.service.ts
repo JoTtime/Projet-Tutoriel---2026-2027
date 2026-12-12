@@ -1,25 +1,23 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { Observable, map, tap } from 'rxjs';
 
 import { AuthApi, LoginRequest, LoginResponse } from '../api/auth.api';
 import { DEV_BYPASS_AUTH } from '../config/dev.config';
+import { MobileOnlyAccountError } from '../models/auth-errors';
 import { ROLE_KEYS, Role, WEB_ROLES } from '../models/role.model';
 import { TokenStorageService } from './token-storage.service';
 
 export type { LoginRequest, LoginResponse } from '../api/auth.api';
 
-/** Thrown when the account only has jury roles: those people use the Delibero mobile app (D10). */
-export class MobileOnlyAccountError extends Error {
-  constructor() {
-    super('MOBILE_ONLY');
-  }
-}
+export { MobileOnlyAccountError } from '../models/auth-errors';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly api = inject(AuthApi);
   private readonly storage = inject(TokenStorageService);
   private remember = false;
+  /** Changes when the person edits their profile, so that headers showing the name refresh. */
+  readonly identityVersion = signal(0);
 
   /**
    * Checks the e-mail and password. The session is saved at once, unless the temporary password
@@ -50,11 +48,25 @@ export class AuthService {
     return this.api.requestPasswordReset(email.trim().toLowerCase());
   }
 
-  /** Replaces the temporary password, then opens the session. */
+  /** Choose a new password with the token of the e-mailed link. The person signs in afterwards (no session is opened). */
+  confirmPasswordReset(token: string, newPassword: string): Observable<void> {
+    return this.api.confirmPasswordReset(token, newPassword);
+  }
+
+  /**
+   * Replaces the temporary password, then opens the session with the NEW token: the server revokes
+   * the one received at sign-in as soon as the password changes.
+   */
   completeFirstSignIn(response: LoginResponse, temporaryPassword: string, newPassword: string): Observable<void> {
-    return this.api
-      .changePassword(response.accessToken, temporaryPassword, newPassword)
-      .pipe(tap(() => this.save(response)));
+    return this.api.changePassword(response.accessToken, temporaryPassword, newPassword).pipe(
+      tap((changed) => this.save({ ...response, accessToken: changed.accessToken, expiresInSeconds: changed.expiresInSeconds })),
+      map(() => undefined)
+    );
+  }
+
+  /** After a password change from the settings: keep the new token, the old one no longer works. */
+  replaceToken(token: string): void {
+    this.storage.updateToken(token);
   }
 
   logout(): void {
@@ -71,6 +83,11 @@ export class AuthService {
     }
     const current = this.storage.getRoles();
     return roles.some((role) => current.includes(role));
+  }
+
+  updateIdentity(email: string, fullName: string): void {
+    this.storage.updateIdentity(email, fullName);
+    this.identityVersion.update((v) => v + 1);
   }
 
   getEmail(): string {
