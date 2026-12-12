@@ -1,9 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { AuthService } from './auth.service';
 import { SESSION_MAX_MS, TokenStorageService } from './token-storage.service';
 
 describe('AuthService (12-hour mobile session, D16)', () => {
+  beforeEach(() => TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] }));
   afterEach(() => sessionStorage.clear());
 
   it('ends the session 12 hours after the sign-in', () => {

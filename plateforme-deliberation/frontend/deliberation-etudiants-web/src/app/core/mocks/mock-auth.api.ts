@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable, delay, mergeMap, of, throwError, timer } from 'rxjs';
 
-import type { LoginRequest, LoginResponse } from '../api/auth.api';
+import type { LoginRequest, LoginResponse, PasswordChangeResult } from '../api/auth.api';
 import { MOCK_USERS } from './mock-user-admin.api';
 
 /**
@@ -55,12 +55,17 @@ export class MockAuthApi {
     return of(undefined).pipe(delay(600));
   }
 
-  changePassword(accessToken: string, _currentPassword: string, _newPassword: string): Observable<void> {
+  /** Demo: the token "invalid" plays an expired link, any other token is accepted. */
+  confirmPasswordReset(token: string, _newPassword: string): Observable<void> {
+    return token === 'invalid' ? this.fail(400) : of(undefined).pipe(delay(600));
+  }
+
+  changePassword(accessToken: string, _currentPassword: string, _newPassword: string): Observable<PasswordChangeResult> {
     const user = MOCK_USERS.find((u) => `mock-token-${u.id}` === accessToken);
     if (user) {
       this.changed.add(user.email);
     }
-    return of(undefined).pipe(delay(500));
+    return of({ accessToken, expiresInSeconds: 28800 }).pipe(delay(500));
   }
 
   private fail(status: number): Observable<never> {

@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable, delay, mergeMap, of, throwError, timer } from 'rxjs';
 
-import type { LoginRequest, LoginResponse } from '../api/auth.api';
+import type { LoginRequest, LoginResponse, PasswordChangeResult } from '../api/auth.api';
 import { Role } from '../models/role.model';
 
 /**
@@ -59,9 +59,9 @@ export class MockAuthApi {
     return of(undefined).pipe(delay(600));
   }
 
-  changePassword(accessToken: string, _currentPassword: string, _newPassword: string): Observable<void> {
+  changePassword(accessToken: string, _currentPassword: string, _newPassword: string): Observable<PasswordChangeResult> {
     this.changed.add(accessToken.replace('mock-token-', ''));
-    return of(undefined).pipe(delay(500));
+    return of({ accessToken, expiresInSeconds: 43200 }).pipe(delay(500));
   }
 
   private findAccount(email: string) {

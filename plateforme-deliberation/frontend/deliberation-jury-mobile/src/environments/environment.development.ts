@@ -8,5 +8,6 @@
 export const environment = {
   production: false,
   apiBaseUrl: '/api/v1',
+  /** true: the app uses the MOCK services of core/mocks for what the backend does not serve yet (sign-in and profile are real). */
   useMockApi: true
 };

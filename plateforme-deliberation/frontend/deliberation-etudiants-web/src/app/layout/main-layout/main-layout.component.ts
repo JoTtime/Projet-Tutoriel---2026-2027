@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRouteSnapshot, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
@@ -58,10 +58,10 @@ export class MainLayoutComponent {
   private readonly topBar = viewChild<ElementRef<HTMLElement>>('topBar');
   /** backdrop-filter of the top bar: liquid glass (refraction at the edges) in Chromium, frosted glass elsewhere. */
   readonly glass = signal('blur(18px) saturate(160%)');
-  readonly fullName = this.auth.getFullName();
-  readonly email = this.auth.getEmail();
+  readonly fullName = computed(() => (this.auth.identityVersion(), this.auth.getFullName()));
+  readonly email = computed(() => (this.auth.identityVersion(), this.auth.getEmail()));
   readonly roleKey = this.auth.getRoleKey();
-  readonly initials = this.auth.getInitials();
+  readonly initials = computed(() => (this.auth.identityVersion(), this.auth.getInitials()));
   /** The Administrator and the Auditor do not work inside one deliberation: their own workspace is shown. */
   readonly roleSpace: WorkspaceData | null = (
     { ADMIN: { tag: 'ADM', label: 'nav.administration' }, AUDITEUR: { tag: 'AUD', label: 'nav.audit' } } as Partial<Record<string, WorkspaceData>>

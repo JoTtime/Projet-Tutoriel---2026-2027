@@ -1,9 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, catchError, map, throwError } from 'rxjs';
 
-import { API_BASE_URL, USE_MOCK_API } from '../config/api.config';
-import { MockAuthApi } from '../mocks/mock-auth.api';
+import { API_BASE_URL } from '../config/api.config';
+import { WebOnlyAccountError } from '../models/auth-errors';
 import { Role } from '../models/role.model';
 
 /** People sign in with their e-mail address and password (decision D6 bis). */
@@ -12,7 +12,7 @@ export interface LoginRequest {
   password: string;
 }
 
-/** Same contract as the web app (POST /api/v1/auth/login, to agree with the backend). */
+/** What the app keeps of a sign-in (built from the backend answer, see HttpAuthApi). */
 export interface LoginResponse {
   accessToken: string;
   email: string;
@@ -20,11 +20,30 @@ export interface LoginResponse {
   roles: Role[];
   /** True while the person still uses the temporary password received by e-mail. */
   mustChangePassword: boolean;
+  /** Lifetime of the access token, in seconds (the app session never outlives it). */
+  expiresInSeconds?: number;
+}
+
+/** New token returned by PUT /me/password: changing the password revokes the tokens issued before. */
+export interface PasswordChangeResult {
+  accessToken: string;
+  expiresInSeconds: number;
+}
+
+/** Exact answer of POST /api/v1/auth/login (backend LoginResponse record). */
+interface BackendLoginResponse {
+  accessToken: string;
+  tokenType: string;
+  expiresInSeconds: number;
+  user: { id: number; login: string; nom: string; prenom: string; email: string | null; roles: Role[] };
+  dashboardPath: string;
+  menu: string[];
+  mustChangePassword: boolean;
 }
 
 @Injectable({
   providedIn: 'root',
-  useFactory: () => (USE_MOCK_API ? inject(MockAuthApi) : inject(HttpAuthApi))
+  useFactory: () => inject(HttpAuthApi)
 })
 export abstract class AuthApi {
   abstract login(request: LoginRequest): Observable<LoginResponse>;
@@ -32,31 +51,62 @@ export abstract class AuthApi {
   abstract loginWithGoogle(idToken: string): Observable<LoginResponse>;
   /** Sends a reset link by e-mail. The answer is the same whether the address exists or not. */
   abstract requestPasswordReset(email: string): Observable<void>;
-  /** Replaces the temporary password at the first sign-in. */
-  abstract changePassword(accessToken: string, currentPassword: string, newPassword: string): Observable<void>;
+  /** Replaces the temporary password at the first sign-in; the answer carries the new token. */
+  abstract changePassword(accessToken: string, currentPassword: string, newPassword: string): Observable<PasswordChangeResult>;
 }
 
 @Injectable({ providedIn: 'root' })
 export class HttpAuthApi extends AuthApi {
   private readonly http = inject(HttpClient);
 
+  /**
+   * The backend field is called "login" and accepts the e-mail address or the account login.
+   * The "client" field tells the server this is the mobile application: it refuses (403 WRONG_CLIENT)
+   * accounts whose roles only work on the web platform (A1, NFR-11).
+   */
   login(request: LoginRequest): Observable<LoginResponse> {
-    return this.http.post<LoginResponse>(`${API_BASE_URL}/auth/login`, request);
+    return this.http
+      .post<BackendLoginResponse>(`${API_BASE_URL}/auth/login`, {
+        login: request.email.trim(),
+        password: request.password,
+        client: 'MOBILE'
+      })
+      .pipe(
+        map(toLoginResponse),
+        catchError((err: unknown) => throwError(() => (isWrongClient(err) ? new WebOnlyAccountError() : err)))
+      );
   }
 
+  /** Not offered by the backend (no Google button on the sign-in page). */
   loginWithGoogle(idToken: string): Observable<LoginResponse> {
-    return this.http.post<LoginResponse>(`${API_BASE_URL}/auth/google`, { idToken });
+    return this.http.post<BackendLoginResponse>(`${API_BASE_URL}/auth/google`, { idToken }).pipe(map(toLoginResponse));
   }
 
   requestPasswordReset(email: string): Observable<void> {
     return this.http.post<void>(`${API_BASE_URL}/auth/password-reset-requests`, { email });
   }
 
-  changePassword(accessToken: string, currentPassword: string, newPassword: string): Observable<void> {
-    return this.http.post<void>(
-      `${API_BASE_URL}/auth/password`,
+  changePassword(accessToken: string, currentPassword: string, newPassword: string): Observable<PasswordChangeResult> {
+    return this.http.put<PasswordChangeResult>(
+      `${API_BASE_URL}/me/password`,
       { currentPassword, newPassword },
       { headers: { Authorization: `Bearer ${accessToken}` } }
     );
   }
+}
+
+function isWrongClient(err: unknown): boolean {
+  const e = err as { status?: number; error?: { details?: string[] } } | null;
+  return e?.status === 403 && (e.error?.details ?? []).includes('WRONG_CLIENT');
+}
+
+function toLoginResponse(r: BackendLoginResponse): LoginResponse {
+  return {
+    accessToken: r.accessToken,
+    email: r.user.email ?? r.user.login,
+    fullName: `${r.user.prenom} ${r.user.nom}`.trim(),
+    roles: r.user.roles,
+    mustChangePassword: r.mustChangePassword,
+    expiresInSeconds: r.expiresInSeconds
+  };
 }

@@ -1,7 +1,7 @@
 @if (data(); as d) {
   <header class="dh rise" style="--i: 0">
     <div>
-      <p class="eyebrow">{{ d.schools.length }} {{ 'admin.schools' | t }} · {{ d.academicYear }}</p>
+      <p class="eyebrow">{{ d.schools.length }} {{ 'admin.schools' | t }}@if (d.academicYear) { · {{ d.academicYear }} }</p>
       <h1>{{ 'admin.title' | t }}</h1>
     </div>
     <div class="acts">
@@ -23,11 +23,13 @@
       <p class="big" [countUp]="d.neverSignedIn"></p>
       <p class="ctx">{{ 'admin.pendingText' | t }}</p>
     </a>
-    <a class="tile t-teal rise" style="--i: 3" routerLink="/administration/passing-rules">
-      <div class="th"><span class="ti"><app-icon name="sliders" /></span>{{ 'admin.kpi.rules' | t }}</div>
-      <p class="big" [countUp]="d.activeRules"></p>
-      <p class="ctx">{{ 'admin.kpi.rulesHint' | t }}</p>
-    </a>
+    @if (d.activeRules !== null) {
+      <a class="tile t-teal rise" style="--i: 3" routerLink="/administration/passing-rules">
+        <div class="th"><span class="ti"><app-icon name="sliders" /></span>{{ 'admin.kpi.rules' | t }}</div>
+        <p class="big" [countUp]="d.activeRules"></p>
+        <p class="ctx">{{ 'admin.kpi.rulesHint' | t }}</p>
+      </a>
+    }
   </div>
 
   <div class="two">
@@ -51,6 +53,7 @@
       </div>
     </section>
 
+    @if (d.setup.length > 0) {
     <section class="sec-card rise" style="--i: 3">
       <div class="sec-head">
         <div><h2>{{ 'admin.setup' | t }}</h2><p>{{ 'admin.setupLead' | t }}</p></div>
@@ -68,13 +71,14 @@
       </ul>
       </div>
     </section>
+    }
   </div>
 
   <!-- Recent changes, as a table -->
+  @if (d.recent.length > 0) {
   <section class="sec-card rise" style="--i: 4">
     <div class="sec-head">
       <div><h2>{{ 'admin.recent' | t }}</h2><p>{{ 'admin.recentLead' | t }}</p></div>
-      <a class="lk" routerLink="/audit">{{ 'admin.allActivity' | t }} <app-icon name="arr" /></a>
     </div>
     <div class="tbl-wrap">
       <table class="tbl">
@@ -99,4 +103,5 @@
       </table>
     </div>
   </section>
+  }
 }

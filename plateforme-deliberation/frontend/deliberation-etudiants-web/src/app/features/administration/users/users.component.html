@@ -10,7 +10,6 @@
       <div class="acts">
         <button class="btn w" type="button" (click)="openDialog()"><app-icon name="uplus" />{{ 'users.add' | t }}</button>
         <button class="btn g" type="button" (click)="openImport()"><app-icon name="up" />{{ 'users.import.action' | t }}</button>
-        <a class="btn g" routerLink="/audit"><app-icon name="hist" />{{ 'users.auditLog' | t }}</a>
       </div>
     </div>
   </section>
@@ -72,17 +71,23 @@
           type="search"
           [placeholder]="'users.search' | t"
           [attr.aria-label]="'users.search' | t"
-          [value]="query()"
-          (input)="query.set($any($event.target).value)"
+          [value]="searchText()"
+          (input)="onSearch($any($event.target).value)"
         />
       </div>
-      <select [attr.aria-label]="'users.col.role' | t" [value]="roleFilter()" (change)="roleFilter.set($any($event.target).value)">
+      <select [attr.aria-label]="'users.col.role' | t" [value]="roleFilter()" (change)="setRole($any($event.target).value)">
         <option value="">{{ 'users.filter.allRoles' | t }}</option>
         @for (r of roles; track r) {
           <option [value]="r">{{ roleKeys[r] | t }}</option>
         }
       </select>
-      <select [attr.aria-label]="'users.col.status' | t" [value]="statusFilter()" (change)="statusFilter.set($any($event.target).value)">
+      <select [attr.aria-label]="'users.form.schools' | t" [value]="schoolFilter()" (change)="setSchool($any($event.target).value)">
+        <option value="">{{ 'users.filter.allSchools' | t }}</option>
+        @for (s of schools(); track s[0]) {
+          <option [value]="s[0]">{{ s[1] }}</option>
+        }
+      </select>
+      <select [attr.aria-label]="'users.col.status' | t" [value]="statusFilter()" (change)="setStatus($any($event.target).value)">
         <option value="">{{ 'users.filter.allStatuses' | t }}</option>
         <option value="active">{{ 'users.status.active' | t }}</option>
         <option value="deactivated">{{ 'users.status.deactivated' | t }}</option>
@@ -95,7 +100,7 @@
         <span>{{ 'users.col.user' | t }}</span><span>{{ 'users.col.role' | t }}</span><span>{{ 'users.col.access' | t }}</span>
         <span>{{ 'users.col.lastSignIn' | t }}</span><span>{{ 'users.col.status' | t }}</span><span></span>
       </div>
-      @for (u of filtered(); track u.id) {
+      @for (u of users(); track u.id) {
         <div class="tr" [class.off]="!u.active">
           <div class="nm">
             <i>{{ initials(u) }}</i>
@@ -123,13 +128,31 @@
             >
               <app-icon name="pwr" />
             </button>
+            <button class="ib" type="button" [title]="'users.reset' | t" [attr.aria-label]="'users.resetAria' | t: { name: u.firstName + ' ' + u.lastName }" (click)="askReset(u)">
+              <app-icon name="lock" />
+            </button>
+            <button class="ib dz" type="button" [title]="'users.delete' | t" [attr.aria-label]="'users.deleteAria' | t: { name: u.firstName + ' ' + u.lastName }" (click)="askDelete(u)">
+              <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
+              </svg>
+            </button>
           </div>
         </div>
       } @empty {
         <div class="empty"><b>{{ 'users.empty' | t }}</b>{{ 'users.emptyHint' | t }}</div>
       }
       <div class="tf">
-        <span>{{ 'users.showing' | t: { shown: filtered().length, total: stats().total } }}</span><span>{{ 'users.audited' | t }}</span>
+        <span>{{ 'users.showing' | t: { shown: users().length, total: total() } }}</span>
+        <span class="pg">
+          <button class="ib" type="button" [disabled]="pageIndex() === 0" [attr.aria-label]="'users.page.prev' | t" (click)="goTo(pageIndex() - 1)">
+            <app-icon name="cr" style="transform: rotate(180deg)" />
+          </button>
+          {{ 'users.page.of' | t: { page: pageIndex() + 1, pages: totalPages() } }}
+          <button class="ib" type="button" [disabled]="pageIndex() + 1 >= totalPages()" [attr.aria-label]="'users.page.next' | t" (click)="goTo(pageIndex() + 1)">
+            <app-icon name="cr" />
+          </button>
+        </span>
+        <span>{{ 'users.audited' | t }}</span>
       </div>
     </div>
   </div>
@@ -162,7 +185,7 @@
 </div>
 
 @if (dialogOpen()) {
-  <div class="mo" (mousedown)="$event.target === $event.currentTarget && closeDialog()">
+  <div class="mo" appPortal (mousedown)="$event.target === $event.currentTarget ? closeDialog() : null">
     <form class="dg" role="dialog" aria-modal="true" aria-labelledby="mt" [formGroup]="form" (ngSubmit)="save()" novalidate>
       <div class="mk"><app-icon name="uplus" /></div>
       <h2 id="mt">{{ (editingId() === null ? 'users.form.addTitle' : 'users.form.editTitle') | t }}</h2>
@@ -179,33 +202,16 @@
         <input id="em" type="email" formControlName="email" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="name@saintjean.cm" />
         <small class="fh">{{ 'users.form.emailHint' | t }}</small>
       </div>
-      <fieldset class="f">
-        <legend>{{ 'users.form.roles' | t }}</legend>
-        <div class="chips">
-          @for (r of roles; track r) {
-            <button type="button" class="chip" role="checkbox" [attr.aria-checked]="hasRole(r)" [class.on]="hasRole(r)" (click)="toggleRole(r)">
-              @if (hasRole(r)) {
-                <app-icon name="ok" />
-              }
-              {{ roleKeys[r] | t }}
-            </button>
-          }
-        </div>
-        <small class="fh">{{ 'users.form.rolesHint' | t }}</small>
-      </fieldset>
-      <fieldset class="f">
-        <legend>{{ 'users.form.schools' | t }}</legend>
-        <div class="chips">
-          @for (s of schools; track s[0]) {
-            <button type="button" class="chip" role="checkbox" [attr.aria-checked]="hasSchool(s[0])" [class.on]="hasSchool(s[0])" (click)="toggleSchool(s[0])">
-              @if (hasSchool(s[0])) {
-                <app-icon name="ok" />
-              }
-              {{ s[1] }}
-            </button>
-          }
-        </div>
-      </fieldset>
+      <div class="f">
+        <label id="rl-label" for="rl">{{ 'users.form.role' | t }}</label>
+        <app-select inputId="rl" labelledBy="rl-label" formControlName="role" [options]="roleOptions()" [placeholder]="'users.form.rolePlaceholder' | t" />
+        <small class="fh">{{ 'users.form.roleHint' | t }}</small>
+      </div>
+      <div class="f">
+        <label id="sc-label" for="sc">{{ 'users.form.school' | t }}</label>
+        <app-select inputId="sc" labelledBy="sc-label" formControlName="school" [options]="schoolOptions()" [placeholder]="'users.form.schoolPlaceholder' | t" />
+        <small class="fh">{{ (editingAdminAccount() ? 'users.form.adminSchoolHint' : 'users.form.schoolHint') | t }}</small>
+      </div>
       <div class="bs">
         <button class="btn" type="button" (click)="closeDialog()">{{ 'common.cancel' | t }}</button>
         <button class="btn p" type="submit" [disabled]="saving()">{{ (editingId() === null ? 'users.form.create' : 'users.form.save') | t }}</button>
@@ -215,7 +221,7 @@
 }
 
 @if (importOpen()) {
-  <div class="mo" (mousedown)="$event.target === $event.currentTarget && closeImport()">
+  <div class="mo" appPortal (mousedown)="$event.target === $event.currentTarget ? closeImport() : null">
     <div class="dg imp" role="dialog" aria-modal="true" aria-labelledby="it">
       <div class="mk"><app-icon name="up" /></div>
       <h2 id="it">{{ 'users.import.title' | t }}</h2>
@@ -224,19 +230,25 @@
         <li>
           <i>1</i>
           <div><b>{{ 'users.import.step1' | t }}</b><small>{{ 'users.import.step1Text' | t }}</small></div>
-          <a class="btn" [href]="templateUrl" download><app-icon name="dl" />{{ 'users.import.template' | t }}</a>
+          <span class="tpl">
+            <a class="btn" [href]="templateUrl" download><app-icon name="dl" />{{ 'users.import.template' | t }}</a>
+            <a class="btn" [href]="templateCsvUrl" download><app-icon name="dl" />{{ 'users.import.templateCsv' | t }}</a>
+          </span>
         </li>
         <li>
           <i>2</i>
           <div><b>{{ 'users.import.step2' | t }}</b><small>{{ 'users.import.step2Text' | t }}</small></div>
           <label class="btn p">
             <app-icon name="up" />{{ 'users.import.choose' | t }}
-            <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" (change)="onFile($event)" hidden />
+            <input type="file" accept=".xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" (change)="onFile($event)" hidden />
           </label>
         </li>
       </ol>
       @if (importing()) {
         <p class="fh" role="status">{{ 'users.import.checking' | t }}</p>
+      }
+      @if (importError()) {
+        <p class="err" role="alert">{{ importError() }}</p>
       }
       @if (preview(); as p) {
         <p class="sum">
@@ -253,7 +265,7 @@
               <span>{{ r.line }}</span><span>{{ r.firstName }} {{ r.lastName }}</span><span>{{ r.email }}</span><span>{{ r.roles }}</span>
               <span>
                 @if (r.error) {
-                  <em>{{ r.error | t }}</em>
+                  <em [title]="r.error">{{ r.error }}</em>
                 } @else {
                   <b>{{ 'users.import.rowReady' | t }}</b>
                 }
@@ -268,6 +280,22 @@
         <button class="btn p" type="button" [disabled]="!preview() || readyRows() === 0 || saving()" (click)="confirmImport()">
           {{ 'users.import.confirm' | t: { count: readyRows() } }}
         </button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (pending(); as p) {
+  <div class="mo" appPortal (mousedown)="$event.target === $event.currentTarget ? pending.set(null) : null">
+    <div class="dg" role="alertdialog" aria-modal="true" aria-labelledby="pt">
+      <div class="mk"><app-icon name="warn" /></div>
+      <h2 id="pt">{{ 'users.' + p.action + '.title' | t }}</h2>
+      <p class="hint">
+        {{ 'users.' + p.action + '.text' | t: { name: p.user.firstName + ' ' + p.user.lastName, email: p.user.email } }}
+      </p>
+      <div class="bs">
+        <button class="btn" type="button" (click)="pending.set(null)">{{ 'common.cancel' | t }}</button>
+        <button class="btn p" type="button" (click)="confirmPending()">{{ 'users.' + p.action + '.confirm' | t }}</button>
       </div>
     </div>
   </div>

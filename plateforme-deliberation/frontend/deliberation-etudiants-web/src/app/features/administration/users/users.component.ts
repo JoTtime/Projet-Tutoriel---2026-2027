@@ -1,17 +1,26 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { EMPTY, Observable, Subject, catchError, map, switchMap } from 'rxjs';
 
-import { UserAdminApi } from '../../../core/api/user-admin.api';
+import { ProfileApi } from '../../../core/api/profile.api';
+import { UserAdminApi, UserFigures, UserStatusFilter } from '../../../core/api/user-admin.api';
 import { I18nService, TranslateParams } from '../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../core/i18n/t.pipe';
-import { ROLE_KEYS, ROLES, Role, accessOf } from '../../../core/models/role.model';
+import { ROLE_ACCESS, ROLE_KEYS, ROLES, Role, accessOf } from '../../../core/models/role.model';
 import { SCHOOLS, SchoolCode } from '../../../core/models/school.model';
-import { UserAccount, UserAccountDraft, UserImportPreview } from '../../../core/models/user-account.model';
+import {
+  CreatedAccount,
+  UserAccount,
+  UserAccountDraft,
+  UserImportPreview
+} from '../../../core/models/user-account.model';
+import { PortalDirective } from '../../../shared/directives/portal.directive';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
-
-type StatusFilter = '' | 'active' | 'deactivated' | 'never';
+import { SelectComponent, SelectOption } from '../../../shared/components/select/select.component';
 
 /** Colour class of a role chip, as in the mock-up. */
 const ROLE_CHIP: Record<Role, string> = {
@@ -22,24 +31,37 @@ const ROLE_CHIP: Record<Role, string> = {
   AUDITEUR: ''
 };
 
-/** Template of the Excel import (UC-03): first name, last name, e-mail, roles, schools. */
+/** Templates of the import (UC-03): first name, last name, e-mail, roles, schools. */
 export const IMPORT_TEMPLATE_URL = 'assets/templates/users-import-template.xlsx';
+export const IMPORT_TEMPLATE_CSV_URL = 'assets/templates/users-import-template.csv';
+
+/** An action waiting for the Administrator's confirmation. */
+export interface PendingAction {
+  action: 'delete' | 'reset' | 'deactivate';
+  user: UserAccount;
+}
 
 /**
  * Users and roles (mock-up "Delibero_Users_and_roles", UC-03).
- * A person can hold several roles. People sign in with their e-mail; a new account gets a temporary password by e-mail.
+ * A person has exactly one role and belongs to exactly one school, each chosen in a dropdown (the single
+ * Administrator account, which serves both schools, is shown as such and cannot be changed to something else). People sign in with their e-mail. A new,
+ * imported or reset account gets a random temporary password that the backend e-mails to the person: it is never
+ * shown here (A3). The administrator only sees whether the e-mail left; if not, he or she resets the password again.
+ * The list is paged and filtered by the backend (q, role, ecole, actif); the cards come from GET /dashboard.
  */
 @Component({
   selector: 'app-users',
-  imports: [ReactiveFormsModule, RouterLink, IconComponent, TranslatePipe],
+  imports: [ReactiveFormsModule, RouterLink, IconComponent, SelectComponent, TranslatePipe, PortalDirective],
   templateUrl: './users.component.html',
   styleUrl: './users.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(document:keydown.escape)': 'closeDialog(); closeImport()' }
+  host: { '(document:keydown.escape)': 'closeDialog(); closeImport(); pending.set(null)' }
 })
 export class UsersComponent {
   private readonly api = inject(UserAdminApi);
+  private readonly profileApi = inject(ProfileApi);
   private readonly fb = inject(FormBuilder);
+  private readonly document = inject(DOCUMENT);
   readonly i18n = inject(I18nService);
   private readonly table = viewChild<ElementRef<HTMLElement>>('table');
   private readonly firstField = viewChild<ElementRef<HTMLInputElement>>('firstField');
@@ -47,76 +69,155 @@ export class UsersComponent {
   readonly roles = ROLES;
   readonly roleKeys = ROLE_KEYS;
   readonly roleChip = ROLE_CHIP;
-  readonly schools = Object.entries(SCHOOLS) as [SchoolCode, string][];
+  /** Schools of the signed-in administrator: the only ones he or she can give to an account (A3). */
+  private readonly mySchools = signal<SchoolCode[] | null>(null);
+  readonly schools = computed(() =>
+    (Object.entries(SCHOOLS) as [SchoolCode, string][]).filter(([code]) => this.mySchools()?.includes(code) ?? true)
+  );
   readonly templateUrl = IMPORT_TEMPLATE_URL;
+  readonly templateCsvUrl = IMPORT_TEMPLATE_CSV_URL;
 
+  // ---- list state (current page only; filters and paging are applied by the backend)
   readonly users = signal<UserAccount[]>([]);
-  readonly query = signal('');
+  /** Accounts matching the filters, all pages together. */
+  readonly total = signal(0);
+  readonly pageIndex = signal(0);
+  readonly totalPages = signal(1);
+  readonly pageSize = 25;
+
+  /** What the search box shows. */
+  readonly searchText = signal('');
+  /** Debounced search text actually sent to the server. */
+  private readonly query = signal('');
   readonly roleFilter = signal<Role | ''>('');
-  readonly statusFilter = signal<StatusFilter>('');
+  readonly statusFilter = signal<UserStatusFilter>('');
+  readonly schoolFilter = signal<SchoolCode | ''>('');
+  private searchTimer?: ReturnType<typeof setTimeout>;
+  private readonly load$ = new Subject<void>();
+
   readonly toast = signal('');
   private toastTimer?: ReturnType<typeof setTimeout>;
 
+  // ---- cards (whole population of the administrator's schools, from GET /dashboard)
+  private readonly figures = signal<UserFigures | null>(null);
+  readonly stats = computed(() => {
+    const f = this.figures();
+    return {
+      total: f?.total ?? 0,
+      active: f?.active ?? 0,
+      jury: (f?.byRole.JURY ?? 0) + (f?.byRole.PRESIDENT ?? 0),
+      deactivated: f?.deactivated ?? 0,
+      neverSignedIn: f?.neverSignedIn ?? 0
+    };
+  });
+  readonly byRole = computed(() => {
+    const f = this.figures();
+    const counts = ROLES.map((r) => ({ role: r, count: f?.byRole[r] ?? 0 }));
+    const max = Math.max(1, ...counts.map((c) => c.count));
+    return counts.map((c) => ({ ...c, width: (c.count / max) * 100 }));
+  });
+
   readonly dialogOpen = signal(false);
+  /** The edited account already is the administrator: only then is the Administrator role offered in the form. */
+  private readonly editingAdmin = signal(false);
+  /** Schools of the edited administrator account: it serves both and is sent back unchanged. */
+  private editedAdminSchools: SchoolCode[] = [];
+  /** Roles offered in the form: there is a single administrator, so ADMIN is never offered for others. */
+  readonly formRoles = computed(() => ROLES.filter((r) => r !== 'ADMIN' || this.editingAdmin()));
+  /** Choices of the role dropdown, with where each role works (web or mobile) and what it does. */
+  readonly roleOptions = computed<SelectOption[]>(() =>
+    this.formRoles().map((r) => ({
+      value: r,
+      label: this.i18n.t(ROLE_KEYS[r]),
+      hint: this.i18n.t('users.roleHint.' + r),
+      badge: ROLE_ACCESS[r] === 'web' ? 'Web' : 'Mobile',
+      badgeTone: ROLE_ACCESS[r] === 'web' ? ('blue' as const) : ('amber' as const)
+    }))
+  );
+  /** Choices of the school dropdown: the schools of the signed-in administrator. */
+  readonly schoolOptions = computed<SelectOption[]>(() =>
+    this.editingAdmin()
+      ? [{ value: 'ALL', label: this.i18n.t('users.form.allSchools'), badge: 'SJI + SJM' }]
+      : this.schools().map(([code, name]) => ({ value: code, label: name, badge: code }))
+  );
+  /** True while the form shows the single Administrator account. */
+  readonly editingAdminAccount = computed(() => this.editingAdmin());
   readonly editingId = signal<number | null>(null);
   readonly formError = signal('');
   readonly saving = signal(false);
 
   readonly importOpen = signal(false);
   readonly importing = signal(false);
+  readonly importError = signal('');
   readonly preview = signal<UserImportPreview | null>(null);
   readonly readyRows = computed(() => this.preview()?.rows.filter((r) => r.error === null).length ?? 0);
   readonly errorRows = computed(() => (this.preview()?.rows.length ?? 0) - this.readyRows());
+
+  /** Delete / reset password / deactivate waiting for confirmation. */
+  readonly pending = signal<PendingAction | null>(null);
 
   readonly form = this.fb.nonNullable.group({
     firstName: ['', Validators.required],
     lastName: ['', Validators.required],
     email: ['', [Validators.required, Validators.email]],
-    roles: [[] as Role[]],
-    schools: [['SJI'] as SchoolCode[]]
-  });
-
-  readonly filtered = computed(() => {
-    const q = this.query().trim().toLowerCase();
-    const role = this.roleFilter();
-    const status = this.statusFilter();
-    return this.users().filter((u) => {
-      if (role && !u.roles.includes(role)) {
-        return false;
-      }
-      if (status === 'active' && !u.active) {
-        return false;
-      }
-      if (status === 'deactivated' && u.active) {
-        return false;
-      }
-      if (status === 'never' && !(u.active && !u.lastSignInAt)) {
-        return false;
-      }
-      return !q || `${u.firstName} ${u.lastName} ${u.email}`.toLowerCase().includes(q);
-    });
-  });
-
-  readonly stats = computed(() => {
-    const list = this.users();
-    return {
-      total: list.length,
-      active: list.filter((u) => u.active).length,
-      jury: list.filter((u) => u.roles.includes('JURY') || u.roles.includes('PRESIDENT')).length,
-      deactivated: list.filter((u) => !u.active).length,
-      neverSignedIn: list.filter((u) => u.active && !u.lastSignInAt).length
-    };
-  });
-
-  readonly byRole = computed(() => {
-    const list = this.users();
-    const counts = ROLES.map((r) => ({ role: r, count: list.filter((u) => u.roles.includes(r)).length }));
-    const max = Math.max(1, ...counts.map((c) => c.count));
-    return counts.map((c) => ({ ...c, width: (c.count / max) * 100 }));
+    /** Exactly one role (dropdown). */
+    role: ['' as Role | ''],
+    /** Exactly one school (dropdown); 'ALL' only for the single Administrator account. */
+    school: ['' as SchoolCode | 'ALL' | '']
   });
 
   constructor() {
+    // While a dialog is open, the page transition must not trap the fixed overlay (see styles.scss).
+    effect(() => {
+      const open = this.dialogOpen() || this.importOpen() || this.pending() !== null;
+      this.document.documentElement.classList.toggle('modal-open', open);
+    });
+    inject(DestroyRef).onDestroy(() => {
+      this.document.documentElement.classList.remove('modal-open');
+      clearTimeout(this.searchTimer);
+      clearTimeout(this.toastTimer);
+    });
+
+    // Every load request cancels the previous one still in flight.
+    this.load$
+      .pipe(
+        switchMap(() =>
+          this.api
+            .search({
+              q: this.query(),
+              role: this.roleFilter(),
+              status: this.statusFilter(),
+              school: this.schoolFilter(),
+              page: this.pageIndex(),
+              size: this.pageSize
+            })
+            .pipe(
+              catchError((err: unknown) => {
+                this.toastError(err);
+                return EMPTY;
+              })
+            )
+        ),
+        takeUntilDestroyed()
+      )
+      .subscribe((p) => {
+        // The last row of the last page was removed: go back one page.
+        if (p.users.length === 0 && p.page > 0 && p.totalPages > 0) {
+          this.pageIndex.set(p.totalPages - 1);
+          this.search();
+          return;
+        }
+        this.users.set(p.users);
+        this.total.set(p.totalElements);
+        this.totalPages.set(Math.max(1, p.totalPages));
+        this.pageIndex.set(p.page);
+      });
     this.reload();
+
+    this.profileApi.me().subscribe({
+      next: (me) => this.mySchools.set(me.schools as SchoolCode[]),
+      error: () => this.mySchools.set(null)
+    });
   }
 
   /** "users.access.web", "users.access.mobile" or "users.access.both" (D10). */
@@ -132,29 +233,98 @@ export class UsersComponent {
     return u.schools.join(' · ');
   }
 
+  // ------------------------------------------------------------------ filters and paging
+
+  onSearch(value: string): void {
+    this.searchText.set(value);
+    clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => {
+      this.query.set(value);
+      this.pageIndex.set(0);
+      this.search();
+    }, 300);
+  }
+
+  setRole(value: string): void {
+    this.roleFilter.set(value as Role | '');
+    this.pageIndex.set(0);
+    this.search();
+  }
+
+  setStatus(value: string): void {
+    this.statusFilter.set(value as UserStatusFilter);
+    this.pageIndex.set(0);
+    this.search();
+  }
+
+  setSchool(value: string): void {
+    this.schoolFilter.set(value as SchoolCode | '');
+    this.pageIndex.set(0);
+    this.search();
+  }
+
+  goTo(page: number): void {
+    if (page < 0 || page >= this.totalPages()) {
+      return;
+    }
+    this.pageIndex.set(page);
+    this.search();
+  }
+
   reviewAccounts(): void {
+    clearTimeout(this.searchTimer);
+    this.searchText.set('');
     this.query.set('');
     this.roleFilter.set('');
+    this.schoolFilter.set('');
     this.statusFilter.set('never');
+    this.pageIndex.set(0);
+    this.search();
     this.table()?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
+  // ------------------------------------------------------------------ activation
+
+  /** Deactivating asks for confirmation (item 20); reactivating is harmless and goes straight through. */
   toggleActive(u: UserAccount): void {
-    this.api.setActive(u.id, !u.active).subscribe((updated) => {
-      this.users.update((list) => list.map((x) => (x.id === updated.id ? updated : x)));
-      this.showToast(updated.active ? 'users.toast.reactivated' : 'users.toast.deactivated');
+    if (u.active) {
+      this.pending.set({ action: 'deactivate', user: u });
+    } else {
+      this.setActive(u, true);
+    }
+  }
+
+  private setActive(u: UserAccount, active: boolean): void {
+    this.api.setActive(u.id, active).subscribe({
+      next: (updated) => {
+        this.showToast(updated.active ? 'users.toast.reactivated' : 'users.toast.deactivated');
+        this.reload();
+      },
+      error: (err: unknown) => this.toastError(err)
     });
   }
 
+  // ------------------------------------------------------------------ create / edit
+
   openDialog(u?: UserAccount): void {
     this.editingId.set(u?.id ?? null);
+    const admin = u?.roles.includes('ADMIN') ?? false;
+    this.editingAdmin.set(admin);
+    this.editedAdminSchools = admin ? [...u!.schools] : [];
+    this.form.controls.role.enable();
+    this.form.controls.school.enable();
     this.form.reset({
       firstName: u?.firstName ?? '',
       lastName: u?.lastName ?? '',
       email: u?.email ?? '',
-      roles: u ? [...u.roles] : ['GESTIONNAIRE'],
-      schools: u ? [...u.schools] : ['SJI']
+      role: this.initialRole(u),
+      school: admin ? 'ALL' : this.initialSchool(u)
     });
+    if (admin) {
+      // the single Administrator account keeps its role and serves both schools
+      this.form.controls.role.disable();
+      this.form.controls.school.disable();
+    }
     this.formError.set('');
     this.dialogOpen.set(true);
     setTimeout(() => this.firstField()?.nativeElement.focus());
@@ -164,22 +334,16 @@ export class UsersComponent {
     this.dialogOpen.set(false);
   }
 
-  hasRole(role: Role): boolean {
-    return this.form.controls.roles.value.includes(role);
+  /** Role preselected: the one of the edited account (the main one if an older account has several), none for a new one. */
+  private initialRole(u?: UserAccount): Role | '' {
+    return u ? (ROLES.find((r) => u.roles.includes(r)) ?? '') : '';
   }
 
-  hasSchool(code: SchoolCode): boolean {
-    return this.form.controls.schools.value.includes(code);
-  }
-
-  toggleRole(role: Role): void {
-    const current = this.form.controls.roles.value;
-    this.form.controls.roles.setValue(current.includes(role) ? current.filter((r) => r !== role) : [...current, role]);
-  }
-
-  toggleSchool(code: SchoolCode): void {
-    const current = this.form.controls.schools.value;
-    this.form.controls.schools.setValue(current.includes(code) ? current.filter((s) => s !== code) : [...current, code]);
+  /** School preselected: the one of the edited account that the administrator manages; the only school offered, if there is one. */
+  private initialSchool(u?: UserAccount): SchoolCode | '' {
+    const mine = this.schools().map(([code]) => code);
+    const own = (u?.schools ?? []).find((code) => mine.includes(code));
+    return own ?? (mine.length === 1 ? mine[0] : '');
   }
 
   save(): void {
@@ -190,42 +354,98 @@ export class UsersComponent {
     if (this.form.controls.email.invalid) {
       return this.fail('users.form.errEmail');
     }
-    if (v.roles.length === 0) {
+    if (!v.role) {
       return this.fail('users.form.errRole');
     }
-    if (v.schools.length === 0) {
+    if (!v.school) {
       return this.fail('users.form.errSchool');
     }
     const draft: UserAccountDraft = {
       firstName: v.firstName.trim(),
       lastName: v.lastName.trim(),
       email: v.email.trim().toLowerCase(),
-      roles: ROLES.filter((r) => v.roles.includes(r)),
-      schools: v.schools
+      roles: [v.role],
+      schools: this.editingAdmin() ? this.editedAdminSchools : [v.school as SchoolCode]
     };
     const id = this.editingId();
     this.saving.set(true);
-    const call = id === null ? this.api.create(draft) : this.api.update(id, draft);
+    const call: Observable<CreatedAccount> =
+      id === null ? this.api.create(draft) : this.api.update(id, draft).pipe(map((user) => ({ user, emailSent: true })));
     call.subscribe({
-      next: (saved) => {
+      next: ({ user, emailSent }) => {
         this.saving.set(false);
-        this.users.update((list) => (id === null ? [saved, ...list] : list.map((x) => (x.id === saved.id ? saved : x))));
+        this.reload();
         this.closeDialog();
-        this.showToast(id === null ? 'users.toast.created' : 'users.toast.saved', { email: saved.email });
+        this.showToast(id === null ? (emailSent ? 'users.toast.createdMailed' : 'users.toast.createdNotMailed') : 'users.toast.saved', { email: user.email });
       },
       error: (err: unknown) => {
         this.saving.set(false);
-        this.fail(
-          err instanceof HttpErrorResponse && err.status === 409 ? 'users.form.errTaken' : 'users.form.errSave',
-          { email: draft.email }
-        );
+        const status = err instanceof HttpErrorResponse ? err.status : 0;
+        if (status === 409) {
+          return this.fail('users.form.errTaken', { email: draft.email });
+        }
+        const message = serverMessage(err);
+        if (message && (status === 400 || status === 422)) {
+          this.formError.set(message);
+          return;
+        }
+        this.fail('users.form.errSave');
       }
     });
   }
 
+  // ------------------------------------------------------------------ deactivate, temporary password, delete
+
+  askReset(u: UserAccount): void {
+    this.pending.set({ action: 'reset', user: u });
+  }
+
+  askDelete(u: UserAccount): void {
+    this.pending.set({ action: 'delete', user: u });
+  }
+
+  /** The Administrator confirmed the pending deactivation, reset or delete. */
+  confirmPending(): void {
+    const p = this.pending();
+    if (!p) {
+      return;
+    }
+    this.pending.set(null);
+    if (p.action === 'deactivate') {
+      this.setActive(p.user, false);
+      return;
+    }
+    if (p.action === 'reset') {
+      this.api.resetPassword(p.user.id).subscribe({
+        next: ({ emailSent }) => {
+          this.users.update((list) => list.map((x) => (x.id === p.user.id ? { ...x, mustChangePassword: true } : x)));
+          this.showToast(emailSent ? 'users.toast.resetMailed' : 'users.toast.resetNotMailed', { email: p.user.email });
+        },
+        error: (err: unknown) => this.toastError(err)
+      });
+      return;
+    }
+    this.api.remove(p.user.id).subscribe({
+      next: () => {
+        this.reload();
+        this.showToast('users.toast.deleted', { email: p.user.email });
+      },
+      error: (err: unknown) => {
+        if (err instanceof HttpErrorResponse && err.status === 409) {
+          this.showToast('users.toast.deleteBlocked');
+        } else {
+          this.toastError(err);
+        }
+      }
+    });
+  }
+
+  // ------------------------------------------------------------------ import
+
   openImport(): void {
     this.preview.set(null);
     this.importing.set(false);
+    this.importError.set('');
     this.importOpen.set(true);
   }
 
@@ -233,7 +453,7 @@ export class UsersComponent {
     this.importOpen.set(false);
   }
 
-  /** Sends the chosen .xlsx file to the backend, which checks every row and returns a preview. */
+  /** Sends the chosen file (.xlsx, .xls or .csv) to the backend, which checks every row and returns a preview. */
   onFile(event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
@@ -242,13 +462,17 @@ export class UsersComponent {
       return;
     }
     this.preview.set(null);
+    this.importError.set('');
     this.importing.set(true);
     this.api.previewImport(file).subscribe({
       next: (p) => {
         this.importing.set(false);
         this.preview.set(p);
       },
-      error: () => this.importing.set(false)
+      error: (err: unknown) => {
+        this.importing.set(false);
+        this.importError.set(serverMessage(err) || this.i18n.t('users.import.errRead'));
+      }
     });
   }
 
@@ -258,25 +482,72 @@ export class UsersComponent {
       return;
     }
     this.saving.set(true);
-    this.api.confirmImport(p).subscribe((count) => {
-      this.saving.set(false);
-      this.closeImport();
-      this.reload();
-      this.showToast('users.toast.imported', { count });
+    this.api.confirmImport(p).subscribe({
+      next: (result) => {
+        this.saving.set(false);
+        this.closeImport();
+        this.reload();
+        const notMailed = result.accounts.filter((a) => !a.emailSent);
+        this.showToast(notMailed.length > 0 ? 'users.toast.importedNotMailed' : 'users.toast.imported', {
+          count: result.createdCount,
+          failed: notMailed.length
+        });
+      },
+      error: (err: unknown) => {
+        this.saving.set(false);
+        this.importError.set(serverMessage(err) || this.i18n.t('users.import.errRead'));
+      }
     });
   }
+
+  // ------------------------------------------------------------------ helpers
 
   private fail(key: string, params?: TranslateParams): void {
     this.formError.set(this.i18n.t(key, params));
   }
 
+  /** Reloads the current page with the current filters. */
+  private search(): void {
+    this.load$.next();
+  }
+
+  /** Page and cards: after any change to the accounts. */
   private reload(): void {
-    this.api.list().subscribe((list) => this.users.set(list));
+    this.search();
+    this.api.figures().subscribe({
+      next: (f) => this.figures.set(f),
+      error: () => this.figures.set(null)
+    });
+  }
+
+  /** The backend explains refusals such as "last active administrator" or "cannot deactivate yourself". */
+  private toastError(err: unknown): void {
+    const message = serverMessage(err);
+    if (message && err instanceof HttpErrorResponse && (err.status === 400 || err.status === 422)) {
+      this.showText(message);
+    } else {
+      this.showToast('users.toast.failed');
+    }
   }
 
   private showToast(key: string, params?: TranslateParams): void {
-    this.toast.set(this.i18n.t(key, params));
-    clearTimeout(this.toastTimer);
-    this.toastTimer = setTimeout(() => this.toast.set(''), 3200);
+    this.showText(this.i18n.t(key, params));
   }
+
+  private showText(text: string): void {
+    this.toast.set(text);
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => this.toast.set(''), 4200);
+  }
+}
+
+/** The `message` of the backend error body ({ status, error, message, details }). */
+function serverMessage(err: unknown): string {
+  if (err instanceof HttpErrorResponse) {
+    const body = err.error as { message?: unknown } | null;
+    if (body && typeof body.message === 'string') {
+      return body.message;
+    }
+  }
+  return '';
 }

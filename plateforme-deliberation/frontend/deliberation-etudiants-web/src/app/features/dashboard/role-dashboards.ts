@@ -76,7 +76,7 @@ export class AdminDashboardComponent {
   readonly setupDone = computed(() => this.data()?.setup.filter((s) => s.done).length ?? 0);
   readonly setupPercent = computed(() => {
     const d = this.data();
-    return d ? Math.round((this.setupDone() / d.setup.length) * 100) : 0;
+    return d && d.setup.length > 0 ? Math.round((this.setupDone() / d.setup.length) * 100) : 0;
   });
 
   ago(e: AuditEvent): string {

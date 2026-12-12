@@ -36,15 +36,15 @@
 
     <div class="menu-anchor">
       <button type="button" class="av" [attr.aria-expanded]="userMenuOpen()" aria-haspopup="menu" (click)="toggleUserMenu()">
-        <i>{{ initials }}</i>
-        <span><b>{{ fullName }}</b><small>{{ roleKey | t }}</small></span>
+        <i>{{ initials() }}</i>
+        <span><b>{{ fullName() }}</b><small>{{ roleKey | t }}</small></span>
         <app-icon name="cd" />
       </button>
       @if (userMenuOpen()) {
         <div class="pop user" role="menu">
           <div class="who">
-            <i>{{ initials }}</i>
-            <span><b>{{ fullName }}</b><small>{{ email }} · {{ roleKey | t }}</small></span>
+            <i>{{ initials() }}</i>
+            <span><b>{{ fullName() }}</b><small>{{ email() }} · {{ roleKey | t }}</small></span>
           </div>
           <p class="lbl">{{ 'shell.appearance' | t }}</p>
           <div class="seg" role="radiogroup" [attr.aria-label]="'shell.appearance' | t">

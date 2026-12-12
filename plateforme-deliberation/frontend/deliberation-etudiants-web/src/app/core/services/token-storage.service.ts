@@ -22,6 +22,19 @@ export class TokenStorageService {
     store.setItem(ROLES_KEY, JSON.stringify(roles));
   }
 
+  /** The person changed their name or e-mail: the session keeps showing the new ones, wherever it is stored. */
+  updateIdentity(email: string, fullName: string): void {
+    const store = localStorage.getItem(TOKEN_KEY) !== null ? localStorage : sessionStorage;
+    store.setItem(EMAIL_KEY, email);
+    store.setItem(NAME_KEY, fullName);
+  }
+
+  /** The password changed: the old token was revoked by the server, keep the new one where the session lives. */
+  updateToken(token: string): void {
+    const store = localStorage.getItem(TOKEN_KEY) !== null ? localStorage : sessionStorage;
+    store.setItem(TOKEN_KEY, token);
+  }
+
   getToken(): string | null {
     return this.read(TOKEN_KEY);
   }

@@ -13,8 +13,9 @@
       <h2 class="sl rise" style="--i: 1">{{ 'settings.profile' | t }}</h2>
       <section class="box rise" style="--i: 1">
         <div class="row who">
-          <span class="av">{{ initials }}</span>
-          <span class="tx"><strong>{{ name }}</strong><small>{{ email }}</small></span>
+          <span class="av">{{ initials() }}</span>
+          <span class="tx"><strong>{{ name() }}</strong><small>{{ email() }}</small></span>
+          <button type="button" class="btn" (click)="openProfile()">{{ 'settings.editProfile' | t }}</button>
         </div>
         <div class="row">
           <app-icon name="shield" />
@@ -35,7 +36,7 @@
         <div class="row">
           <app-icon name="key" />
           <span class="tx"><strong>{{ 'settings.password' | t }}</strong><small>{{ 'settings.passwordHint' | t }}</small></span>
-          <button type="button" class="btn" (click)="changePassword()">{{ 'settings.change' | t }}</button>
+          <button type="button" class="btn" (click)="openPassword()">{{ 'settings.change' | t }}</button>
         </div>
       </section>
 
@@ -95,18 +96,12 @@
         <thead>
           <tr>
             <th>{{ 'settings.col.school' | t }}</th>
-            <th>{{ 'settings.col.year' | t }}</th>
-            <th>{{ 'settings.col.margin' | t }}</th>
-            <th class="r">{{ 'settings.col.rules' | t }}</th>
           </tr>
         </thead>
         <tbody>
-          @for (s of schools; track s.code) {
+          @for (s of schools(); track s.code) {
             <tr>
               <td><strong>{{ s.name }}</strong><small>{{ s.code }}</small></td>
-              <td>{{ s.year }}</td>
-              <td>{{ 'settings.marginValue' | t: { range: s.margin } }}</td>
-              <td class="r">{{ s.rules }}</td>
             </tr>
           }
         </tbody>
@@ -114,6 +109,48 @@
     </div>
     <p class="sec-foot"><span>{{ 'settings.schoolsNote' | t }}</span></p>
   </section>
+}
+
+@if (dialog(); as d) {
+  <div class="mo" appPortal (mousedown)="$event.target === $event.currentTarget ? closeDialog() : null">
+    @if (d === 'profile') {
+      <form class="dg" role="dialog" aria-modal="true" aria-labelledby="dt" [formGroup]="profileForm" (ngSubmit)="saveProfile()" novalidate>
+        <h2 id="dt">{{ 'settings.editProfile.title' | t }}</h2>
+        <p class="hint">{{ 'settings.editProfile.hint' | t }}</p>
+        @if (formError()) {
+          <p class="err" role="alert">{{ formError() }}</p>
+        }
+        <div class="r2">
+          <div class="f"><label for="pf">{{ 'users.form.firstName' | t }}</label><input id="pf" formControlName="firstName" autocomplete="given-name" /></div>
+          <div class="f"><label for="pl">{{ 'users.form.lastName' | t }}</label><input id="pl" formControlName="lastName" autocomplete="family-name" /></div>
+        </div>
+        <div class="f">
+          <label for="pe">{{ 'users.form.email' | t }}</label>
+          <input id="pe" type="email" [value]="email()" readonly disabled />
+          <small class="fh">{{ 'settings.emailManaged' | t }}</small>
+        </div>
+        <div class="bs">
+          <button class="btn" type="button" (click)="closeDialog()">{{ 'common.cancel' | t }}</button>
+          <button class="btn p" type="submit" [disabled]="saving()">{{ 'users.form.save' | t }}</button>
+        </div>
+      </form>
+    } @else {
+      <form class="dg" role="dialog" aria-modal="true" aria-labelledby="dt" [formGroup]="passwordForm" (ngSubmit)="savePassword()" novalidate>
+        <h2 id="dt">{{ 'settings.password' | t }}</h2>
+        <p class="hint">{{ 'settings.passwordRule' | t }}</p>
+        @if (formError()) {
+          <p class="err" role="alert">{{ formError() }}</p>
+        }
+        <div class="f"><label for="pc">{{ 'settings.pwd.current' | t }}</label><input id="pc" type="password" formControlName="current" autocomplete="current-password" /></div>
+        <div class="f"><label for="pn">{{ 'settings.pwd.new' | t }}</label><input id="pn" type="password" formControlName="next" autocomplete="new-password" /></div>
+        <div class="f"><label for="pk">{{ 'settings.pwd.confirm' | t }}</label><input id="pk" type="password" formControlName="confirm" autocomplete="new-password" /></div>
+        <div class="bs">
+          <button class="btn" type="button" (click)="closeDialog()">{{ 'common.cancel' | t }}</button>
+          <button class="btn p" type="submit" [disabled]="saving()">{{ 'settings.change' | t }}</button>
+        </div>
+      </form>
+    }
+  </div>
 }
 
 <div class="toast" [class.on]="toast()" role="status"><app-icon name="lock" />{{ toast() }}</div>

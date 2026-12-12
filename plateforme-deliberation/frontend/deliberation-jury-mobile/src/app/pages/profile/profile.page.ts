@@ -8,7 +8,7 @@ import { IonContent, IonModal } from '@ionic/angular/standalone';
 import { ProfileApi } from '../../core/api/profile.api';
 import { I18nService, Lang } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
-import { ActivityEntry, TrustedDevice } from '../../core/models/profile.model';
+import { JuryProfile } from '../../core/models/profile.model';
 import { DeliberationStatus } from '../../core/models/session.model';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationCenterService } from '../../core/services/notification-center.service';
@@ -19,7 +19,7 @@ import { BellButtonComponent } from '../../shared/components/bell-button.compone
 import { IconDirective } from '../../shared/components/icon.directive';
 import { slideIn, slideOut } from '../../shared/utils/overlay-animations';
 
-type SubPage = 'details' | 'role' | 'sessions' | 'security' | 'activity';
+type SubPage = 'details' | 'role' | 'sessions' | 'security';
 
 /** Colour class of a session status chip. */
 const STATUS_TONE: Record<DeliberationStatus, string> = {
@@ -53,7 +53,9 @@ export class ProfilePage {
   readonly center = inject(NotificationCenterService);
 
   readonly statusTone = STATUS_TONE;
-  readonly profile = toSignal(this.api.me(this.auth.getEmail()));
+  private readonly loaded = toSignal(this.api.me(this.auth.getEmail()));
+  private readonly saved = signal<JuryProfile | null>(null);
+  readonly profile = computed(() => this.saved() ?? this.loaded());
   readonly isChair = this.auth.isChair();
   readonly roleKey = this.auth.getRoleKey();
   readonly lastName = computed(() => this.profile()?.lastName ?? '');
@@ -87,9 +89,6 @@ export class ProfilePage {
   ];
   readonly toast = signal('');
 
-  readonly activity = signal<ActivityEntry[]>([]);
-  readonly devices = signal<TrustedDevice[]>([]);
-
   readonly enterRight = slideIn('right');
   readonly leaveRight = slideOut('right');
   readonly enterBottom = slideIn('bottom');
@@ -97,9 +96,16 @@ export class ProfilePage {
 
   readonly passwordForm = this.fb.nonNullable.group({
     current: ['', Validators.required],
-    next: ['', [Validators.required, Validators.minLength(10)]],
+    next: ['', [Validators.required, Validators.minLength(10), Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/)]],
     confirm: ['', Validators.required]
   });
+  readonly detailsForm = this.fb.nonNullable.group({
+    firstName: ['', Validators.required],
+    lastName: ['', Validators.required]
+  });
+  readonly detailsError = signal('');
+  readonly savingDetails = signal(false);
+
   readonly passwordError = signal('');
   readonly savingPassword = signal(false);
 
@@ -160,6 +166,11 @@ export class ProfilePage {
 
   open(page: SubPage): void {
     if (page === 'details' || page === 'role' || page === 'sessions') {
+      if (page === 'details') {
+        const p = this.profile();
+        this.detailsForm.reset({ firstName: p?.firstName ?? '', lastName: p?.lastName ?? '' });
+        this.detailsError.set('');
+      }
       this.popShown.set(page);
       this.pop.set(page);
       return;
@@ -167,12 +178,6 @@ export class ProfilePage {
     this.shown.set(page);
     this.page.set(page);
     this.statusBar.set(false);
-    if (page === 'activity' && this.activity().length === 0) {
-      this.api.activity(this.isChair).subscribe((list) => this.activity.set(list));
-    }
-    if (page === 'security' && this.devices().length === 0) {
-      this.api.devices().subscribe((list) => this.devices.set(list));
-    }
   }
 
   closePage(): void {
@@ -188,9 +193,28 @@ export class ProfilePage {
     this.i18n.use(lang);
   }
 
-  removeDevice(device: TrustedDevice): void {
-    this.devices.update((list) => list.filter((d) => d.id !== device.id));
-    this.showToast(this.i18n.t('profile.deviceRemoved', { name: device.name }));
+  saveDetails(): void {
+    const v = this.detailsForm.getRawValue();
+    this.detailsError.set('');
+    if (!v.firstName.trim() || !v.lastName.trim()) {
+      this.detailsError.set(this.i18n.t('profile.details.errName'));
+      return;
+    }
+    this.savingDetails.set(true);
+    this.api.update(v.firstName.trim(), v.lastName.trim()).subscribe({
+      next: (p) => {
+        this.savingDetails.set(false);
+        this.saved.set(p);
+        this.auth.updateIdentity(p.email, `${p.firstName} ${p.lastName}`.trim());
+        this.pop.set(null);
+        this.showToast(this.i18n.t('profile.details.saved'));
+      },
+      error: (err: unknown) => {
+        this.savingDetails.set(false);
+        const status = err instanceof HttpErrorResponse ? err.status : 0;
+        this.detailsError.set(this.i18n.t(status === 400 || status === 422 ? 'profile.details.errName' : 'login.error.server'));
+      }
+    });
   }
 
   changePassword(): void {
@@ -198,7 +222,9 @@ export class ProfilePage {
     this.passwordError.set('');
     if (this.passwordForm.invalid) {
       this.passwordForm.markAllAsTouched();
-      this.passwordError.set(this.i18n.t(next.length < 10 ? 'profile.pwd.tooShort' : 'profile.pwd.fill'));
+      this.passwordError.set(
+        this.i18n.t(!current || !confirm ? 'profile.pwd.fill' : next.length < 10 ? 'profile.pwd.tooShort' : 'profile.pwd.weak')
+      );
       return;
     }
     if (next !== confirm) {
@@ -207,7 +233,8 @@ export class ProfilePage {
     }
     this.savingPassword.set(true);
     this.api.changePassword(current, next).subscribe({
-      next: () => {
+      next: (changed) => {
+        this.auth.replaceToken(changed.accessToken, changed.expiresInSeconds);
         this.savingPassword.set(false);
         this.passwordForm.reset();
         this.showToast(this.i18n.t('profile.pwd.done'));
@@ -215,14 +242,10 @@ export class ProfilePage {
       error: (err: unknown) => {
         this.savingPassword.set(false);
         this.passwordError.set(
-          this.i18n.t(err instanceof HttpErrorResponse && err.status === 400 ? 'profile.pwd.wrong' : 'login.error.server')
+          this.i18n.t(err instanceof HttpErrorResponse && (err.status === 400 || err.status === 422) ? 'profile.pwd.wrong' : 'login.error.server')
         );
       }
     });
-  }
-
-  exportHistory(): void {
-    this.showToast(this.i18n.t('profile.exportLater'));
   }
 
   signOut(): void {

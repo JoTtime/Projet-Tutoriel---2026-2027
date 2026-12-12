@@ -1,0 +1,54 @@
+package cm.saintjean.deliberation.identity.repository;
+
+import cm.saintjean.deliberation.identity.entity.Utilisateur;
+import java.util.Collection;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface UtilisateurRepository
+    extends JpaRepository<Utilisateur, Long>, JpaSpecificationExecutor<Utilisateur> {
+
+    /** Roles and schools are loaded in the same query: the result can be used outside a transaction. */
+    @EntityGraph(attributePaths = {"roles", "roles.permissions", "ecoles"})
+    Optional<Utilisateur> findByLoginIgnoreCase(String login);
+
+    /** The web and mobile apps sign in with the e-mail address (unique, checked on create and import). */
+    @EntityGraph(attributePaths = {"roles", "roles.permissions", "ecoles"})
+    Optional<Utilisateur> findByEmailIgnoreCase(String email);
+
+    @Override
+    @EntityGraph(attributePaths = {"roles", "roles.permissions", "ecoles"})
+    Optional<Utilisateur> findById(Long id);
+
+    boolean existsByLoginIgnoreCase(String login);
+
+    boolean existsByEmailIgnoreCase(String email);
+
+    boolean existsByEmailIgnoreCaseAndIdNot(String email, Long id);
+
+    long countByActif(boolean actif);
+
+    long countByRoles_Code(String code);
+
+    long countByActifTrueAndRoles_Code(String code);
+
+    // ---- dashboard figures, limited to the schools of the administrator (A3)
+
+    @Query("select count(distinct u.id) from Utilisateur u join u.ecoles e where e.id in :schools")
+    long countInSchools(@Param("schools") Collection<Long> schools);
+
+    @Query("select count(distinct u.id) from Utilisateur u join u.ecoles e where e.id in :schools and u.actif = :actif")
+    long countActiveInSchools(@Param("schools") Collection<Long> schools, @Param("actif") boolean actif);
+
+    @Query("select count(distinct u.id) from Utilisateur u join u.ecoles e "
+        + "where e.id in :schools and u.actif = true and u.derniereConnexion is null")
+    long countNeverSignedInInSchools(@Param("schools") Collection<Long> schools);
+
+    @Query("select count(distinct u.id) from Utilisateur u join u.ecoles e join u.roles r "
+        + "where e.id in :schools and r.code = :role")
+    long countByRoleInSchools(@Param("role") String role, @Param("schools") Collection<Long> schools);
+}
