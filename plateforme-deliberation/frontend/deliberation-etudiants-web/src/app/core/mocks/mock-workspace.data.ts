@@ -30,13 +30,14 @@ export interface DocumentRow {
   /** Translation key of the document type. */
   type: string;
   cohort: string;
+  school: 'SJI' | 'SJM';
   status: 'draft' | 'afterClosing';
   updatedAt: string | null;
 }
 
 export const MOCK_DOCUMENTS: DocumentRow[] = [
-  { type: 'reports.doc.lists', cohort: 'Engineering, Level 1', status: 'draft', updatedAt: daysAgo(0.1) },
-  { type: 'reports.doc.pv', cohort: 'Engineering, Level 1', status: 'afterClosing', updatedAt: null },
-  { type: 'reports.doc.lists', cohort: 'SJM · Master, Level 4', status: 'draft', updatedAt: daysAgo(2) },
-  { type: 'reports.doc.pv', cohort: 'SJM · Master, Level 4', status: 'afterClosing', updatedAt: null }
+  { type: 'reports.doc.lists', cohort: 'Engineering, Level 1', school: 'SJI', status: 'draft', updatedAt: daysAgo(0.1) },
+  { type: 'reports.doc.pv', cohort: 'Engineering, Level 1', school: 'SJI', status: 'afterClosing', updatedAt: null },
+  { type: 'reports.doc.lists', cohort: 'SJM · Master, Level 4', school: 'SJM', status: 'draft', updatedAt: daysAgo(2) },
+  { type: 'reports.doc.pv', cohort: 'SJM · Master, Level 4', school: 'SJM', status: 'afterClosing', updatedAt: null }
 ];

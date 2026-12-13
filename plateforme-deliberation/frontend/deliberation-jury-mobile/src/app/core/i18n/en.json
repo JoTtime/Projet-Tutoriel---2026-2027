@@ -81,7 +81,7 @@
   "login.expired": "Your session ended after 12 hours. Sign in again to continue.",
   "login.forgot": "Forgot password?",
   "login.google": "Continue with Google",
-  "login.help": "No account yet? The academic office creates it for you.",
+  "login.help": "No account yet? The Administrator creates it for you.",
   "login.hidePassword": "Hide password",
   "login.hint": "Sign in to continue to Delibero.",
   "login.or": "or with your e-mail",
