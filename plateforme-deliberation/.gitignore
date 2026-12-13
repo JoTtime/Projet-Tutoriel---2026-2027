@@ -2,10 +2,12 @@
 target/
 *.class
 *.jar
+# The Gradle wrapper jar MUST be committed, otherwise gradlew cannot start on a fresh clone
+!**/gradle/wrapper/gradle-wrapper.jar
 *.war
 .mvn/wrapper/maven-wrapper.jar
 
-# IDE
+# IDE (each member configures IntelliJ locally, see SETUP.md)
 .idea/
 *.iml
 .vscode/*

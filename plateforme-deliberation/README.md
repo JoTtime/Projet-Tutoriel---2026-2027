@@ -1,6 +1,10 @@
 # Plateforme de deliberation
 
-This folder contains the web and jury-mobile frontends, shared design tokens, and database model documentation. The backend directory is intentionally empty in this snapshot.
+> **New team member? Read [SETUP.md](SETUP.md) first.** It explains, step by step, how to install the tools
+> (two JDKs: 25 for the backend, 21 for Android) and how to configure IntelliJ IDEA without hitting the JDK,
+> Gradle, Capacitor and certificate errors.
+
+This folder contains the Spring Boot backend (`backend/deliberation-etudiants`), the web and jury-mobile frontends, shared design tokens, and database model documentation.
 
 ## Run the web frontend
 
@@ -16,7 +20,7 @@ npm ci
 npm start
 ```
 
-Open http://localhost:4200. The frontend currently uses mock API services, so no backend, database, or local environment file is required. `npm ci` installs the locked dependencies from `package-lock.json`.
+Open http://localhost:4200. Sign-in and profile call the real backend through the dev proxy (`/api` to http://localhost:8080), so start the backend first (SETUP.md, section 5.8) and sign in with a demo account such as `admin` / `Demo@2026` (SETUP.md, section 5.9). `npm ci` installs the locked dependencies from `package-lock.json`.
 
 ## Run the jury-mobile frontend in a browser
 
