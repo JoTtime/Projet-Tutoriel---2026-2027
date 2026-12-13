@@ -8,6 +8,7 @@ import { JurySessionApi } from '../../core/api/jury-session.api';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
 import { JuryFile, STATE_COLORS } from '../../core/models/jury-file.model';
+import { BackNavigationService } from '../../core/services/back-navigation.service';
 import { DrawerService } from '../../core/services/drawer.service';
 import { SessionService } from '../../core/services/session.service';
 import { IconDirective } from '../../shared/components/icon.directive';
@@ -122,6 +123,7 @@ export class FilesPage {
   private readonly api = inject(JurySessionApi);
   private readonly i18n = inject(I18nService);
   private readonly router = inject(Router);
+  private readonly history = inject(BackNavigationService);
   readonly sessions = inject(SessionService);
   readonly drawer = inject(DrawerService);
   readonly colors = STATE_COLORS;
@@ -196,7 +198,8 @@ export class FilesPage {
     void this.router.navigate(['/screen', 'decisions']);
   }
 
+  /** Back to the screen the user came from (Home when the tab was opened directly). */
   back(): void {
-    void this.router.navigateByUrl('/tabs/home');
+    this.history.back();
   }
 }

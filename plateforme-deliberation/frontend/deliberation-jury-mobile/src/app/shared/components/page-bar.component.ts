@@ -1,8 +1,7 @@
-import { Location } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
-import { Router } from '@angular/router';
 
 import { TranslatePipe } from '../../core/i18n/t.pipe';
+import { BackNavigationService } from '../../core/services/back-navigation.service';
 import { IconDirective } from './icon.directive';
 
 /**
@@ -103,14 +102,9 @@ export class PageBarComponent {
   /** White text and glass button, for a screen with a photo behind the header. */
   readonly onPhoto = input(false);
 
-  private readonly location = inject(Location);
-  private readonly router = inject(Router);
+  private readonly history = inject(BackNavigationService);
 
   back(): void {
-    if (window.history.length > 1 && this.router.navigated) {
-      this.location.back();
-    } else {
-      void this.router.navigateByUrl('/tabs/home');
-    }
+    this.history.back();
   }
 }

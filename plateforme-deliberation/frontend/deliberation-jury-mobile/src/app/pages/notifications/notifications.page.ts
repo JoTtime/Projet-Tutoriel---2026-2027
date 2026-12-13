@@ -1,10 +1,10 @@
-import { Location } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { IonContent } from '@ionic/angular/standalone';
 
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
 import { NotificationType } from '../../core/models/notification.model';
+import { BackNavigationService } from '../../core/services/back-navigation.service';
 import { NotificationCenterService } from '../../core/services/notification-center.service';
 import { IconDirective } from '../../shared/components/icon.directive';
 
@@ -134,7 +134,7 @@ const ICONS: Record<NotificationType, string> = {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class NotificationsPage {
-  private readonly location = inject(Location);
+  private readonly history = inject(BackNavigationService);
   readonly center = inject(NotificationCenterService);
   readonly icons = ICONS;
   readonly i18n = inject(I18nService);
@@ -146,6 +146,6 @@ export class NotificationsPage {
   }
 
   back(): void {
-    this.location.back();
+    this.history.back();
   }
 }

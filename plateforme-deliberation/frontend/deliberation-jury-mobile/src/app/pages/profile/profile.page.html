@@ -84,12 +84,54 @@
         @switch (shown()) {
           @case ('security') {
             <form class="grp" [formGroup]="passwordForm" (ngSubmit)="changePassword()" id="pwd" novalidate>
-              <label class="fld"><small>{{ 'profile.pwd.current' | t }}</small><input type="password" formControlName="current" autocomplete="current-password" /></label>
+              <label class="fld">
+                <small>{{ 'profile.pwd.current' | t }}</small>
+                <span class="pw">
+                  <input [type]="shownPasswords().current ? 'text' : 'password'" formControlName="current" autocomplete="current-password" />
+                  <button
+                    class="eye"
+                    type="button"
+                    [attr.aria-label]="(shownPasswords().current ? 'login.hidePassword' : 'login.showPassword') | t"
+                    [attr.aria-pressed]="shownPasswords().current"
+                    (mousedown)="$event.preventDefault()"
+                    (click)="togglePassword('current')"
+                  >
+                    <svg class="i" [icon]="shownPasswords().current ? 'eye-off' : 'eye'"></svg>
+                  </button>
+                </span>
+              </label>
               <label class="fld">
                 <small>{{ 'profile.pwd.new' | t }}</small>
-                <input type="password" formControlName="next" [placeholder]="'profile.pwd.placeholder' | t" autocomplete="new-password" />
+                <span class="pw">
+                  <input [type]="shownPasswords().next ? 'text' : 'password'" formControlName="next" [placeholder]="'profile.pwd.placeholder' | t" autocomplete="new-password" />
+                  <button
+                    class="eye"
+                    type="button"
+                    [attr.aria-label]="(shownPasswords().next ? 'login.hidePassword' : 'login.showPassword') | t"
+                    [attr.aria-pressed]="shownPasswords().next"
+                    (mousedown)="$event.preventDefault()"
+                    (click)="togglePassword('next')"
+                  >
+                    <svg class="i" [icon]="shownPasswords().next ? 'eye-off' : 'eye'"></svg>
+                  </button>
+                </span>
               </label>
-              <label class="fld"><small>{{ 'profile.pwd.confirm' | t }}</small><input type="password" formControlName="confirm" autocomplete="new-password" /></label>
+              <label class="fld">
+                <small>{{ 'profile.pwd.confirm' | t }}</small>
+                <span class="pw">
+                  <input [type]="shownPasswords().confirm ? 'text' : 'password'" formControlName="confirm" autocomplete="new-password" />
+                  <button
+                    class="eye"
+                    type="button"
+                    [attr.aria-label]="(shownPasswords().confirm ? 'login.hidePassword' : 'login.showPassword') | t"
+                    [attr.aria-pressed]="shownPasswords().confirm"
+                    (mousedown)="$event.preventDefault()"
+                    (click)="togglePassword('confirm')"
+                  >
+                    <svg class="i" [icon]="shownPasswords().confirm ? 'eye-off' : 'eye'"></svg>
+                  </button>
+                </span>
+              </label>
             </form>
             @if (passwordError()) {
               <p class="err" role="alert">{{ passwordError() }}</p>
@@ -113,11 +155,11 @@
   </ng-template>
 </ion-modal>
 
-<!-- Sign-out confirmation sheet -->
-<!-- Small information (details, role and rights, sessions): a sheet that rises from the bottom -->
+<!-- Sheets that rise from the bottom close with a tap above them, a swipe down or the phone's back button. -->
+<!-- Small information (details, role and rights, sessions) -->
 <ion-modal class="sheet-modal" [isOpen]="pop() !== null" (didDismiss)="pop.set(null)" [enterAnimation]="enterBottom" [leaveAnimation]="leaveBottom">
   <ng-template>
-    <div class="sheet info" role="dialog" aria-labelledby="pop-title">
+    <div class="sheet info" role="dialog" aria-labelledby="pop-title" appSwipeClose>
       <i aria-hidden="true"></i>
       <h3 id="pop-title">{{ 'profile.sub.' + popShown() | t }}</h3>
       <div class="pop-body">
@@ -210,7 +252,7 @@
 <!-- Theme, in a sheet that rises from the bottom -->
 <ion-modal class="sheet-modal" [isOpen]="themeOpen()" (didDismiss)="themeOpen.set(false)" [enterAnimation]="enterBottom" [leaveAnimation]="leaveBottom">
   <ng-template>
-    <div class="sheet" role="dialog" aria-labelledby="th-title">
+    <div class="sheet" role="dialog" aria-labelledby="th-title" appSwipeClose>
       <i aria-hidden="true"></i>
       <h3 id="th-title">{{ 'theme.title' | t }}</h3>
       <p>{{ 'theme.lead' | t }}</p>
@@ -225,9 +267,10 @@
   </ng-template>
 </ion-modal>
 
+<!-- Sign-out confirmation -->
 <ion-modal class="sheet-modal" [isOpen]="signOutOpen()" (didDismiss)="signOutOpen.set(false)" [enterAnimation]="enterBottom" [leaveAnimation]="leaveBottom">
   <ng-template>
-    <div class="sheet" role="dialog" aria-labelledby="so-title">
+    <div class="sheet" role="dialog" aria-labelledby="so-title" appSwipeClose>
       <i aria-hidden="true"></i>
       <h3 id="so-title">{{ 'profile.so.title' | t }}</h3>
       <p>{{ 'profile.so.text' | t }}</p>

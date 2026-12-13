@@ -11,15 +11,18 @@ import { TranslatePipe } from '../../core/i18n/t.pipe';
 import { JuryProfile } from '../../core/models/profile.model';
 import { DeliberationStatus } from '../../core/models/session.model';
 import { AuthService } from '../../core/services/auth.service';
+import { BackNavigationService } from '../../core/services/back-navigation.service';
 import { NotificationCenterService } from '../../core/services/notification-center.service';
 import { SessionService } from '../../core/services/session.service';
 import { StatusBarService } from '../../core/services/status-bar.service';
 import { ThemeChoice, ThemeService } from '../../core/services/theme.service';
 import { BellButtonComponent } from '../../shared/components/bell-button.component';
 import { IconDirective } from '../../shared/components/icon.directive';
+import { SwipeCloseDirective } from '../../shared/components/swipe-close.directive';
 import { slideIn, slideOut } from '../../shared/utils/overlay-animations';
 
 type SubPage = 'details' | 'role' | 'sessions' | 'security';
+type PasswordField = 'current' | 'next' | 'confirm';
 
 /** Colour class of a session status chip. */
 const STATUS_TONE: Record<DeliberationStatus, string> = {
@@ -37,7 +40,7 @@ const STATUS_TONE: Record<DeliberationStatus, string> = {
  */
 @Component({
   selector: 'app-profile',
-  imports: [IonContent, IonModal, ReactiveFormsModule, IconDirective, BellButtonComponent, TranslatePipe],
+  imports: [IonContent, IonModal, ReactiveFormsModule, IconDirective, SwipeCloseDirective, BellButtonComponent, TranslatePipe],
   templateUrl: './profile.page.html',
   styleUrl: './profile.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -46,6 +49,7 @@ export class ProfilePage {
   private readonly api = inject(ProfileApi);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly history = inject(BackNavigationService);
   private readonly statusBar = inject(StatusBarService);
   private readonly fb = inject(FormBuilder);
   readonly i18n = inject(I18nService);
@@ -108,6 +112,8 @@ export class ProfilePage {
 
   readonly passwordError = signal('');
   readonly savingPassword = signal(false);
+  /** Password fields shown in clear (eye button), each on its own. */
+  readonly shownPasswords = signal<Record<PasswordField, boolean>>({ current: false, next: false, confirm: false });
 
   private toastTimer?: ReturnType<typeof setTimeout>;
 
@@ -159,9 +165,9 @@ export class ProfilePage {
     });
   }
 
-  /** Back to Home (Profile is a tab: there is no other screen behind it). */
+  /** Back to the screen the user came from (Home when the tab was opened directly). */
   back(): void {
-    void this.router.navigateByUrl('/tabs/home');
+    this.history.back();
   }
 
   open(page: SubPage): void {
@@ -183,6 +189,18 @@ export class ProfilePage {
   closePage(): void {
     this.page.set(null);
     this.statusBar.set(true);
+    // Nothing typed stays behind (the eye button would show it to the next person holding the phone).
+    this.passwordForm.reset();
+    this.passwordError.set('');
+    this.hidePasswords();
+  }
+
+  togglePassword(field: PasswordField): void {
+    this.shownPasswords.update((shown) => ({ ...shown, [field]: !shown[field] }));
+  }
+
+  private hidePasswords(): void {
+    this.shownPasswords.set({ current: false, next: false, confirm: false });
   }
 
   toggleNotifications(): void {
@@ -237,6 +255,7 @@ export class ProfilePage {
         this.auth.replaceToken(changed.accessToken, changed.expiresInSeconds);
         this.savingPassword.set(false);
         this.passwordForm.reset();
+        this.hidePasswords();
         this.showToast(this.i18n.t('profile.pwd.done'));
       },
       error: (err: unknown) => {

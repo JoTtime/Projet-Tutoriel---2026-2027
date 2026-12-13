@@ -12,19 +12,24 @@ import {
   signal
 } from '@angular/core';
 import { NavigationStart, Router } from '@angular/router';
-import { filter } from 'rxjs';
+import { Platform } from '@ionic/angular/standalone';
+import { Subscription, filter } from 'rxjs';
+
+import { SwipeCloseDirective } from './swipe-close.directive';
 
 /**
  * Sheet that rises from the bottom of the screen, over a dimmed page, to show details or to do something.
- * Close it with the scrim, the grab handle or Escape; it slides back down before it disappears.
+ * Close it with the scrim, the grab handle, a swipe down, the phone's back button or Escape;
+ * it slides back down before it disappears.
  * The host is moved to <body> so the sheet always sits above the page and the bottom bar.
  */
 @Component({
   selector: 'app-sheet',
+  imports: [SwipeCloseDirective],
   template: `
     @if (shown()) {
       <div class="scrim" [class.out]="leaving()" (click)="close()" aria-hidden="true"></div>
-      <section class="sheet" [class.out]="leaving()" role="dialog" aria-modal="true" [attr.aria-label]="label()">
+      <section class="sheet" [class.out]="leaving()" role="dialog" aria-modal="true" [attr.aria-label]="label()" appSwipeClose (swipeClose)="close()">
         <button class="grab" type="button" [attr.aria-label]="closeLabel()" (click)="close()"><i></i></button>
         <ng-content />
       </section>
@@ -130,10 +135,23 @@ export class SheetComponent {
     afterNextRender(() => document.body.appendChild(host));
 
     const navSub = router.events.pipe(filter((e) => e instanceof NavigationStart)).subscribe(() => this.hideNow());
+    // Phone's back button closes the open sheet (and nothing else): above Ionic's own overlays (100).
+    const platform = inject(Platform);
+    let backSub: Subscription | undefined;
     inject(DestroyRef).onDestroy(() => {
       clearTimeout(this.timer);
       navSub.unsubscribe();
+      backSub?.unsubscribe();
       host.remove();
+    });
+
+    effect(() => {
+      if (this.open()) {
+        backSub ??= platform.backButton.subscribeWithPriority(101, () => this.close());
+      } else {
+        backSub?.unsubscribe();
+        backSub = undefined;
+      }
     });
 
     effect(() => {
