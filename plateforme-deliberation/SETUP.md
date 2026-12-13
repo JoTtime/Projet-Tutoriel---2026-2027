@@ -99,6 +99,9 @@ Capacitor and IntelliJ use `JAVA_HOME` or their own JDK setting, never the `java
 - `PKIX path building failed ... unable to find valid certification path to requested target` in Maven,
   Gradle or IntelliJ while downloading dependencies.
 - `java.io.IOException: Unable to establish loopback connection` when Gradle starts.
+- A new account never receives its e-mail (temporary password). The backend log shows
+  `E-mail '...' to ... FAILED: ... unable to find valid certification path to requested target`: the antivirus
+  also intercepts the backend's connection to the mail server (Avast *Mail Shield*).
 
 **Cause.** The antivirus intercepts HTTPS and re-signs every site with its own root certificate. Windows
 trusts that certificate, but Java uses its own trust store and does not.
@@ -131,6 +134,10 @@ certificate store.**
 
 4. Android `sdkmanager` (step 2) needs it too: `$env:SDKMANAGER_OPTS="-Djavax.net.ssl.trustStoreType=Windows-ROOT"`
    before running it.
+
+5. **The backend itself**, so that account e-mails leave: in its run configuration (section 5.8),
+   *Modify options > Add VM options*: `-Djavax.net.ssl.trustStoreType=Windows-ROOT`. The Maven settings of
+   step 3 do not apply to the application you run with the green arrow.
 
 **Fix for `Unable to establish loopback connection`, only if you see it.** Java creates small socket files in
 `%TEMP%`, and something on the computer (antivirus, restricted shell) blocks them. Move them elsewhere for
@@ -226,11 +233,28 @@ Run the apps with the `npm` scripts (`npm start`), from the *npm* tool window or
 1. Create the database once, in **your Windows PostgreSQL** (pgAdmin, or
    `psql -h localhost -U postgres -c "CREATE DATABASE deliberation_db;"`). Flyway creates the tables, never the
    database itself.
-2. Open `DeliberationEtudiantsApplication.java` > green arrow > *Modify Run Configuration* > *Environment
-   variables*: `DB_PASSWORD=<your postgres password>;MAIL_ENABLED=false`.
+2. Open `DeliberationEtudiantsApplication.java` > green arrow > *Modify Run Configuration*:
+   - *Environment variables*: `DB_PASSWORD=<your postgres password>`.
+   - With an HTTPS-scanning antivirus (step 4): *Modify options > Add VM options*:
+     `-Djavax.net.ssl.trustStoreType=Windows-ROOT`. Without it, sign-in works but **account e-mails are not
+     delivered**.
+   - Do **not** set `MAIL_ENABLED=false`: the e-mail is the only way a new account gets its temporary password.
+
    The `dev` profile is active by default. At the first start Flyway applies migrations V1 to V9, then the
    `dev` profile creates the demo accounts (section 5.9).
 3. http://localhost:8080/swagger-ui.html shows the API.
+
+**Account e-mails.** Creating an account or *Reset password* e-mails a temporary password to the person (the
+administrator never sees it). Mail is on by default and goes through the project's shared Gmail sender. After
+creating an account, the backend console shows one of:
+
+- `E-mail '...' sent to j***@...`: delivered to Gmail. If it does not arrive, look in the recipient's spam.
+- `E-mail '...' to ... FAILED: ... unable to find valid certification path`: antivirus, add the VM option above.
+- `E-mail '...' to ... FAILED: ... 535 ... Username and Password not accepted`: the Gmail app password of the
+  sender was revoked; ask the team for the new one and set it as `MAIL_PASSWORD` in the run configuration.
+- `E-mail '...' NOT sent ... app.mail.enabled=false`: remove `MAIL_ENABLED=false` from the run configuration.
+
+The account is created in every case. Once the cause is fixed, use *Reset password* on it to send a new e-mail.
 
 **Do not edit `application.properties` for your own computer.** It is shared by everyone:
 
@@ -332,6 +356,7 @@ The phone never calls the backend directly: `ng serve` forwards `/api` to `http:
 | `.../capacitor-cordova-android-plugins/cordova.variables.gradle does not exist` | `npx cap sync` never run (folder is generated, not in Git) | `npm run cap:sync` |
 | `Could not find the web assets directory: .\www` | `ng build` not run before `cap sync` | Use `npm run cap:sync`, which builds first |
 | `PKIX path building failed` | Antivirus HTTPS scanning | Step 4 |
+| A new account never receives its temporary-password e-mail (it works on a colleague's computer) | Antivirus intercepts the backend's mail connection (`FAILED: ... unable to find valid certification path` in the backend console) | VM option `-Djavax.net.ssl.trustStoreType=Windows-ROOT` in the backend run configuration (section 5.8), restart, then *Reset password* on the account |
 | `Unable to establish loopback connection` / `A new daemon was started but could not be connected to` | Java socket files in `%TEMP%` are blocked | Step 4, `JAVA_TOOL_OPTIONS` |
 | `BUG! exception in phase 'semantic analysis' ... Unsupported class file major version 69` | Gradle JVM is JDK 25 (often `loom-ea-25`) | Gradle JVM = JDK 21 (step 5.5) |
 | `capacitor.settings.gradle` / `capacitor.build.gradle` shown as modified with no visible change | Line endings (Capacitor writes LF) | `.gitattributes` now keeps `*.gradle` in LF. Never edit these two files: `cap sync` regenerates them |
@@ -356,6 +381,8 @@ your accounts stay as they are.
 | `.gitattributes`: Gradle files in LF | Nothing. If `capacitor.build.gradle` or `capacitor.settings.gradle` still show as modified with no real change: `git restore` them |
 | Demo accounts for every role (section 5.9) | Restart the backend: the missing demo accounts are added; your own accounts are not touched |
 | Backend unit tests fixed | Nothing |
+| Demo accounts use school e-mails; an SJM e-mail cannot be given to an SJI account (and the reverse) | Run the 2-line SQL of section 5.9 if your demo accounts still end in `@demo.local` |
+| Account e-mails with an antivirus | If you set `MAIL_ENABLED=false` (an earlier version of this guide said so), remove it. With Avast/AVG, add the VM option of section 5.8 |
 
 Before pulling, commit or stash your own work (`git stash`), and **do not commit your personal
 `application.properties` edits** (password, port): use the run configuration variables of section 5.8.
