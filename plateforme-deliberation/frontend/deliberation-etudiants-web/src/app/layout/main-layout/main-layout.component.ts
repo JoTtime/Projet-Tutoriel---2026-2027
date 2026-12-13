@@ -91,6 +91,7 @@ export class MainLayoutComponent {
   ];
 
   constructor() {
+    this.theme.applyBrandFromEmail(this.auth.getEmail());
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => this.moveIndicator());
     afterNextRender(() => {

@@ -6,6 +6,8 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import { TranslatePipe } from '../../../core/i18n/t.pipe';
 import { AuthService, LoginResponse, MobileOnlyAccountError } from '../../../core/services/auth.service';
+import { GoogleSignInService } from '../../../core/services/google-sign-in.service';
+import { ThemeService } from '../../../core/services/theme.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 
 type View = 'signin' | 'forgot' | 'change' | 'reset';
@@ -31,6 +33,8 @@ export class LoginComponent {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly google = inject(GoogleSignInService);
+  private readonly theme = inject(ThemeService);
 
   readonly view = signal<View>('signin');
   /** Single-use token of the reset link (kept here only: it is removed from the address bar at once). */
@@ -94,6 +98,7 @@ export class LoginComponent {
   readonly passwordsMatch = computed(() => this.confirmValue().length > 0 && this.confirmValue() === this.newPasswordValue());
 
   constructor() {
+    this.theme.resetBrand();
     const token = this.route.snapshot.queryParamMap.get('token');
     if (token) {
       this.resetToken.set(token);

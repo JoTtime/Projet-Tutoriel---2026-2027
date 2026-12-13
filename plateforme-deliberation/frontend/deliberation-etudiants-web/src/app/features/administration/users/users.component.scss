@@ -17,9 +17,9 @@
   padding: 26px 28px;
   min-height: 210px;
   background:
-    linear-gradient(100deg, rgba(27, 42, 92, 0.95) 0%, rgba(37, 61, 150, 0.84) 40%, rgba(40, 72, 208, 0.45) 74%, rgba(40, 72, 208, 0.2) 100%),
+    var(--hero-veil),
     url('/assets/images/graduation-balcony.jpg') center 72% / cover no-repeat,
-    #1b2a5c;
+    var(--navy);
 
   p {
     max-width: 460px;
@@ -72,12 +72,12 @@
     display: block;
     height: 100%;
     border-radius: 99px;
-    background: linear-gradient(90deg, #5573e8, #2848d0);
+    background: linear-gradient(90deg, var(--blue-tint), var(--blue));
     transition: width 0.35s ease;
   }
 
   &.n u {
-    background: linear-gradient(90deg, #3a4c8c, #1b2a5c);
+    background: linear-gradient(90deg, var(--blue), var(--navy));
   }
 }
 
@@ -339,13 +339,13 @@
     display: grid;
     place-items: center;
     flex: none;
-    background: linear-gradient(150deg, #f3f6ff, #dbe4fc);
-    color: #2848d0;
-    box-shadow: 0 4px 10px -4px rgba(27, 42, 92, 0.3);
+    background: var(--blue-soft);
+    color: var(--blue-text);
+    box-shadow: 0 4px 10px -4px rgba(24, 24, 27, 0.22);
   }
 
   &.n .ri {
-    background: linear-gradient(135deg, #2848d0, #1b2a5c);
+    background: linear-gradient(135deg, var(--blue), var(--navy));
     color: #fff;
   }
 
@@ -410,8 +410,8 @@
     display: grid;
     place-items: center;
     color: #fff;
-    background: linear-gradient(135deg, #2848d0, #1b2a5c);
-    box-shadow: 0 8px 16px -6px rgba(40, 72, 208, 0.7);
+    background: linear-gradient(135deg, var(--blue), var(--navy));
+    box-shadow: 0 8px 16px -6px rgba(24, 24, 27, 0.35);
 
     ::ng-deep .i {
       width: 22px;

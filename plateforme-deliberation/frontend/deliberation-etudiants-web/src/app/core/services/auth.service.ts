@@ -5,6 +5,7 @@ import { AuthApi, LoginRequest, LoginResponse } from '../api/auth.api';
 import { DEV_BYPASS_AUTH } from '../config/dev.config';
 import { MobileOnlyAccountError } from '../models/auth-errors';
 import { ROLE_KEYS, Role, WEB_ROLES } from '../models/role.model';
+import { ThemeService } from './theme.service';
 import { TokenStorageService } from './token-storage.service';
 
 export type { LoginRequest, LoginResponse } from '../api/auth.api';
@@ -15,6 +16,7 @@ export { MobileOnlyAccountError } from '../models/auth-errors';
 export class AuthService {
   private readonly api = inject(AuthApi);
   private readonly storage = inject(TokenStorageService);
+  private readonly theme = inject(ThemeService);
   private remember = false;
   /** Changes when the person edits their profile, so that headers showing the name refresh. */
   readonly identityVersion = signal(0);
@@ -71,6 +73,7 @@ export class AuthService {
 
   logout(): void {
     this.storage.clear();
+    this.theme.resetBrand();
   }
 
   isAuthenticated(): boolean {

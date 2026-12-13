@@ -178,7 +178,7 @@ strong {
 }
 
 :host-context([data-theme='dark']) .lead {
-  background: #2848d0 !important;
+  background: var(--blue) !important;
 }
 
 /* Users by role: ring drawn segment by segment */
