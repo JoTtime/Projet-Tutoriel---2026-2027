@@ -182,7 +182,8 @@ Il faut d'abord l'installer : `npm install -g @ionic/cli`.
    ```
 
 Les appels à l'API passent par le serveur de développement du PC (`proxy.conf.json` vers
-http://localhost:8080). Il n'y a rien à changer dans l'application.
+http://localhost:8080). Le profil de développement du backend autorise les origines IPv4 privées sur le port 8100 ;
+la configuration CORS de production n'est pas élargie.
 
 ## (c) L'application Android, avec rechargement automatique
 
