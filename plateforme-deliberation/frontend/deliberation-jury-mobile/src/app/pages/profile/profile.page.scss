@@ -507,3 +507,40 @@ main {
     margin: 0;
   }
 }
+
+/* Password field with the eye button that shows or hides it (Security page) */
+.fld .pw {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  input {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.eye {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin: -8px -8px -8px 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--muted);
+  transition: color 0.2s ease, background-color 0.2s ease;
+
+  &:active {
+    background: var(--m-row-line);
+  }
+
+  &[aria-pressed='true'] {
+    color: var(--blue);
+  }
+
+  .i {
+    width: 20px;
+    height: 20px;
+  }
+}

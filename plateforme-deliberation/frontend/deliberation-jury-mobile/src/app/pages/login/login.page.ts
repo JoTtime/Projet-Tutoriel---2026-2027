@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 import { toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { IonContent } from '@ionic/angular/standalone';
+import { IonContent, Platform } from '@ionic/angular/standalone';
 
 import { TranslatePipe } from '../../core/i18n/t.pipe';
 import { AuthService, LoginResponse, WebOnlyAccountError } from '../../core/services/auth.service';
@@ -84,7 +84,16 @@ export class LoginPage {
 
   constructor() {
     this.theme.resetBrand();
-    inject(DestroyRef).onDestroy(() => clearInterval(this.countdown));
+    // Phone's back button on the "forgot password" or "change password" step: back to the sign-in step
+    // (on the sign-in step itself, the app goes to the background: see AppComponent). Ionic may keep this
+    // page alive behind the next screens, so only while it is the screen shown.
+    const back = inject(Platform).backButton.subscribeWithPriority(10, (next) =>
+      this.view() !== 'signin' && this.router.url.startsWith('/login') ? this.backToSignIn() : next()
+    );
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(this.countdown);
+      back.unsubscribe();
+    });
   }
 
   submit(): void {

@@ -1,4 +1,3 @@
-import { Location } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { IonContent } from '@ionic/angular/standalone';
@@ -8,6 +7,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
 import { ResitMode, SessionParameters, ValidationParameters } from '../../core/models/parameters.model';
 import { JurySession, parametersEditable, parametersLockKey } from '../../core/models/session.model';
+import { BackNavigationService } from '../../core/services/back-navigation.service';
 import { SessionService } from '../../core/services/session.service';
 import { IconDirective } from '../../shared/components/icon.directive';
 
@@ -25,7 +25,7 @@ import { IconDirective } from '../../shared/components/icon.directive';
 })
 export class ParametersPage {
   private readonly api = inject(ParametersApi);
-  private readonly location = inject(Location);
+  private readonly history = inject(BackNavigationService);
   private readonly fb = inject(FormBuilder);
   readonly i18n = inject(I18nService);
   readonly sessions = inject(SessionService);
@@ -104,7 +104,7 @@ export class ParametersPage {
   }
 
   back(): void {
-    this.location.back();
+    this.history.back();
   }
 
   /** History entries: translation key or the free text of the chair. */

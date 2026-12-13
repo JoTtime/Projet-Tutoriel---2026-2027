@@ -1,8 +1,8 @@
-import { Location } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { IonContent } from '@ionic/angular/standalone';
 
 import { TranslatePipe } from '../../core/i18n/t.pipe';
+import { BackNavigationService } from '../../core/services/back-navigation.service';
 import { SessionService } from '../../core/services/session.service';
 import { IconDirective } from '../../shared/components/icon.directive';
 
@@ -91,7 +91,7 @@ const ICONS: Record<string, string> = {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class PlaceholderPage {
-  private readonly location = inject(Location);
+  private readonly history = inject(BackNavigationService);
   private readonly sessions = inject(SessionService);
 
   /** Route parameter (/screen/:key) or route data (tabs Files and Validation). */
@@ -106,6 +106,6 @@ export class PlaceholderPage {
   }
 
   back(): void {
-    this.location.back();
+    this.history.back();
   }
 }
