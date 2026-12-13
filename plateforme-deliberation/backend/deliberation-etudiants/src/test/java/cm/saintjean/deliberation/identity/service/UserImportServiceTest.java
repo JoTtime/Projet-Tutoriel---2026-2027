@@ -48,8 +48,10 @@ class UserImportServiceTest {
         when(users.save(any(Utilisateur.class))).thenAnswer(call -> call.getArgument(0));
 
         RoleRepository roles = mock(RoleRepository.class);
-        when(roles.findAll()).thenReturn(List.of(role("JURY", "Membre du jury"), role("ADMIN", "Administrateur"),
-            role("GESTIONNAIRE", "Gestionnaire académique")));
+        // Build the role mocks first: stubbing a mock inside thenReturn(...) is an unfinished stubbing.
+        List<Role> allRoles = List.of(role("JURY", "Membre du jury"), role("ADMIN", "Administrateur"),
+            role("GESTIONNAIRE", "Gestionnaire académique"));
+        when(roles.findAll()).thenReturn(allRoles);
 
         Ecole sji = ecole("SJI", "Saint Jean Ingénieur");
         Ecole sjm = ecole("SJM", "Saint Jean School Of Management");
@@ -220,11 +222,11 @@ class UserImportServiceTest {
     }
 
     @Test
-    void fileWithoutLoginNorEmailColumnIsRejected() {
+    void fileWithoutEmailColumnIsRejected() {
         String csv = "nom;prenom;roles;ecoles\nA;A;JURY;SJI\n";
         BusinessException ex = assertThrows(BusinessException.class,
             () -> service.importUsers(file("users.csv", csv.getBytes(StandardCharsets.UTF_8)), true));
-        assertTrue(ex.getMessage().contains("login or email"));
+        assertTrue(ex.getMessage().contains("Missing required column(s): email"));
     }
 
     // ------------------------------------------------------------------ helpers

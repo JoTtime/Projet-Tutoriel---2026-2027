@@ -170,9 +170,9 @@ class AuthServiceTest {
         both.setRoles(new HashSet<>(Set.of(web, mobile)));
         when(users.findByLoginIgnoreCase("both")).thenReturn(Optional.of(both));
 
-        assertEquals("/gestionnaire/dashboard",
+        assertEquals("/academic",
             service.login(new LoginRequest("both", PASSWORD, ClientType.WEB)).dashboardPath());
-        assertEquals("/jury/dashboard",
+        assertEquals("/tabs/home",
             service.login(new LoginRequest("both", PASSWORD, ClientType.MOBILE)).dashboardPath());
     }
 
