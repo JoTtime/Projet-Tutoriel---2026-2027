@@ -13,3 +13,8 @@
 mvnw   text eol=lf
 *.cmd  text eol=crlf
 *.ps1  text eol=crlf
+# Android / Gradle: "npx cap sync" rewrites these files with LF; keep them LF so they do not show as modified
+*.gradle text eol=lf
+gradlew  text eol=lf
+*.bat    text eol=crlf
+*.jar    binary

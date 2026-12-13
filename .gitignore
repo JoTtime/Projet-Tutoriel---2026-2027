@@ -1,0 +1,4 @@
+# IntelliJ project files are per computer (each member configures IntelliJ, see plateforme-deliberation/SETUP.md)
+.idea/
+*.iml
+out/
