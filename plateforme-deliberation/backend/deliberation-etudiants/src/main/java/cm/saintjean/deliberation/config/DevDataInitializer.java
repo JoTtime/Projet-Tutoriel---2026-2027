@@ -18,13 +18,25 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 /**
- * DEV ONLY (profile "dev"): creates the single administrator of both schools (when it does not exist yet), so
- * you can sign in right after the migrations and create every other account from "Users and roles".
- * Password Demo@2026, to be changed at the first use.
+ * DEV ONLY (profile "dev"): creates demo accounts (each one only when its login and its e-mail do not exist yet),
+ * so every role can be tested on the web and on the mobile app right after the migrations.
+ * Existing accounts are never modified. Password of every account: Demo@2026.
  *
  * <pre>
- *   admin@demo.local   ADMIN, SJI + SJM   (login "admin" also works)
+ *   login              role           school  client
+ *   admin              ADMIN          SJI+SJM web    (the single administrator of both schools)
+ *   gestionnaire.sji   GESTIONNAIRE   SJI     web
+ *   auditeur.sji       AUDITEUR       SJI     web
+ *   president.sji      PRESIDENT      SJI     mobile
+ *   jury.sji           JURY           SJI     mobile
+ *   gestionnaire.sjm   GESTIONNAIRE   SJM     web
+ *   auditeur.sjm       AUDITEUR       SJM     web
+ *   president.sjm      PRESIDENT      SJM     mobile
+ *   jury.sjm           JURY           SJM     mobile
  * </pre>
+ * E-mail of each account: {@code <login>@saintjeaningenieur.org} for SJI, {@code <login>@saintjeanmanagement.org} for SJM
+ * (admin: admin@demo.local). The clients take the school colours from that domain (red for SJM, blue for SJI).
+ * The login or the e-mail can be used to sign in.
  */
 @Component
 @Profile("dev")
@@ -37,9 +49,20 @@ public class DevDataInitializer implements ApplicationRunner {
                                List<String> ecoles) {
     }
 
-    /** The only demo account: the single administrator of both schools. Everyone else is created from the web app. */
+    /**
+     * The single administrator of both schools, then one account per other role and per school
+     * (an ordinary account has exactly one role and one school, see UserService.assertOneRoleOneSchool).
+     */
     private static final List<DemoAccount> ACCOUNTS = List.of(
-        new DemoAccount("admin", "admin@demo.local", "Démo", "Administrateur", "ADMIN", List.of("SJI", "SJM")));
+        new DemoAccount("admin", "admin@demo.local", "Démo", "Administrateur", "ADMIN", List.of("SJI", "SJM")),
+        new DemoAccount("gestionnaire.sji", "gestionnaire.sji@saintjeaningenieur.org", "Gaëlle", "Gestionnaire SJI", "GESTIONNAIRE", List.of("SJI")),
+        new DemoAccount("auditeur.sji", "auditeur.sji@saintjeaningenieur.org", "Alain", "Auditeur SJI", "AUDITEUR", List.of("SJI")),
+        new DemoAccount("president.sji", "president.sji@saintjeaningenieur.org", "Paul", "Président SJI", "PRESIDENT", List.of("SJI")),
+        new DemoAccount("jury.sji", "jury.sji@saintjeaningenieur.org", "Judith", "Jury SJI", "JURY", List.of("SJI")),
+        new DemoAccount("gestionnaire.sjm", "gestionnaire.sjm@saintjeanmanagement.org", "Gérard", "Gestionnaire SJM", "GESTIONNAIRE", List.of("SJM")),
+        new DemoAccount("auditeur.sjm", "auditeur.sjm@saintjeanmanagement.org", "Aïcha", "Auditrice SJM", "AUDITEUR", List.of("SJM")),
+        new DemoAccount("president.sjm", "president.sjm@saintjeanmanagement.org", "Pierre", "Président SJM", "PRESIDENT", List.of("SJM")),
+        new DemoAccount("jury.sjm", "jury.sjm@saintjeanmanagement.org", "Joëlle", "Jury SJM", "JURY", List.of("SJM")));
 
     private final UtilisateurRepository users;
     private final RoleRepository roles;
@@ -87,8 +110,8 @@ public class DevDataInitializer implements ApplicationRunner {
             created++;
         }
         if (created > 0) {
-            log.warn("DEV: {} demo account(s) created (admin@demo.local, password '{}'). Never use this in production.",
-                created, PASSWORD);
+            log.warn("DEV: {} demo account(s) created (admin, gestionnaire.sji, jury.sjm..., password '{}'). "
+                + "Never use this in production.", created, PASSWORD);
         }
     }
 }

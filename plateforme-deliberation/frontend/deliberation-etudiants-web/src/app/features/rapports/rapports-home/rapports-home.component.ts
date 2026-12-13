@@ -5,6 +5,7 @@ import { I18nService } from '../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../core/i18n/t.pipe';
 import { MOCK_DOCUMENTS } from '../../../core/mocks/mock-workspace.data';
 import { AuthService } from '../../../core/services/auth.service';
+import { ThemeService } from '../../../core/services/theme.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 
@@ -20,7 +21,10 @@ export class RapportsHomeComponent {
   readonly i18n = inject(I18nService);
   /** The Academic Officer produces the documents; the other roles read them. */
   readonly readOnly = !inject(AuthService).hasAnyRole(['GESTIONNAIRE']);
-  readonly rows = MOCK_DOCUMENTS;
+  /** The documents of the school of the account; the single Administrator serves both schools and sees them all. */
+  readonly rows = inject(AuthService).hasAnyRole(['ADMIN'])
+    ? MOCK_DOCUMENTS
+    : MOCK_DOCUMENTS.filter((row) => row.school === inject(ThemeService).schoolTag());
   readonly toast = signal('');
   private timer?: ReturnType<typeof setTimeout>;
 

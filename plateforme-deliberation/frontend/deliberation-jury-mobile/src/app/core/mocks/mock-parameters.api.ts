@@ -1,7 +1,8 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { Observable, delay, of } from 'rxjs';
 
 import { ParameterVersion, SchoolSettings, SessionParameters, ValidationParameters } from '../models/parameters.model';
+import { ThemeService } from '../services/theme.service';
 
 /** Default validation parameters of Saint Jean Ingénieur (brief, decisions D2 and D12). */
 export const SJI_DEFAULTS: ValidationParameters = {
@@ -21,6 +22,12 @@ const SJI_SCHOOL: SchoolSettings = {
   gpaScale: '18-00035'
 };
 
+/** Settings of Saint Jean School of Management (sample values until the backend serves the school settings). */
+const SJM_SCHOOL: SchoolSettings = {
+  ...SJI_SCHOOL,
+  schoolName: 'Saint Jean School of Management'
+};
+
 const v1: ParameterVersion = {
   version: 1,
   parameters: SJI_DEFAULTS,
@@ -29,9 +36,13 @@ const v1: ParameterVersion = {
   reason: 'params.reason.defaults'
 };
 
-/** MOCK of the parameter endpoints. N1 already has a second version (compensation off). */
+/**
+ * MOCK of the parameter endpoints. N1 already has a second version (compensation off).
+ * The school settings shown follow the school of the signed-in account (an @saintjeanmanagement address is SJM).
+ */
 @Injectable({ providedIn: 'root' })
 export class MockParametersApi {
+  private readonly theme = inject(ThemeService);
   private readonly store = new Map<number, SessionParameters>([
     [
       101,
@@ -74,6 +85,6 @@ export class MockParametersApi {
 
   private read(sessionId: number): SessionParameters {
     const found = this.store.get(sessionId) ?? { sessionId, current: v1, history: [], school: SJI_SCHOOL };
-    return structuredClone(found);
+    return structuredClone({ ...found, school: this.theme.schoolTag() === 'SJM' ? SJM_SCHOOL : SJI_SCHOOL });
   }
 }

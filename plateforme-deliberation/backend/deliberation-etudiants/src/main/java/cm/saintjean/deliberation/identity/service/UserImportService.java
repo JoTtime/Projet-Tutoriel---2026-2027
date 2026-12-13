@@ -109,6 +109,7 @@ public class UserImportService {
             checkEmail(email, row.number(), emailsInFile, problems);
             Set<Role> userRoles = resolveRoles(values.getOrDefault("roles", ""), roleLookup, problems);
             Set<Ecole> userEcoles = resolveEcoles(values.getOrDefault("ecoles", ""), ecoleLookup, adminSchools, problems);
+            SchoolEmailDomain.mismatch(email, userEcoles).ifPresent(problems::add);
 
             if (!problems.isEmpty()) {
                 errors.add(new RowError(row.number(), login, problems));

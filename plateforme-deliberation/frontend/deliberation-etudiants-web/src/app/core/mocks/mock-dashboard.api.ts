@@ -1,7 +1,8 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { Observable, delay, of } from 'rxjs';
 
 import { DeliberationDashboard, SessionSummary } from '../models/dashboard.model';
+import { ThemeService } from '../services/theme.service';
 
 /**
  * MOCK of the dashboard endpoint, with the figures of the mock-up "delibero-dashboard-v2".
@@ -52,20 +53,56 @@ export const MOCK_DASHBOARD: DeliberationDashboard = {
   ],
   otherDeliberations: [
     { id: 102, title: 'Engineering, Level 2', rule: 'Cumulative credits ≥ 120', stepsDone: 2 },
-    { id: 104, title: 'Engineering, Level 4', rule: 'No debt in Level 3', stepsDone: 0 },
-    { id: 105, title: 'SJM · Master, Level 4', rule: 'Annual credits ≥ 45', stepsDone: 4 },
-    { id: 106, title: 'SJM · Licence, Level 1', rule: 'Annual credits ≥ 45', stepsDone: 3 }
+    { id: 104, title: 'Engineering, Level 4', rule: 'No debt in Level 3', stepsDone: 0 }
   ]
 };
 
-/** MOCK of GET /api/v1/deliberations/current/dashboard. */
+/** Same sample for a Saint Jean School of Management account (same coherent counts, SJM programme and students). */
+export const MOCK_DASHBOARD_SJM: DeliberationDashboard = {
+  ...MOCK_DASHBOARD,
+  session: {
+    id: 201,
+    tag: 'L1',
+    programme: 'Management',
+    level: 'Level 1',
+    cycle: 'Cycle Licence',
+    schoolName: 'Saint Jean School of Management',
+    academicYear: '2025 / 2026',
+    chairName: 'Pr. Ewane'
+  },
+  steps: MOCK_DASHBOARD.steps.map((step) =>
+    step.label === 'dash.step.rules' ? { ...step, detail: 'Rule L1 → L2, v3' } : { ...step }
+  ),
+  borderlineFiles: [
+    { studentId: 'SJM2501-031', fullName: 'Ngo Bassong Marie-Claire', annualCredits: 44, resitUnit: 'Financial Accounting 1', resitDetail: '3 credits · Closes the gap', resitClosesGap: true },
+    { studentId: 'SJM2501-007', fullName: 'Fouda Ateba Christian', annualCredits: 43, resitUnit: 'Business English 1', resitDetail: '2 credits · Closes the gap', resitClosesGap: true },
+    { studentId: 'SJM2501-064', fullName: 'Tchoupo Kamdem Rosine', annualCredits: 42, resitUnit: 'Microeconomics', resitDetail: '3 credits · Closes the gap', resitClosesGap: true },
+    { studentId: 'SJM2501-112', fullName: 'Owona Mballa Patrick', annualCredits: 44, resitUnit: 'Business Statistics', resitDetail: '4 credits · Closes the gap', resitClosesGap: true },
+    { studentId: 'SJM2501-095', fullName: 'Ebode Nkolo Vanessa', annualCredits: 42, resitUnit: 'Multiple course units', resitDetail: 'No single UE closes the gap', resitClosesGap: false }
+  ],
+  otherDeliberations: [
+    { id: 205, title: 'Master, Level 4', rule: 'Annual credits ≥ 45', stepsDone: 4 },
+    { id: 206, title: 'Licence, Level 2', rule: 'Cumulative credits ≥ 90', stepsDone: 3 }
+  ]
+};
+
+/**
+ * MOCK of GET /api/v1/deliberations/current/dashboard. The sample follows the school of the signed-in account
+ * (the same rule as the colours: an @saintjeanmanagement address is SJM), so each school sees its own deliberation.
+ */
 @Injectable({ providedIn: 'root' })
 export class MockDashboardApi {
+  private readonly theme = inject(ThemeService);
+
   getCurrent(): Observable<DeliberationDashboard> {
-    return of(structuredClone(MOCK_DASHBOARD)).pipe(delay(120));
+    return of(structuredClone(this.sample())).pipe(delay(120));
   }
 
   getCurrentSession(): Observable<SessionSummary> {
-    return of({ ...MOCK_DASHBOARD.session });
+    return of({ ...this.sample().session });
+  }
+
+  private sample(): DeliberationDashboard {
+    return this.theme.schoolTag() === 'SJM' ? MOCK_DASHBOARD_SJM : MOCK_DASHBOARD;
   }
 }

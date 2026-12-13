@@ -127,6 +127,7 @@ public class UserService {
         scope.assertWithin(schools);
         Set<Role> newRoles = resolveRoles(request.roles());
         assertOneRoleOneSchool(newRoles, schools);
+        assertEmailMatchesSchool(email, schools);
 
         // A3: random temporary password, stored only as a hash, sent by e-mail, never shown to the administrator.
         String temporaryPassword = PasswordPolicy.generateTemporary();
@@ -162,6 +163,7 @@ public class UserService {
         Set<Ecole> requestedSchools = resolveEcoles(request.ecoles());
         scope.assertWithin(requestedSchools);
         assertOneRoleOneSchool(newRoles, requestedSchools);
+        assertEmailMatchesSchool(email, requestedSchools);
         assertAdminRoleNotGranted(newRoles, user);
         boolean losesAdmin = user.hasRole(ADMIN) && newRoles.stream().noneMatch(r -> ADMIN.equals(r.getCode()));
         if (losesAdmin) {
@@ -276,6 +278,13 @@ public class UserService {
         if (!administrator && schools.size() != 1) {
             throw new BusinessException("A user belongs to exactly one school");
         }
+    }
+
+    /** The school of an account must agree with its institutional e-mail domain (see SchoolEmailDomain). */
+    static void assertEmailMatchesSchool(String email, Set<Ecole> schools) {
+        SchoolEmailDomain.mismatch(email, schools).ifPresent(problem -> {
+            throw new BusinessException(Character.toUpperCase(problem.charAt(0)) + problem.substring(1));
+        });
     }
 
     private void assertAdminRoleNotGranted(Set<Role> newRoles, Utilisateur existing) {

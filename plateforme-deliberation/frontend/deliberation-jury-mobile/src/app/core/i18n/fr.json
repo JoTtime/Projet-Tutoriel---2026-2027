@@ -81,7 +81,7 @@
   "login.expired": "Votre session a pris fin après 12 heures. Reconnectez-vous pour continuer.",
   "login.forgot": "Mot de passe oublié ?",
   "login.google": "Continuer avec Google",
-  "login.help": "Pas encore de compte ? Le service académique le crée pour vous.",
+  "login.help": "Pas encore de compte ? L’administrateur le crée pour vous.",
   "login.hidePassword": "Masquer le mot de passe",
   "login.hint": "Connectez-vous pour continuer sur Delibero.",
   "login.or": "ou avec votre e-mail",
