@@ -163,19 +163,19 @@ a:focus-visible {
     box-shadow: 0 10px 22px -10px rgba(10, 18, 50, 0.6);
 
     &:hover {
-      background: #eef2ff;
+      background: var(--blue-soft);
     }
   }
 
   /* glass, on a photo */
   &.g {
-    background: rgba(27, 42, 92, 0.72);
+    background: var(--glass-navy);
     border-color: rgba(255, 255, 255, 0.38);
     color: #fff;
     backdrop-filter: blur(10px);
 
     &:hover {
-      background: rgba(27, 42, 92, 0.85);
+      background: var(--glass-navy-hover);
     }
   }
 }
@@ -980,7 +980,7 @@ a.tile:hover {
 
 .t-blue {
   border: 0;
-  background: linear-gradient(145deg, #4f6ee8 0%, #2848d0 55%, #1f3aa8 100%);
+  background: linear-gradient(145deg, var(--blue-tint) 0%, var(--blue) 55%, var(--blue-deep) 100%);
   color: #fff;
 
   .ti {

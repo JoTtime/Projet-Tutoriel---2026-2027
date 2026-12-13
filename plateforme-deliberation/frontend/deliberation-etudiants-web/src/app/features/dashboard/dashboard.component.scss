@@ -11,9 +11,9 @@
   padding: 20px 24px;
   align-items: start;
   background:
-    linear-gradient(100deg, rgba(27, 42, 92, 0.95) 0%, rgba(37, 61, 150, 0.84) 40%, rgba(40, 72, 208, 0.45) 74%, rgba(40, 72, 208, 0.2) 100%),
+    var(--hero-veil),
     url('/assets/images/graduation.jpg') center 72% / cover no-repeat,
-    #1b2a5c;
+    var(--navy);
 }
 
 .bts {
@@ -24,13 +24,13 @@
 
   .btn {
     padding: 0 14px;
-    background: rgba(27, 42, 92, 0.72);
+    background: var(--glass-navy);
     border-color: rgba(255, 255, 255, 0.38);
     color: #fff;
     backdrop-filter: blur(10px);
 
     &:hover {
-      background: rgba(27, 42, 92, 0.85);
+      background: var(--glass-navy-hover);
     }
   }
 }
@@ -49,8 +49,8 @@
     border-bottom-color: #e6e9f4;
 
     span {
-      color: #2848d0;
-      background: #e3e9fb;
+      color: var(--blue-text);
+      background: var(--blue-soft);
     }
   }
 }
@@ -81,7 +81,7 @@
   }
 
   &.d::before {
-    background: #2848d0;
+    background: var(--blue);
   }
 
   > i {
@@ -100,8 +100,8 @@
   }
 
   &.d > i {
-    background: linear-gradient(180deg, #5573e8, #2848d0);
-    border-color: #2848d0;
+    background: linear-gradient(180deg, var(--blue-tint), var(--blue));
+    border-color: var(--blue);
     color: #fff;
 
     ::ng-deep .i {
@@ -112,9 +112,9 @@
   }
 
   &.c > i {
-    border-color: #2848d0;
-    color: #2848d0;
-    box-shadow: 0 0 0 4px #e3e9fb;
+    border-color: var(--blue);
+    color: var(--blue-text);
+    box-shadow: 0 0 0 4px var(--blue-soft);
   }
 
   b {
@@ -891,7 +891,7 @@
 }
 
 :host-context([data-theme="dark"]) .lead {
-  background: #2848d0 !important;
+  background: var(--blue) !important;
 }
 
 /* Semicircle gauge: the arc fills and the needle swings to the share of decisions made */

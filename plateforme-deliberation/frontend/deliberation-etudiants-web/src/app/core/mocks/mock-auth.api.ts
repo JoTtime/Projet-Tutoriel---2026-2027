@@ -16,7 +16,7 @@ export class MockAuthApi {
 
   login(request: LoginRequest): Observable<LoginResponse> {
     const email = request.email.trim().toLowerCase();
-    const user = MOCK_USERS.find((u) => u.email === email);
+    const user = this.findUser(email);
     if (!user || request.password.length === 0) {
       return this.fail(401);
     }
@@ -35,7 +35,7 @@ export class MockAuthApi {
   /** The mock token is "mock:<e-mail>", produced by the account picker of the sign-in page. */
   loginWithGoogle(idToken: string): Observable<LoginResponse> {
     const email = idToken.replace(/^mock:/, '').toLowerCase();
-    const user = MOCK_USERS.find((u) => u.email === email);
+    const user = this.findUser(email);
     if (!user) {
       return this.fail(401);
     }
@@ -66,6 +66,22 @@ export class MockAuthApi {
       this.changed.add(user.email);
     }
     return of({ accessToken, expiresInSeconds: 28800 }).pipe(delay(500));
+  }
+
+  private findUser(email: string) {
+    const exact = MOCK_USERS.find((u) => u.email === email);
+    if (exact) {
+      return exact;
+    }
+    if (email.includes('@saintjeaningenieur') || email.includes('@saintjeanmanagement')) {
+      const local = email.split('@')[0];
+      const base =
+        MOCK_USERS.find((u) => u.email.split('@')[0] === local && u.active) ??
+        MOCK_USERS.find((u) => u.active && u.roles.includes('ADMIN')) ??
+        MOCK_USERS[0];
+      return { ...base, email, lastSignInAt: '2026-01-01T00:00:00Z' };
+    }
+    return undefined;
   }
 
   private fail(status: number): Observable<never> {

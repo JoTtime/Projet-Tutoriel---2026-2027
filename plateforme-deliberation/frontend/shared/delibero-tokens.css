@@ -32,6 +32,10 @@
   --navy: #1f2a78;
   --blue: #2848d0;
   --blue-deep: #1f3aa8;
+  --blue-tint: #4f6ee8;
+  --glass-navy: rgba(27, 42, 92, 0.72);
+  --glass-navy-hover: rgba(27, 42, 92, 0.85);
+  --hero-veil: linear-gradient(100deg, rgba(27, 42, 92, 0.95) 0%, rgba(37, 61, 150, 0.84) 40%, rgba(40, 72, 208, 0.45) 74%, rgba(40, 72, 208, 0.2) 100%);
   /* 'sand' tones are light blue since 9 Dec 2026 (the whole app moved from beige to light blue) */
   --sand: #e3e8f4;
   --ink: #14214f;
@@ -114,6 +118,82 @@
   --card-border: rgba(255, 255, 255, 0.06);
 
   color-scheme: dark;
+}
+
+/*
+ * Saint Jean Management brand override (data-brand="red" on <html>).
+ * Keeps a clean white/neutral background and charcoal text, using red only as the primary accent.
+ * Removing data-brand restores the default Saint Jean Ingénieur blue theme.
+ */
+[data-brand='red'] {
+  --photo-veil: linear-gradient(to top, rgba(24, 24, 27, 0.68) 0%, rgba(24, 24, 27, 0.32) 45%, rgba(24, 24, 27, 0.1) 100%);
+  --photo-side: linear-gradient(to right, rgba(24, 24, 27, 0.55) 0%, rgba(24, 24, 27, 0.12) 55%, rgba(24, 24, 27, 0) 100%);
+  --hero-veil: linear-gradient(100deg, rgba(127, 29, 29, 0.92) 0%, rgba(153, 27, 27, 0.78) 40%, rgba(200, 30, 30, 0.42) 74%, rgba(200, 30, 30, 0.18) 100%);
+
+  --navy: #991b1b;
+  --blue: #c81e1e;
+  --blue-deep: #991b1b;
+  --blue-tint: #dc2626;
+  --glass-navy: rgba(127, 29, 29, 0.72);
+  --glass-navy-hover: rgba(127, 29, 29, 0.85);
+  --sand: #f4f4f5;
+  --ink: #18181b;
+
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f8f9fa;
+  --text: #18181b;
+  --muted: #64748b;
+  --line: #e4e7ec;
+  --line-soft: #f1f5f9;
+  --field-line: #d4d4d8;
+  --placeholder: #94a3b8;
+  --table-head: #f8f9fa;
+  --blue-soft: #fef2f2;
+  --blue-text: #c81e1e;
+  --sand-surface-1: #f4f4f5;
+  --sand-surface-2: #e4e4e7;
+  --hero-text-accent: #fca5a5;
+  --state-a-deliberer: #c81e1e;
+
+  --shadow-card: 0 1px 2px rgba(24, 24, 27, 0.04), 0 8px 20px -14px rgba(24, 24, 27, 0.12);
+  --shadow-float: 0 18px 40px -18px rgba(24, 24, 27, 0.18);
+  --card-border: rgba(24, 24, 27, 0.08);
+  --focus: 2px solid var(--blue);
+}
+
+[data-brand='red'][data-theme='dark'] {
+  --photo-veil: linear-gradient(to top, rgba(10, 10, 12, 0.8) 0%, rgba(10, 10, 12, 0.45) 50%, rgba(10, 10, 12, 0.18) 100%);
+  --photo-side: linear-gradient(to right, rgba(10, 10, 12, 0.62) 0%, rgba(10, 10, 12, 0.18) 55%, rgba(10, 10, 12, 0) 100%);
+  --hero-veil: linear-gradient(100deg, rgba(24, 24, 27, 0.94) 0%, rgba(127, 29, 29, 0.78) 44%, rgba(185, 28, 28, 0.42) 76%, rgba(24, 24, 27, 0.25) 100%);
+
+  --navy: #991b1b;
+  --blue: #e03e3e;
+  --blue-deep: #b91c1c;
+  --blue-tint: #f87171;
+  --glass-navy: rgba(127, 29, 29, 0.72);
+  --glass-navy-hover: rgba(127, 29, 29, 0.85);
+  --bg: #1e1f22;
+  --surface: #2b2d30;
+  --surface-2: #323438;
+  --text: #dfe1e5;
+  --ink: #dfe1e5;
+  --muted: #a8acb4;
+  --line: #393b40;
+  --line-soft: #34363a;
+  --field-line: #4e5157;
+  --placeholder: #868a91;
+  --table-head: #323438;
+  --blue-soft: #4a2426;
+  --blue-text: #f58f8f;
+  --hero-text-accent: #fca5a5;
+  --state-a-deliberer: #e03e3e;
+  --sand: #323438;
+  --sand-surface-1: #2b2d30;
+  --sand-surface-2: #242629;
+  --shadow-card: 0 12px 22px -14px rgba(0, 0, 0, 0.75);
+  --shadow-float: 0 28px 70px -26px rgba(0, 0, 0, 0.8);
+  --card-border: rgba(255, 255, 255, 0.06);
 }
 
 @media (prefers-reduced-motion: reduce) {

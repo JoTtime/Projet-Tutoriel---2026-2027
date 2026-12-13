@@ -1,8 +1,10 @@
-import { DOCUMENT, Injectable, inject, signal } from '@angular/core';
+import { DOCUMENT, Injectable, computed, inject, signal } from '@angular/core';
 
 export type ThemeChoice = 'light' | 'dark' | 'system';
+export type BrandChoice = 'blue' | 'red';
 
 const KEY = 'delibero.theme';
+const BRAND_KEY = 'delibero.brand';
 
 type DocumentWithTransitions = Document & {
   startViewTransition?: (update: () => void) => { ready: Promise<void>; finished: Promise<void> };
@@ -20,10 +22,38 @@ export class ThemeService {
 
   readonly choice = signal<ThemeChoice>(this.read());
   readonly isDark = signal(false);
+  readonly brand = signal<BrandChoice>(this.readBrand());
+  readonly schoolTag = computed(() => (this.brand() === 'red' ? 'SJM' : 'SJI'));
+  readonly schoolName = computed(() => (this.brand() === 'red' ? 'Saint Jean Management' : 'Saint Jean Ingénieur'));
 
   constructor() {
     this.apply();
+    this.applyBrand();
     this.media?.addEventListener?.('change', () => this.apply());
+  }
+
+  setBrand(brand: BrandChoice): void {
+    this.brand.set(brand);
+    try {
+      if (brand === 'red') {
+        localStorage.setItem(BRAND_KEY, brand);
+      } else {
+        localStorage.removeItem(BRAND_KEY);
+      }
+    } catch {
+      /* storage unavailable: keep the choice for this visit only */
+    }
+    this.applyBrand();
+  }
+
+  /** Switches to red for @saintjeanmanagement accounts and back to blue otherwise (reversible). */
+  applyBrandFromEmail(email: string | null | undefined): void {
+    const normalized = (email ?? '').trim().toLowerCase();
+    this.setBrand(normalized.includes('@saintjeanmanagement') ? 'red' : 'blue');
+  }
+
+  resetBrand(): void {
+    this.setBrand('blue');
   }
 
   set(choice: ThemeChoice): void {
@@ -79,5 +109,22 @@ export class ThemeService {
     const dark = choice === 'dark' || (choice === 'system' && !!this.media?.matches);
     this.isDark.set(dark);
     this.document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  }
+
+  private readBrand(): BrandChoice {
+    try {
+      return localStorage.getItem(BRAND_KEY) === 'red' ? 'red' : 'blue';
+    } catch {
+      return 'blue';
+    }
+  }
+
+  private applyBrand(): void {
+    const html = this.document.documentElement;
+    if (this.brand() === 'red') {
+      html.setAttribute('data-brand', 'red');
+    } else {
+      html.removeAttribute('data-brand');
+    }
   }
 }

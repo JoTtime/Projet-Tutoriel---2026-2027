@@ -195,7 +195,7 @@ button.row {
       top: 10px;
       width: 36%;
       height: 6px;
-      background: #2848d0;
+      background: var(--blue);
     }
 
     .bk {
@@ -220,7 +220,7 @@ button.row {
       }
 
       .ln {
-        background: #2848d0;
+        background: var(--blue);
       }
     }
   }
