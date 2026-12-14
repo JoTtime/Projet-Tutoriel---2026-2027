@@ -3,7 +3,7 @@
 ## 1. The product
 - **Web app** (Angular 21): Administrator, Academic Officer and Auditor.
 - **Android app** (Ionic 8 + Capacitor 8): Jury Chair and Jury Members.
-- **API** (Spring Boot 3.5, Java 25) with a **PostgreSQL 18** database. The schema is versioned with Flyway migrations V1–V11.
+- **API** (Spring Boot 3.5, Java 25) with a **PostgreSQL 18** database. The schema is versioned with Flyway migrations V1–V12.
 - Each account has **one role** and belongs to **one school** (SJI or SJM). Its e-mail domain must match that school.
 - Each role can sign in only on its own app. Signing in from the wrong app is refused and written to the audit log.
 

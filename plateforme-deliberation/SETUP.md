@@ -240,7 +240,7 @@ Run the apps with the `npm` scripts (`npm start`), from the *npm* tool window or
      delivered**.
    - Do **not** set `MAIL_ENABLED=false`: the e-mail is the only way a new account gets its temporary password.
 
-   The `dev` profile is active by default. At the first start Flyway applies migrations V1 to V9, then the
+   The `dev` profile is active by default. At the first start Flyway applies migrations V1 to V12, then the
    `dev` profile creates the demo accounts (section 5.9).
 3. http://localhost:8080/swagger-ui.html shows the API.
 
@@ -372,8 +372,25 @@ The phone never calls the backend directly: `ng serve` forwards `/api` to `http:
 
 ## 8. You already had the project running: what changes when you pull
 
-Nothing in this update touches the database schema (no new or modified Flyway migration), so your database and
-your accounts stay as they are.
+### Update of 14 December 2026: academic years, one device per account
+
+The backend has three new Flyway migrations: V10 (sign-in sessions), V11 (academic years) and V12 (one device per
+account). They run by themselves when the backend restarts: nothing to do in pgAdmin, and your data and accounts
+stay as they are.
+
+| What changed | What you do |
+|---|---|
+| Migrations V10 to V12 | Restart the backend |
+| One device per account: an account signed in on one browser or phone is refused on any other one until it signs out there, or after 30 minutes without activity | Use one account per device when you test ([TESTING.md](TESTING.md)) |
+| Academic years and the year selector (web) | Nothing |
+| New icon and launch screen of the Android app | Rebuild the APK: `.\scripts\build-demo-apk.ps1` in `frontend\deliberation-jury-mobile` (it runs `cap:sync` itself) |
+
+To test everything after pulling, follow [TESTING.md](TESTING.md).
+
+### Earlier update: Gradle wrapper, demo accounts, account e-mails
+
+Nothing in that update touched the database schema (no new or modified Flyway migration), so your database and
+your accounts stayed as they were.
 
 | What changed | What you do |
 |---|---|
