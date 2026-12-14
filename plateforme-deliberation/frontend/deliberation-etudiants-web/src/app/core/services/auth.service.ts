@@ -103,8 +103,16 @@ export class AuthService {
   }
 
   updateIdentity(email: string, fullName: string): void {
+    if (email === this.getEmail() && fullName === this.getFullName()) {
+      return;
+    }
     this.storage.updateIdentity(email, fullName);
     this.identityVersion.update((v) => v + 1);
+  }
+
+  /** True when a real session token is stored (not the development bypass). */
+  hasStoredSession(): boolean {
+    return !DEV_BYPASS_AUTH && this.storage.getToken() !== null;
   }
 
   getEmail(): string {

@@ -1,6 +1,7 @@
 package cm.saintjean.deliberation.identity.service;
 
 import cm.saintjean.deliberation.audit.service.AuditService;
+import cm.saintjean.deliberation.exception.AuthException;
 import cm.saintjean.deliberation.identity.entity.ClientType;
 import cm.saintjean.deliberation.identity.entity.SessionUtilisateur;
 import cm.saintjean.deliberation.identity.entity.SessionUtilisateur.MotifFin;
@@ -8,9 +9,11 @@ import cm.saintjean.deliberation.identity.repository.SessionUtilisateurRepositor
 import cm.saintjean.deliberation.security.JwtService;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +25,9 @@ import org.springframework.transaction.annotation.Transactional;
  * The apps sign the person out themselves when the delay runs out, and tell the server why. The server keeps a
  * short grace period on top of the delay, so that it ends a session on its own only when the app could not
  * (browser tab closed, phone asleep).
+ *
+ * One open session per account (V12): while a person is signed in on one device, signing in on another one is
+ * refused until that session ends. The same device may sign in again (its id is kept by the app).
  */
 @Service
 public class SessionService {
@@ -37,6 +43,10 @@ public class SessionService {
 
     static final Duration GRACE = Duration.ofMinutes(2);
     static final String ENTITY = "Utilisateur";
+    static final String OTHER_DEVICE_MESSAGE = "This account is already signed in on another device. Sign out there "
+        + "first; without activity, that session ends by itself after %d minutes";
+    /** Longest device id accepted (the apps send a UUID). */
+    static final int DEVICE_MAX = 64;
 
     private final SessionUtilisateurRepository sessions;
     private final AuditService audit;
@@ -57,12 +67,34 @@ public class SessionService {
         this.mobileIdle = Duration.ofMinutes(mobileIdleMinutes);
     }
 
-    /** Opens the session of a successful sign-in; it lasts as long as the token of that client. */
+    /**
+     * Opens the session of a successful sign-in; it lasts as long as the token of that client.
+     * Refused (409 ALREADY_SIGNED_IN) while the account has an open session on another device. A session of the
+     * same device is replaced; one unused for longer than its delay is ended here.
+     *
+     * @param device the id the app keeps on the device; null when the app sends none (it then matches no session)
+     */
     @Transactional
-    public SessionUtilisateur open(Long userId, ClientType client) {
+    public SessionUtilisateur open(Long userId, ClientType client, String device) {
         Instant now = Instant.now();
+        sessions.lockUser(userId);
         sessions.deleteExpiredBefore(now.minus(Duration.ofDays(30)));   // housekeeping, no scheduler needed
-        return sessions.save(new SessionUtilisateur(userId, client, now, jwtService.lifetime(client)));
+        String appareil = device == null || device.isBlank() || device.length() > DEVICE_MAX ? null : device.trim();
+        for (SessionUtilisateur open : sessions.findOpenOfUser(userId)) {
+            if (!now.isBefore(open.getExpireLe())) {
+                continue;   // past the end of its token: refused anyway
+            }
+            if (open.estInactive(now, idleTimeout(open.getClient()).plus(GRACE))) {
+                open.terminer(now, MotifFin.INACTIVITE);
+            } else if (open.memeAppareil(appareil)) {
+                open.terminer(now, MotifFin.REMPLACEE);
+            } else {
+                long minutes = idleTimeout(open.getClient()).toMinutes();
+                throw new AuthException(HttpStatus.CONFLICT, OTHER_DEVICE_MESSAGE.formatted(minutes),
+                    AuthException.ALREADY_SIGNED_IN, List.of("idleMinutes:" + minutes));
+            }
+        }
+        return sessions.save(new SessionUtilisateur(userId, client, appareil, now, jwtService.lifetime(client)));
     }
 
     /** Checks the session of a request and notes the activity. An idle session is ended here and logged. */

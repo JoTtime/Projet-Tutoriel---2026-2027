@@ -34,7 +34,7 @@ describe('HttpAuthApi (real backend contract)', () => {
     api.login({ email: '  admin@demo.local ', password: 'Demo@2026' }).subscribe((r) => (result = r));
     const req = http.expectOne('/api/v1/auth/login');
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ login: 'admin@demo.local', password: 'Demo@2026', client: 'WEB' });
+    expect(req.request.body).toEqual({ login: 'admin@demo.local', password: 'Demo@2026', client: 'WEB', deviceId: jasmine.any(String) });
     req.flush(BACKEND_ANSWER);
     expect(result).toEqual({
       accessToken: 'jwt',

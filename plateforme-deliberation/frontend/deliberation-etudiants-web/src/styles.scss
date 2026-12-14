@@ -480,38 +480,75 @@ a:focus-visible {
   color: var(--muted);
 }
 
-/* ---------- Toast ---------- */
-.toast {
+/* ---------- Toast: messages after a change, at the top centre ---------- */
+/* The zone is always there (an announced live region); the message itself comes and goes inside it. */
+.toast-zone {
   position: fixed;
-  left: 50%;
-  bottom: 24px;
-  transform: translate(-50%, 16px);
+  inset: 0 0 auto;
+  z-index: 80;
+  display: grid;
+  justify-items: center;
+  padding: 16px 16px 0;
+  pointer-events: none;
+}
+
+.toast {
+  max-width: min(560px, 100%);
   background: var(--navy);
   color: #fff;
   font-size: 13.5px;
   font-weight: 600;
+  line-height: 1.4;
   padding: 12px 18px;
-  border-radius: 99px;
-  box-shadow: 0 14px 30px -10px rgba(27, 42, 92, 0.6);
+  border-radius: 14px;
+  box-shadow:
+    0 18px 40px -14px rgba(27, 42, 92, 0.55),
+    0 2px 6px rgba(27, 42, 92, 0.16);
   display: flex;
-  gap: 8px;
+  gap: 10px;
   align-items: center;
-  opacity: 0;
-  pointer-events: none;
-  transition:
-    opacity 0.2s,
-    transform 0.2s;
-  z-index: 40;
-
-  &.on {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
+  pointer-events: auto;
 
   .i {
-    width: 14px;
-    height: 14px;
+    flex: none;
+    width: 16px;
+    height: 16px;
     color: #9fe3bd;
+  }
+}
+
+/* Drops in from the top with a small bounce, goes back up when it leaves (animate.enter / animate.leave) */
+.toast-in {
+  animation: toast-in 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.toast-out {
+  animation: toast-out 0.3s cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+@keyframes toast-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-130%) scale(0.92);
+    filter: blur(6px);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(6%) scale(1.01);
+    filter: blur(0);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(-120%) scale(0.96);
+    filter: blur(4px);
   }
 }
 

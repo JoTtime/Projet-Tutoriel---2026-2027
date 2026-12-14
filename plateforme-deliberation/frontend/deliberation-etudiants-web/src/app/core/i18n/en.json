@@ -172,6 +172,7 @@
   "login.error.google": "Google sign-in is not available yet. Use your e-mail and password.",
   "login.error.locked": "This account is temporarily locked after too many failed attempts. Try again in 15 minutes or contact the Administrator.",
   "login.error.mobileOnly": "Jury members and jury chairs use the Delibero mobile app. The web platform is for the Administrator, the Academic Officer and the Auditor.",
+  "login.error.otherDevice": "This account is already signed in on another device. Sign out there first. Without activity, that session ends by itself after {minutes} minutes.",
   "login.error.server": "The server cannot be reached. Try again in a moment.",
   "login.forgot": "Forgot password?",
   "login.google": "Continue with Google",

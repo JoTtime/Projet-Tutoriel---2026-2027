@@ -204,6 +204,21 @@ class AuthServiceTest {
     }
 
     @Test
+    void signInIsRefusedWhileTheAccountIsSignedInOnAnotherDevice() {
+        when(sessionRepository.findOpenOfUser(8L)).thenReturn(java.util.List.of(
+            new SessionUtilisateur(8L, ClientType.MOBILE, "phone-a", Instant.now(), java.time.Duration.ofHours(12))));
+
+        AuthException refused = assertThrows(AuthException.class,
+            () -> service.login(new LoginRequest("mbarga", PASSWORD, ClientType.MOBILE, "phone-b")));
+        assertEquals(HttpStatus.CONFLICT, refused.getStatus());
+        verify(attempts).recordOtherDevice(8L, ClientType.MOBILE);
+        verify(attempts, never()).recordSuccess(anyLong());
+
+        // the same phone may sign in again
+        assertNotNull(service.login(new LoginRequest("mbarga", PASSWORD, ClientType.MOBILE, "phone-a")).accessToken());
+    }
+
+    @Test
     void temporaryPasswordIsReportedSoTheClientAsksForANewOne() {
         admin.setDoitChangerMdp(true);
         assertTrue(service.login(new LoginRequest("admin", PASSWORD, ClientType.WEB)).mustChangePassword());

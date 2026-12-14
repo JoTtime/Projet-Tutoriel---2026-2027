@@ -17,6 +17,7 @@ import cm.saintjean.deliberation.security.CurrentUser;
 import cm.saintjean.deliberation.security.JwtService;
 import cm.saintjean.deliberation.security.UserPrincipal;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -69,9 +70,10 @@ public class ProfileService {
      * person stays signed in here and nowhere else. This is also the only action a user on a temporary password may perform.
      *
      * @param client the client of the current token; when unknown, the first client the roles allow
+     * @param sessionId the session of the current token: the new session keeps its device
      */
     @Transactional
-    public PasswordChangedResponse changePassword(ChangePasswordRequest request, ClientType client) {
+    public PasswordChangedResponse changePassword(ChangePasswordRequest request, ClientType client, UUID sessionId) {
         Utilisateur user = current();
         if (!passwordEncoder.matches(request.currentPassword(), user.getMotDePasse())) {
             throw new BusinessException("The current password is incorrect");
@@ -89,8 +91,10 @@ public class ProfileService {
         audit.log(ENTITY, user.getId(), "PASSWORD_CHANGE", null, null, null);
 
         ClientType target = client != null ? client : defaultClient(user);
+        SessionUtilisateur current = sessions.get(sessionId);
+        String device = current != null && current.getUtilisateurId().equals(user.getId()) ? current.getAppareil() : null;
         sessions.endAllOf(user.getId(), MotifFin.MOT_DE_PASSE);
-        SessionUtilisateur session = sessions.open(user.getId(), target);
+        SessionUtilisateur session = sessions.open(user.getId(), target, device);
         return new PasswordChangedResponse(jwtService.generate(UserPrincipal.from(user), target, session.getId()), "Bearer",
             jwtService.getExpiresInSeconds(target), sessions.getIdleTimeoutSeconds(target));
     }

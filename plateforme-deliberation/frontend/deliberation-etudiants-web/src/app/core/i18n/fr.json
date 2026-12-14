@@ -172,6 +172,7 @@
   "login.error.google": "La connexion Google n'est pas encore disponible. Utilisez votre e-mail et votre mot de passe.",
   "login.error.locked": "Ce compte est temporairement verrouillé après trop d’échecs. Réessayez dans 15 minutes ou contactez l’administrateur.",
   "login.error.mobileOnly": "Les membres et présidents de jury utilisent l’application mobile Delibero. La plateforme web est réservée à l’administrateur, au gestionnaire académique et à l’auditeur.",
+  "login.error.otherDevice": "Ce compte est déjà connecté sur un autre appareil. Déconnectez-vous d’abord sur cet appareil. Sans activité, cette session se ferme d’elle-même au bout de {minutes} minutes.",
   "login.error.server": "Le serveur est injoignable. Réessayez dans un instant.",
   "login.forgot": "Mot de passe oublié ?",
   "login.google": "Continuer avec Google",

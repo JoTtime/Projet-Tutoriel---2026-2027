@@ -5,6 +5,7 @@ import { Observable, catchError, map, throwError } from 'rxjs';
 import { API_BASE_URL } from '../config/api.config';
 import { WebOnlyAccountError } from '../models/auth-errors';
 import { Role } from '../models/role.model';
+import { deviceId } from '../services/device-id';
 
 /** People sign in with their e-mail address and password (decision D6 bis). */
 export interface LoginRequest {
@@ -79,7 +80,8 @@ export class HttpAuthApi extends AuthApi {
       .post<BackendLoginResponse>(`${API_BASE_URL}/auth/login`, {
         login: request.email.trim(),
         password: request.password,
-        client: 'MOBILE'
+        client: 'MOBILE',
+        deviceId: deviceId()
       })
       .pipe(
         map(toLoginResponse),

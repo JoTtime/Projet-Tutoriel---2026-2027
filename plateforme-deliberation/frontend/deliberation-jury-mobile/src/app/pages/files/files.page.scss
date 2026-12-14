@@ -310,33 +310,18 @@ a.row:active {
   }
 }
 
-/* Decision state: dot and label on a pale tint of its colour */
+/* Decision state: same shape as the web tags (solid fill of its colour, white text, no dot) */
 .st {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
   padding: 4px 9px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--c) 12%, transparent);
-  color: color-mix(in srgb, var(--c) 85%, var(--text));
+  border-radius: 10px;
+  background: var(--c);
+  color: #fff;
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
-
-  &::before {
-    content: '';
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--c);
-  }
-}
-
-/* dark theme: lighten the state colour so blue and red stay readable on the grey cards */
-:host-context([data-theme='dark']) .st {
-  background: color-mix(in srgb, var(--c) 22%, transparent);
-  color: color-mix(in srgb, var(--c) 50%, #fff);
 }
 
 .lead {
@@ -363,21 +348,20 @@ a.row:active {
   gap: 5px;
   flex: none;
   padding: 4px 9px;
-  border-radius: 8px;
+  border-radius: 10px;
   font-style: normal;
   font-size: 12px;
   font-weight: 600;
-  background: var(--amber-soft);
-  color: var(--amber-ink);
+  /* same shape as the web tags: solid fill, white text, no icon */
+  background: #a87600;
+  color: #fff;
 
   .i {
-    width: 13px;
-    height: 13px;
+    display: none;
   }
 
   &.open {
-    background: var(--teal-soft);
-    color: var(--teal-ink);
+    background: #00805a;
   }
 }
 

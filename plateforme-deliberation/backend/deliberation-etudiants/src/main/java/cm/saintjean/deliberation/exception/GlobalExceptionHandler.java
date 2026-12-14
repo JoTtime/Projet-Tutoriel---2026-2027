@@ -38,7 +38,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(AuthException.class)
     public ResponseEntity<ApiError> handleAuth(AuthException ex) {
-        return build(ex.getStatus(), ex.getMessage(), ex.getCode() == null ? List.of() : List.of(ex.getCode()));
+        return build(ex.getStatus(), ex.getMessage(), ex.details());
     }
 
     @ExceptionHandler(AccessDeniedException.class)

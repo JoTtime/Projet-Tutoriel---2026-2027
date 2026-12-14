@@ -5,6 +5,7 @@ import { ActivatedRouteSnapshot, NavigationEnd, Router, RouterLink, RouterLinkAc
 import { filter, map, startWith } from 'rxjs';
 
 import { DashboardApi } from '../../core/api/dashboard.api';
+import { ProfileApi } from '../../core/api/profile.api';
 import { I18nService, Lang } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
 import { AuthService } from '../../core/services/auth.service';
@@ -107,6 +108,25 @@ export class MainLayoutComponent {
     this.yearContext.load();
     this.theme.applyBrandFromEmail(this.auth.getEmail());
     const destroyRef = inject(DestroyRef);
+
+    // The name can be changed elsewhere (the mobile app, an administrator): the server's copy wins, read at start
+    // and each time the tab comes back to the front (at most every 15 s).
+    const profiles = inject(ProfileApi);
+    let synced = 0;
+    const syncIdentity = () => {
+      if (!this.auth.hasStoredSession() || Date.now() - synced < 15_000) {
+        return;
+      }
+      synced = Date.now();
+      profiles.me().subscribe({
+        next: (p) => this.auth.updateIdentity(p.email, `${p.firstName} ${p.lastName}`.trim()),
+        error: () => undefined
+      });
+    };
+    syncIdentity();
+    const onVisible = () => document.visibilityState === 'visible' && syncIdentity();
+    document.addEventListener('visibilitychange', onVisible);
+    destroyRef.onDestroy(() => document.removeEventListener('visibilitychange', onVisible));
     afterNextRender(() => {
       this.moveIndicator();
       const nav = this.side()?.nativeElement;

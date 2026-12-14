@@ -58,7 +58,7 @@ describe('LoginPage', () => {
     page.form.setValue({ email: 'nobody@saintjean.cm', password: 'secret' });
     page.submit();
     const req = http.expectOne('/api/v1/auth/login');
-    expect(req.request.body).toEqual({ login: 'nobody@saintjean.cm', password: 'secret', client: 'MOBILE' });
+    expect(req.request.body).toEqual({ login: 'nobody@saintjean.cm', password: 'secret', client: 'MOBILE', deviceId: jasmine.any(String) });
     req.flush({ status: 401, message: 'Invalid credentials' }, { status: 401, statusText: 'Unauthorized' });
     tick(100);
     fixture.detectChanges();

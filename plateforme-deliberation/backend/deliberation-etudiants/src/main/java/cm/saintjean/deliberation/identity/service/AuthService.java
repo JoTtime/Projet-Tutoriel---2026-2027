@@ -89,12 +89,18 @@ public class AuthService {
             throw new AuthException(HttpStatus.FORBIDDEN, WRONG_CLIENT_MESSAGE, AuthException.WRONG_CLIENT);
         }
 
+        SessionUtilisateur session;
+        try {
+            session = sessions.open(user.getId(), client, request.deviceId());
+        } catch (AuthException otherDevice) {
+            attempts.recordOtherDevice(user.getId(), client);
+            throw otherDevice;
+        }
         attempts.recordSuccess(user.getId());
 
         UserPrincipal principal = UserPrincipal.from(user);
         List<String> roleCodes = principal.getRoleCodes();
         RoleCode primary = RoleCode.primary(roleCodes, client).orElse(null);
-        SessionUtilisateur session = sessions.open(user.getId(), client);
         return new LoginResponse(
             jwtService.generate(principal, client, session.getId()),
             "Bearer",

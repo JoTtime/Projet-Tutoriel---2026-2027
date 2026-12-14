@@ -117,7 +117,9 @@
     </div>
   }
 
-  @if (toast()) {
-    <div class="toast" role="status">{{ toast() }}</div>
-  }
+  <div class="toast-zone" role="status">
+    @if (toast()) {
+      <div class="toast" animate.enter="toast-in" animate.leave="toast-out">{{ toast() }}</div>
+    }
+  </div>
 </ion-content>

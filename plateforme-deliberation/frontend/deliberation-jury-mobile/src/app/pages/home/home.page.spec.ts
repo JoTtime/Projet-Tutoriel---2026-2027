@@ -33,7 +33,7 @@ describe('HomePage of the Jury Chair', () => {
   it('greets the chair and shows the parameters with their lock state (D11)', fakeAsync(() => {
     const fixture = render();
     const el: HTMLElement = fixture.nativeElement;
-    expect(el.querySelector('h1')?.textContent).toContain('Professor Nkoulou');
+    expect(el.querySelector('h1')?.textContent).toContain('Pauline Nkoulou');
     expect(el.querySelector('.row.final')).not.toBeNull();
     // N1 has 9 decisions recorded: the jury session has started, the parameters are locked.
     expect(el.querySelector('.delib .tg')?.textContent?.trim()).toBe('N1');

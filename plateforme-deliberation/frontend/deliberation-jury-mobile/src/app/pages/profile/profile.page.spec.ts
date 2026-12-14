@@ -57,7 +57,7 @@ describe('ProfilePage', () => {
     const page = fixture.componentInstance;
     const el: HTMLElement = fixture.nativeElement;
     expect(page.profile()?.email).toBe('p.nkoulou@saintjean.cm');
-    expect(el.querySelector('h1')?.textContent).toContain('Professor');
+    expect(el.querySelector('h1')?.textContent).toContain('Pauline');
     expect(el.textContent).not.toContain('signature');
     expect(el.textContent).not.toContain('Biometric');
     fixture.destroy();
