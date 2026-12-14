@@ -1,7 +1,7 @@
 @if (data(); as d) {
   <header class="dh rise" style="--i: 0">
     <div>
-      <p class="eyebrow">{{ d.schools.length }} {{ 'admin.schools' | t }}@if (d.academicYear) { · {{ d.academicYear }} }</p>
+      <p class="eyebrow">{{ d.schools.length }} {{ 'admin.schools' | t }}@if (year(); as y) { · {{ y.label }} }</p>
       <h1>{{ 'admin.title' | t }}</h1>
     </div>
     <div class="acts">
@@ -30,7 +30,124 @@
         <p class="ctx">{{ 'admin.kpi.rulesHint' | t }}</p>
       </a>
     }
+    @if (years() !== null) {
+      @if (yearTile(); as y) {
+        <a
+          class="tile rise"
+          style="--i: 3"
+          routerLink="/administration/academic-years"
+          [class.t-teal]="y.status === 'OUVERTE'"
+          [class.t-sky]="y.status !== 'OUVERTE'"
+        >
+          <div class="th"><span class="ti"><app-icon name="clock" /></span>{{ 'admin.year.title' | t }}<app-icon class="go" name="arr" /></div>
+          <p class="big lbl">{{ y.label }}</p>
+          <p class="ctx">{{ y.context }}</p>
+        </a>
+      } @else {
+        <a class="tile t-sand rise" style="--i: 3" routerLink="/administration/academic-years">
+          <div class="th"><span class="ti"><app-icon name="clock" /></span>{{ 'admin.year.title' | t }}<app-icon class="go" name="arr" /></div>
+          <p class="big lbl">{{ 'admin.year.none' | t }}</p>
+          <p class="ctx">{{ 'admin.year.noneText' | t }}</p>
+        </a>
+      }
+    }
   </div>
+
+  <!-- The chosen year in figures: it follows the year chosen in the header, and the arrows browse the years -->
+  @if (year(); as y) {
+    <section class="sec-card yv rise" style="--i: 2" [class.busy]="loadingYear()" [attr.aria-busy]="loadingYear()">
+      <div class="sec-head">
+        <div>
+          <h2>{{ 'admin.yv.title' | t: { label: y.label } }}</h2>
+          <p>{{ yearPeriod() }} · {{ 'years.status.' + y.status | t }}</p>
+        </div>
+        <div class="yv-nav">
+          <button
+            type="button"
+            class="nv"
+            [disabled]="!older()"
+            [attr.aria-label]="older() ? ('admin.yv.older' | t: { label: older()!.label }) : null"
+            (click)="select(older()!.id)"
+          >
+            <app-icon name="chev-l" />
+          </button>
+          <span class="num">{{ y.label }}</span>
+          <button
+            type="button"
+            class="nv"
+            [disabled]="!newer()"
+            [attr.aria-label]="newer() ? ('admin.yv.newer' | t: { label: newer()!.label }) : null"
+            (click)="select(newer()!.id)"
+          >
+            <app-icon name="cr" />
+          </button>
+        </div>
+      </div>
+      <div class="sec-body">
+        @if (content(); as c) {
+          <dl class="yv-kpis">
+            <div><dt>{{ 'years.content.enrolments' | t }}</dt><dd class="num" [countUp]="c.enrolments" [countLocale]="locale()"></dd><small>{{ 'admin.yv.repeaters' | t: { count: formatCount(c.repeaters) } }}</small></div>
+            <div><dt>{{ 'years.content.classes' | t }}</dt><dd class="num" [countUp]="c.classes" [countLocale]="locale()"></dd></div>
+            <div><dt>{{ 'years.content.courses' | t }}</dt><dd class="num" [countUp]="c.courses" [countLocale]="locale()"></dd><small>{{ 'admin.yv.coursesHint' | t }}</small></div>
+            <div><dt>{{ 'admin.yv.marks' | t }}</dt><dd class="num" [countUp]="c.marks" [countLocale]="locale()"></dd><small>{{ 'admin.yv.marksHint' | t }}</small></div>
+          </dl>
+
+          @if (c.enrolments > 0) {
+            <div class="yv-bars">
+              <!-- Two schools share the year's students: one bar split between them, each part named -->
+              <figure class="split">
+                <figcaption>{{ 'admin.yv.bySchool' | t }}</figcaption>
+                <div class="sp-bar" aria-hidden="true">
+                  @for (b of bySchool(); track b.label; let i = $index) {
+                    <i [class]="'s' + i" [style.flex-grow]="b.count" [attr.title]="b.title + ' : ' + formatCount(b.count)"></i>
+                  }
+                </div>
+                <ul class="sp-keys">
+                  @for (b of bySchool(); track b.label; let i = $index) {
+                    <li>
+                      <span [class]="'sw s' + i"></span>
+                      <span class="sk-name"><b>{{ b.label }}</b>{{ b.title }}</span>
+                      <strong class="num" [countUp]="b.count" [countLocale]="locale()"></strong>
+                      <em class="num">{{ b.share }}&nbsp;%</em>
+                    </li>
+                  }
+                </ul>
+              </figure>
+              <!-- One column per level, the count above it and its share of the year below -->
+              <figure class="cols">
+                <figcaption>{{ 'admin.yv.byLevel' | t }}</figcaption>
+                <div class="cl">
+                  @for (b of byLevel(); track b.label) {
+                    <div class="c" [attr.title]="b.title + ' : ' + formatCount(b.count)">
+                      <b class="num" [countUp]="b.count" [countLocale]="locale()"></b>
+                      <span class="ct"><i [style.height.%]="b.width"></i></span>
+                      <span class="cx">{{ b.label }}</span>
+                      <small class="num">{{ b.share }}&nbsp;%</small>
+                    </div>
+                  }
+                </div>
+              </figure>
+            </div>
+          } @else {
+            <p class="muted">{{ 'admin.yv.noEnrolment' | t }}</p>
+          }
+
+          <p class="yv-delib">
+            <b>{{ 'years.content.deliberations' | t }}</b>
+            @for (r of deliberations(); track r.status) {
+              <span class="tag">{{ delibLabel(r.status) }}<b class="num">{{ r.count }}</b></span>
+            } @empty {
+              <span class="muted">{{ 'admin.yv.noDeliberation' | t }}</span>
+            }
+          </p>
+        } @else if (content() === null) {
+          <p class="muted">{{ 'years.content.failed' | t }}</p>
+        } @else {
+          <p class="muted" role="status">{{ 'years.loading' | t }}</p>
+        }
+      </div>
+    </section>
+  }
 
   <div class="two">
     <section class="sec-card rise" style="--i: 2">
@@ -51,6 +168,31 @@
           <p class="foot">{{ 'admin.deactivated' | t: { count: d.deactivated } }}</p>
         }
       </div>
+    </section>
+
+    <section class="sec-card rise" style="--i: 3">
+      <div class="sec-head">
+        <div><h2>{{ 'nav.years' | t }}</h2><p>{{ 'admin.years.lead' | t }}</p></div>
+        <a class="lk" routerLink="/administration/academic-years">{{ 'admin.manage' | t }} <app-icon name="arr" /></a>
+      </div>
+      <ul class="yrs">
+        @for (y of years() ?? []; track y.id) {
+          <li>
+            <button type="button" [attr.aria-pressed]="y.id === year()?.id" (click)="select(y.id)">
+              <b class="num">{{ y.label }}</b>
+              <span
+                class="tag"
+                [class.green]="y.status === 'OUVERTE'"
+                [class.blue]="y.status === 'CLOTUREE'"
+                [class.amber]="y.status === 'PLANIFIEE'"
+                >{{ 'years.status.' + y.status | t }}</span
+              >
+            </button>
+          </li>
+        } @empty {
+          <li class="none">{{ 'years.empty' | t }}</li>
+        }
+      </ul>
     </section>
 
     @if (d.setup.length > 0) {
@@ -95,7 +237,7 @@
             <tr>
               <td class="muted">{{ ago(e) }}</td>
               <td>{{ e.actor }}</td>
-              <td><span class="chip"><app-icon [name]="icons[e.action] ?? 'hist'" />{{ e.action | t }}</span></td>
+              <td><span class="chip">{{ e.action | t }}</span></td>
               <td><strong>{{ e.object }}</strong>@if (e.reason) {<small>{{ e.reason }}</small>}</td>
             </tr>
           }

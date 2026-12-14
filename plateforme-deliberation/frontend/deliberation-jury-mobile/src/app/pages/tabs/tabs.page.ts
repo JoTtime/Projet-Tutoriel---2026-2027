@@ -19,7 +19,7 @@ import { NotificationCenterService } from '../../core/services/notification-cent
 import { SessionService } from '../../core/services/session.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { IconDirective } from '../../shared/components/icon.directive';
-import { curvedGlassFilter, glassFilter } from '../../shared/utils/liquid-glass';
+import { curvedGlassFilter, glassFilter, onSizeChange } from '../../shared/utils/liquid-glass';
 
 /** Top edge of the band, in a 390 x 100 box (same curve as the mask and the rim in tabs.page.scss). */
 const TOP = 'M0 30C0 14 12 4 28 4C80 4 122 10 146 22C166 32 178 40 195 40C212 40 224 32 244 22C268 10 310 4 362 4C378 4 390 14 390 30';
@@ -155,9 +155,7 @@ export class TabsPage {
             this.bandGlass.set(`url(#${id}) saturate(160%)`);
           }
         };
-        const bandObserver = new ResizeObserver(updateBand);
-        bandObserver.observe(band);
-        destroyRef.onDestroy(() => bandObserver.disconnect());
+        destroyRef.onDestroy(onSizeChange(band, updateBand, 120));
       }
       const el = this.lens()?.nativeElement;
       if (!el) {
@@ -172,9 +170,7 @@ export class TabsPage {
           }
         }
       };
-      const observer = new ResizeObserver(update);
-      observer.observe(el);
-      destroyRef.onDestroy(() => observer.disconnect());
+      destroyRef.onDestroy(onSizeChange(el, update, 120));
     });
   }
 

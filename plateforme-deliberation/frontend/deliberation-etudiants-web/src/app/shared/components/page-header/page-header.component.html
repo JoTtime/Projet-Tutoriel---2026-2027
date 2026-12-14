@@ -6,7 +6,7 @@
           <a [routerLink]="back()"><app-icon name="chev-l" />{{ backLabel() | t }}</a>
         }
         @if (readOnly()) {
-          <span class="chip"><app-icon name="eye" />{{ 'common.readOnly' | t }}</span>
+          <span class="chip">{{ 'common.readOnly' | t }}</span>
         }
       </p>
     }

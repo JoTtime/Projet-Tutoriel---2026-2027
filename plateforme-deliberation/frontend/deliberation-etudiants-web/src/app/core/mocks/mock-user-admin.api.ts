@@ -9,14 +9,14 @@ const at = (hoursAgo: number): string => new Date(Date.now() - hoursAgo * HOUR).
 
 /** Accounts of the mock-up "Users and roles". Also used by the mock sign-in. */
 export const MOCK_USERS: UserAccount[] = [
-  { id: 1, email: 'r.tchinda@saintjean.cm', firstName: 'Rodrigue', lastName: 'Tchinda', roles: ['GESTIONNAIRE'], schools: ['SJI'], active: true, lastSignInAt: at(1.5) },
-  { id: 2, email: 'p.nkoulou@saintjean.cm', firstName: 'Pauline', lastName: 'Nkoulou', roles: ['PRESIDENT'], schools: ['SJI'], active: true, lastSignInAt: at(26) },
-  { id: 3, email: 's.fotso@saintjean.cm', firstName: 'Samuel', lastName: 'Fotso', roles: ['JURY'], schools: ['SJI'], active: true, lastSignInAt: at(50) },
-  { id: 4, email: 'c.mballa@saintjean.cm', firstName: 'Carine', lastName: 'Mballa', roles: ['JURY'], schools: ['SJI', 'SJM'], active: true, lastSignInAt: null },
-  { id: 5, email: 'm.owona@saintjean.cm', firstName: 'Marc', lastName: 'Owona', roles: ['GESTIONNAIRE', 'JURY'], schools: ['SJM'], active: true, lastSignInAt: null },
-  { id: 6, email: 'h.ngono@saintjean.cm', firstName: 'Hervé', lastName: 'Ngono', roles: ['AUDITEUR'], schools: ['SJI', 'SJM'], active: true, lastSignInAt: at(24 * 6) },
-  { id: 7, email: 'a.bello@saintjean.cm', firstName: 'Aïcha', lastName: 'Bello', roles: ['GESTIONNAIRE'], schools: ['SJM'], active: false, lastSignInAt: at(24 * 34) },
-  { id: 8, email: 'd.essomba@saintjean.cm', firstName: 'Daniel', lastName: 'Essomba', roles: ['ADMIN'], schools: ['SJI', 'SJM'], active: true, lastSignInAt: at(0.8) }
+  { id: 1, login: 'r.tchinda@saintjean.cm', email: 'r.tchinda@saintjean.cm', firstName: 'Rodrigue', lastName: 'Tchinda', roles: ['GESTIONNAIRE'], schools: ['SJI'], active: true, lastSignInAt: at(1.5), mustChangePassword: false },
+  { id: 2, login: 'p.nkoulou@saintjean.cm', email: 'p.nkoulou@saintjean.cm', firstName: 'Pauline', lastName: 'Nkoulou', roles: ['PRESIDENT'], schools: ['SJI'], active: true, lastSignInAt: at(26), mustChangePassword: false },
+  { id: 3, login: 's.fotso@saintjean.cm', email: 's.fotso@saintjean.cm', firstName: 'Samuel', lastName: 'Fotso', roles: ['JURY'], schools: ['SJI'], active: true, lastSignInAt: at(50), mustChangePassword: false },
+  { id: 4, login: 'c.mballa@saintjean.cm', email: 'c.mballa@saintjean.cm', firstName: 'Carine', lastName: 'Mballa', roles: ['JURY'], schools: ['SJI', 'SJM'], active: true, lastSignInAt: null, mustChangePassword: false },
+  { id: 5, login: 'm.owona@saintjean.cm', email: 'm.owona@saintjean.cm', firstName: 'Marc', lastName: 'Owona', roles: ['GESTIONNAIRE', 'JURY'], schools: ['SJM'], active: true, lastSignInAt: null, mustChangePassword: false },
+  { id: 6, login: 'h.ngono@saintjean.cm', email: 'h.ngono@saintjean.cm', firstName: 'Hervé', lastName: 'Ngono', roles: ['AUDITEUR'], schools: ['SJI', 'SJM'], active: true, lastSignInAt: at(24 * 6), mustChangePassword: false },
+  { id: 7, login: 'a.bello@saintjean.cm', email: 'a.bello@saintjean.cm', firstName: 'Aïcha', lastName: 'Bello', roles: ['GESTIONNAIRE'], schools: ['SJM'], active: false, lastSignInAt: at(24 * 34), mustChangePassword: false },
+  { id: 8, login: 'd.essomba@saintjean.cm', email: 'd.essomba@saintjean.cm', firstName: 'Daniel', lastName: 'Essomba', roles: ['ADMIN'], schools: ['SJI', 'SJM'], active: true, lastSignInAt: at(0.8), mustChangePassword: false }
 ];
 
 /**
@@ -36,7 +36,7 @@ export class MockUserAdminApi {
     if (this.emailTaken(draft.email)) {
       return this.conflict();
     }
-    const user: UserAccount = { id: this.nextId++, ...draft, active: true, lastSignInAt: null };
+    const user: UserAccount = { id: this.nextId++, login: draft.email, ...draft, active: true, lastSignInAt: null, mustChangePassword: true };
     this.users = [user, ...this.users];
     return of({ ...user }).pipe(delay(250));
   }
@@ -64,7 +64,7 @@ export class MockUserAdminApi {
       { line: 6, firstName: 'Alain', lastName: 'Ndongo', email: 'a.ndongo@saintjean.cm', roles: 'DOYEN', schools: 'SJM' },
       { line: 7, firstName: 'Grace', lastName: 'Tamba', email: 'grace.tamba', roles: 'AUDITEUR', schools: 'SJI' }
     ].map((r) => ({ ...r, error: this.checkRow(r.email, r.roles) }));
-    return of({ fileName: file.name, rows }).pipe(delay(600));
+    return of({ file, fileName: file.name, rows }).pipe(delay(600));
   }
 
   /** Creates the accounts of the ready rows. Returns how many were created. */
@@ -74,13 +74,15 @@ export class MockUserAdminApi {
       this.users = [
         {
           id: this.nextId++,
+          login: r.email,
           email: r.email,
           firstName: r.firstName,
           lastName: r.lastName,
           roles: r.roles.split(/[,;]\s*/) as UserAccount['roles'],
           schools: r.schools.split(/[,;]\s*/) as UserAccount['schools'],
           active: true,
-          lastSignInAt: null
+          lastSignInAt: null,
+          mustChangePassword: true
         },
         ...this.users
       ];

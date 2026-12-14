@@ -76,9 +76,11 @@
     transition: width 0.35s ease;
   }
 
-  &.n u {
-    background: linear-gradient(90deg, var(--blue), var(--navy));
-  }
+}
+
+
+.rb.n u {
+  background: linear-gradient(90deg, var(--blue), var(--navy));
 }
 
 :host-context([data-theme='dark']) .rb.n u {
@@ -165,7 +167,8 @@
 
 /* Users table */
 .tr {
-  grid-template-columns: 2.3fr 1.3fr 1fr 1.2fr 1fr 84px;
+  /* minmax(0, …): a long e-mail no longer widens its column, so every row keeps the same columns */
+  grid-template-columns: minmax(0, 2.3fr) minmax(0, 1.4fr) minmax(0, 0.9fr) minmax(0, 1.2fr) minmax(0, 1fr) 84px;
   min-width: 820px;
   transition: background 0.12s;
 
@@ -187,6 +190,16 @@
   font-weight: 700;
 }
 
+.nm > div {
+  min-width: 0;
+
+  small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
 .tf {
   min-width: 820px;
   padding: 12px 20px;
@@ -201,31 +214,34 @@
 .rls {
   display: flex;
   flex-wrap: wrap;
+  min-width: 0;
   gap: 4px;
 }
 
 .rl {
+  /* every role tag has the shape of the Administrateur one, in its role's colour */
   display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 9.5px;
   font-weight: 600;
   border-radius: 10px;
   padding: 4px 8px;
-  background: var(--line);
-  color: var(--muted);
+  background: #5d6a8f;
+  color: #fff;
 
   &.b {
-    background: var(--blue-soft);
-    color: var(--blue-text);
+    background: var(--blue);
   }
 
   &.a {
-    background: var(--amber-soft);
-    color: var(--amber-ink);
+    background: #a87600;
   }
 
   &.n {
     background: var(--navy);
-    color: #fff;
   }
 }
 
@@ -332,31 +348,31 @@
     margin-top: 10px;
   }
 
+  /* the role's icon, plain: no coloured box */
+  /* every role icon looks like the Administrateur one */
   .ri {
     width: 34px;
     height: 34px;
-    border-radius: 11px;
     display: grid;
     place-items: center;
     flex: none;
-    background: var(--blue-soft);
-    color: var(--blue-text);
+    border-radius: 11px;
+    background: linear-gradient(135deg, var(--blue-tint), var(--blue));
+    color: #fff;
     box-shadow: 0 4px 10px -4px rgba(24, 24, 27, 0.22);
   }
 
+  /* each role keeps its colour, in the Administrateur's shape */
   &.n .ri {
     background: linear-gradient(135deg, var(--blue), var(--navy));
-    color: #fff;
   }
 
   &.c .ri {
-    background: linear-gradient(150deg, #fff8e8, #fbe8bb);
-    color: #b9770e;
+    background: linear-gradient(135deg, #e0a91a, #8a6400);
   }
 
   &.s .ri {
-    background: linear-gradient(150deg, #eef1f9, #dde3f2);
-    color: var(--blue);
+    background: linear-gradient(135deg, #8090c0, #4a5575);
   }
 
   b {
@@ -690,15 +706,10 @@
     min-width: 34px;
     padding: 3px 10px;
     border-radius: 99px;
-    background: var(--blue-soft);
-    color: var(--blue-text);
+    background: var(--blue);
+    color: #fff;
     font-size: 14px;
     text-align: center;
-  }
-
-  &.n b {
-    background: var(--navy);
-    color: #fff;
   }
 }
 
@@ -744,4 +755,13 @@
 .itb.cl .ir span {
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+/* Key figures: the dashboard tiles, a little lower */
+.kt .tile {
+  min-height: 132px;
+
+  .big {
+    font-size: 38px;
+  }
 }

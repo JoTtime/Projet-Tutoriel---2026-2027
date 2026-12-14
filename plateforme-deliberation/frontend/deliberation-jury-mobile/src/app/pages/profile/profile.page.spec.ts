@@ -103,7 +103,7 @@ describe('ProfilePage', () => {
     page.passwordForm.setValue({ current: 'old', next: 'short', confirm: 'short' });
     page.changePassword();
     expect(page.passwordError()).toContain('10 characters');
-    page.passwordForm.setValue({ current: 'old', next: 'long-enough-1', confirm: 'long-enough-2' });
+    page.passwordForm.setValue({ current: 'old', next: 'Long-enough-1', confirm: 'Long-enough-2' });
     page.changePassword();
     expect(page.passwordError()).toContain('different');
     fixture.destroy();

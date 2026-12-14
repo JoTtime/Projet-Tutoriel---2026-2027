@@ -1,6 +1,6 @@
 import { DestroyRef, Directive, ElementRef, afterNextRender, inject, input } from '@angular/core';
 
-import { glassFilter } from '../utils/liquid-glass';
+import { glassFilter, onSizeChange } from '../utils/liquid-glass';
 
 /**
  * Liquid glass on an element (the real one: the page behind bends at the edges, see liquid-glass.ts).
@@ -31,9 +31,8 @@ export class GlassDirective {
           el.style.setProperty('backdrop-filter', `url(#${id}) saturate(170%) brightness(1.05)`);
         }
       };
-      const observer = new ResizeObserver(apply);
-      observer.observe(el);
-      destroyRef.onDestroy(() => observer.disconnect());
+      // At most one map per frame; once a rotation or the keyboard has settled, the final size only.
+      destroyRef.onDestroy(onSizeChange(el, apply, 120));
     });
   }
 }

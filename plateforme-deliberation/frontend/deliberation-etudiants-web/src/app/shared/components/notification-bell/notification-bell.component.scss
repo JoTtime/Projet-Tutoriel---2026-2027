@@ -88,12 +88,13 @@
   .ti {
     width: 32px;
     height: 32px;
-    border-radius: 10px;
-    background: var(--blue-soft);
-    color: var(--blue-text);
     display: grid;
     place-items: center;
     flex: none;
+    border-radius: 11px;
+    background: linear-gradient(135deg, var(--blue), var(--navy));
+    color: #fff;
+    box-shadow: 0 4px 10px -4px rgba(24, 24, 27, 0.22);
 
     ::ng-deep .i {
       width: 15px;

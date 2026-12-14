@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { map, of, switchMap } from 'rxjs';
 import { RouterLink } from '@angular/router';
 
 import { RoleDashboardApi } from '../../core/api/role-dashboard.api';
@@ -8,6 +9,7 @@ import { TranslatePipe } from '../../core/i18n/t.pipe';
 import { AuditEvent } from '../../core/models/role-dashboard.model';
 import { ROLE_KEYS, Role } from '../../core/models/role.model';
 import { AuthService } from '../../core/services/auth.service';
+import { SelectedYearService } from '../../core/services/selected-year.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { CountUpDirective } from '../../shared/directives/count-up.directive';
 import { smoothPath } from '../../shared/utils/smooth-path';
@@ -57,6 +59,95 @@ export class AdminDashboardComponent {
   private readonly i18n = inject(I18nService);
   readonly data = toSignal(inject(RoleDashboardApi).admin());
   readonly icons = ACTION_ICONS;
+  private readonly yearContext = inject(SelectedYearService);
+  /** The academic years (PB-10), the most recent first; null until read. */
+  readonly years = this.yearContext.years;
+  /** The year chosen in the header (the open year by default): the year figures below follow it. */
+  readonly year = this.yearContext.selected;
+  readonly older = this.yearContext.older;
+  readonly newer = this.yearContext.newer;
+  /** The year whose figures are shown: they stay on screen while the next chosen year loads, then move to it. */
+  private readonly loaded = toSignal(
+    toObservable(computed(() => this.year()?.id ?? null)).pipe(
+      switchMap((id) => (id === null ? of({ id, content: null }) : this.yearContext.contentOf(id).pipe(map((content) => ({ id, content })))))
+    )
+  );
+  /** What is shown: undefined before the first year is read, null when it cannot be read. */
+  readonly content = computed(() => this.loaded()?.content);
+  /** Another year is chosen and its figures are on their way. */
+  readonly loadingYear = computed(() => {
+    const loaded = this.loaded();
+    return loaded !== undefined && loaded.id !== (this.year()?.id ?? null);
+  });
+
+  /** The year tile: the open year says where it stands today; another year says its status and period. */
+  readonly yearTile = computed(() => {
+    const y = this.year();
+    if (!y) {
+      return null;
+    }
+    const date = (iso: string) => this.i18n.date(`${iso}T00:00:00`);
+    if (y.status !== 'OUVERTE') {
+      return { label: y.label, status: y.status, context: this.i18n.t(`admin.year.state.${y.status}`, { start: date(y.start), end: date(y.end) }) };
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    const semester = y.semesters.find((s) => s.start && s.end && today >= s.start && today <= s.end);
+    const context = semester
+      ? this.i18n.t('admin.year.semester', { semester: semester.label, end: date(semester.end!) })
+      : today > y.end
+        ? this.i18n.t('admin.year.ended', { date: date(y.end) })
+        : this.i18n.t('admin.year.period', { start: date(y.start), end: date(y.end) });
+    return { label: y.label, status: y.status, context };
+  });
+
+  /** Period of the chosen year, for the head of its figures. */
+  readonly yearPeriod = computed(() => {
+    const y = this.year();
+    const date = (iso: string) => this.i18n.date(`${iso}T00:00:00`);
+    return y ? this.i18n.t('years.period', { start: date(y.start), end: date(y.end) }) : '';
+  });
+
+  /** Enrolments of the chosen year by school, as bars (school name from the dashboard, else its code). */
+  readonly bySchool = computed(() => {
+    const names = new Map((this.data()?.schools ?? []).map((s) => [s.code, s.name]));
+    return this.bars(Object.entries(this.content()?.bySchool ?? {}).map(([code, count]) => ({ label: code, title: names.get(code) ?? code, count })));
+  });
+
+  /** Enrolments of the chosen year by level. */
+  readonly byLevel = computed(() =>
+    this.bars(
+      Object.entries(this.content()?.byLevel ?? {}).map(([level, count]) => {
+        const label = this.i18n.t('admin.yv.level', { n: level });
+        return { label, title: label, count };
+      })
+    )
+  );
+
+  /** Deliberations of the chosen year by status. */
+  readonly deliberations = computed(() => Object.entries(this.content()?.deliberations ?? {}).map(([status, count]) => ({ status, count })));
+
+  select(id: number): void {
+    this.yearContext.select(id);
+  }
+
+  /** Name of a deliberation status, or its code when it has no translation yet. */
+  delibLabel(status: string): string {
+    const key = `years.delib.${status}`;
+    const text = this.i18n.t(key);
+    return text === key ? status : text;
+  }
+
+  readonly locale = computed(() => this.i18n.locale());
+
+  formatCount(n: number): string {
+    return n.toLocaleString(this.i18n.locale());
+  }
+
+  private bars(rows: { label: string; title: string; count: number }[]) {
+    const max = Math.max(1, ...rows.map((r) => r.count));
+    const total = rows.reduce((a, r) => a + r.count, 0) || 1;
+    return rows.map((r) => ({ ...r, width: (r.count / max) * 100, share: Math.round((r.count / total) * 100) }));
+  }
 
   readonly roles = computed(() => {
     const d = this.data();

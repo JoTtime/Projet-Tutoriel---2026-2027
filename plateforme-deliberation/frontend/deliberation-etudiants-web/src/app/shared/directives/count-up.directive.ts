@@ -10,6 +10,8 @@ export class CountUpDirective {
   /** Digits after the decimal point. */
   readonly countDecimals = input(0);
   readonly countSuffix = input('');
+  /** Locale used to group the digits ("35 294"); without it the number is written plain. */
+  readonly countLocale = input<string | null>(null);
 
   private readonly el = inject(ElementRef<HTMLElement>);
   private shown = 0;
@@ -20,11 +22,15 @@ export class CountUpDirective {
       const target = this.countUp();
       const decimals = this.countDecimals();
       const suffix = this.countSuffix();
+      const locale = this.countLocale();
       const from = this.shown;
       const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       const write = (v: number) => {
         this.shown = v;
-        this.el.nativeElement.textContent = v.toFixed(decimals) + suffix;
+        this.el.nativeElement.textContent =
+          (locale
+            ? v.toLocaleString(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
+            : v.toFixed(decimals)) + suffix;
       };
       if (reduced || from === target) {
         write(target);
@@ -33,7 +39,8 @@ export class CountUpDirective {
       const duration = 1100;
       const start = performance.now();
       const step = (now: number) => {
-        const t = Math.min(1, (now - start) / duration);
+        // The first frame can be stamped a little before `start`: never go below the starting value.
+        const t = Math.min(1, Math.max(0, (now - start) / duration));
         const eased = 1 - Math.pow(1 - t, 4);
         write(from + (target - from) * eased);
         if (t < 1) {
