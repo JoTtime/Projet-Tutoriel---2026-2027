@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug builds only (the demo APK of scripts/build-demo-apk.ps1): allows plain HTTP to the backend running on the PC,
+  on the same Wi-Fi. Release builds keep Android's default, HTTPS only.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application
+        android:usesCleartextTraffic="true" />
+</manifest>

@@ -233,6 +233,56 @@ Avec le CLI Capacitor 8 seul, elle répond `error: unknown option '--external'` 
 Avec le CLI Ionic installé (`npm install -g @ionic/cli`), `ionic cap run android -l --external`
 lance le serveur et l'application en une seule commande.
 
+## APK de démonstration (sans câble ni rechargement)
+
+Le script `scripts\build-demo-apk.ps1` produit `dist-apk\Delibero-demo.apk`, une application installée qui parle au
+backend lancé sur ce PC. Il écrit `src\environments\environment.demo.ts` (hors git), construit l'application
+(configuration `demo`), la copie dans le projet Android et génère un APK de debug avec Gradle. Les versions de
+production ne changent pas : HTTPS seulement.
+
+Prérequis : Android Studio installé une fois (SDK Android et Java 21), et le backend lancé sur le port 8080.
+La première génération télécharge Gradle et les bibliothèques Android (quelques minutes), les suivantes prennent
+environ une minute.
+
+### Option A (par défaut) : sur le même Wi-Fi que le PC
+
+```powershell
+cd plateforme-deliberation\frontend\deliberation-jury-mobile
+.\scripts\build-demo-apk.ps1
+```
+
+L'adresse Wi-Fi du PC est relue à chaque génération, comme avec Expo : après un changement de réseau, il suffit de
+relancer le script (sinon `-ApiHost 192.168.x.x`). Le script vérifie aussi que le backend répond à cette adresse. Cette variante autorise le HTTP simple, dans
+l'APK de debug seulement. Une seule fois, dans un PowerShell **administrateur**, ouvrir le port du backend :
+
+```powershell
+New-NetFirewallRule -DisplayName "Delibero backend 8080" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow -Profile Private,Public
+```
+
+### Option B : par un tunnel HTTPS (le téléphone peut être sur n'importe quel réseau)
+
+```powershell
+# Terminal 1 : le tunnel vers le backend (laisser ouvert pendant la démo)
+cloudflared tunnel --url http://localhost:8080
+```
+
+Le terminal affiche une adresse `https://xxxx.trycloudflare.com`. Elle change à chaque lancement du tunnel :
+il faut alors regénérer l'APK.
+
+```powershell
+# Terminal 2 : l'APK pointé sur le tunnel
+cd plateforme-deliberation\frontend\deliberation-jury-mobile
+.\scripts\build-demo-apk.ps1 -ApiUrl https://xxxx.trycloudflare.com
+```
+
+Le tunnel rend le backend joignable depuis Internet : ne le laisser ouvert que pendant la démo (`Ctrl+C` pour le fermer).
+
+### Installer l'APK sur le téléphone
+
+- Par câble (débogage USB activé) : `& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r dist-apk\Delibero-demo.apk`
+- Ou envoyer le fichier sur le téléphone (WhatsApp, Drive, e-mail), l'ouvrir et autoriser l'installation
+  d'applications de cette source.
+
 ## Adresse de l'API
 
 | Fichier | Utilisé par | Valeur |

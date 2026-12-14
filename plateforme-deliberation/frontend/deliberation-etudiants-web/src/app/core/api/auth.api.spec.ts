@@ -11,7 +11,8 @@ const BACKEND_ANSWER = {
   user: { id: 1, login: 'admin', nom: 'Administrateur', prenom: 'Démo', email: 'admin@demo.local', roles: ['ADMIN'] },
   dashboardPath: '/admin/dashboard',
   menu: ['users'],
-  mustChangePassword: false
+  mustChangePassword: false,
+  idleTimeoutSeconds: 1800
 };
 
 import { MobileOnlyAccountError } from '../models/auth-errors';
@@ -42,7 +43,8 @@ describe('HttpAuthApi (real backend contract)', () => {
       roles: ['ADMIN'],
       mustChangePassword: false,
       dashboardPath: '/admin/dashboard',
-      expiresInSeconds: 7200
+      expiresInSeconds: 7200,
+      idleTimeoutSeconds: 1800
     });
   });
 

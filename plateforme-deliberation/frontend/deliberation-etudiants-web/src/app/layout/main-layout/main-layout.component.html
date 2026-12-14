@@ -3,21 +3,70 @@
     <div class="ses">
       <em>{{ ws.tag }}</em>
       <div><small>{{ 'shell.workspace' | t }}</small><b>{{ ws.label | t }}</b></div>
-      <span>{{ session()?.academicYear }} <app-icon name="cd" /></span>
+      <ng-container [ngTemplateOutlet]="yearPicker" />
     </div>
   } @else if (roleSpace; as rs) {
     <div class="ses">
       <em>{{ rs.tag }}</em>
       <div><small>{{ 'shell.workspace' | t }}</small><b>{{ rs.label | t }}</b></div>
-      <span>{{ session()?.academicYear }}</span>
+      <ng-container [ngTemplateOutlet]="yearPicker" />
     </div>
   } @else if (session(); as s) {
     <div class="ses">
       <em>{{ s.tag }}</em>
       <div><small>{{ 'shell.currentSession' | t }}</small><b>{{ s.programme }}, {{ s.level }}</b></div>
-      <span>{{ s.academicYear }} <app-icon name="cd" /></span>
+      <ng-container [ngTemplateOutlet]="yearPicker" />
     </div>
   }
+
+  <!-- The academic year shown: the dashboards follow the year chosen here -->
+  <ng-template #yearPicker>
+    <div class="menu-anchor yr-anchor">
+      <button
+        type="button"
+        class="yr"
+        aria-haspopup="menu"
+        [attr.aria-expanded]="yearMenuOpen()"
+        [attr.aria-label]="'shell.year.choose' | t: { label: yearLabel() }"
+        (click)="toggleYearMenu()"
+      >
+        <span class="num">{{ yearLabel() }}</span>
+        @if (selectedYear(); as y) {
+          @if (y.status !== 'OUVERTE') {
+            <small class="tag" [class.blue]="y.status === 'CLOTUREE'" [class.amber]="y.status === 'PLANIFIEE'">{{ 'years.status.' + y.status | t }}</small>
+          }
+        }
+        <app-icon name="cd" />
+      </button>
+      @if (yearMenuOpen()) {
+        <div class="pop years" role="menu" [attr.aria-label]="'shell.year.title' | t">
+          <p class="lbl">{{ 'shell.year.title' | t }}</p>
+          @for (y of yearList(); track y.id) {
+            <button type="button" role="menuitemradio" [attr.aria-checked]="y.id === selectedYear()?.id" (click)="chooseYear(y.id)">
+              <b class="num">{{ y.label }}</b>
+              <span
+                class="tag"
+                [class.green]="y.status === 'OUVERTE'"
+                [class.blue]="y.status === 'CLOTUREE'"
+                [class.amber]="y.status === 'PLANIFIEE'"
+                >{{ 'years.status.' + y.status | t }}</span
+              >
+              <span class="tick">
+                @if (y.id === selectedYear()?.id) {
+                  <app-icon name="ok" />
+                }
+              </span>
+            </button>
+          } @empty {
+            <p class="none">{{ 'shell.year.none' | t }}</p>
+          }
+          @if (roleSpace?.tag === 'ADM') {
+            <a class="manage" routerLink="/administration/academic-years" (click)="closeMenus()"><app-icon name="cog" />{{ 'shell.year.manage' | t }}</a>
+          }
+        </div>
+      }
+    </div>
+  </ng-template>
 
   <div class="usr">
     <span class="school-tag" [attr.title]="theme.schoolName()">{{ theme.schoolTag() }}</span>
@@ -82,7 +131,7 @@
   </div>
 </header>
 
-<nav class="side" #side [class.wide]="!collapsed()" [attr.aria-label]="'shell.mainNav' | t">
+<nav class="side" #side [class.wide]="!collapsed()" [style.backdrop-filter]="sideGlass()" [style.-webkit-backdrop-filter]="sideGlass()" [attr.aria-label]="'shell.mainNav' | t">
   <a class="brand" routerLink="/" [attr.aria-label]="'shell.homeAria' | t">
     <img src="assets/images/iusj-badge.png" alt="Institut Universitaire Saint Jean" width="52" height="52" /><span class="lb">Delibero</span>
   </a>

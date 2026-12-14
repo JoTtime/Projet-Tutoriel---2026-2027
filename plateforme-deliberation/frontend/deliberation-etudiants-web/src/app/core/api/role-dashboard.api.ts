@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, delay, map, of } from 'rxjs';
+import { Observable, catchError, delay, forkJoin, map, of } from 'rxjs';
 
 import { API_BASE_URL } from '../config/api.config';
 import { AdminDashboard, AuditDashboard, AuditEvent } from '../models/role-dashboard.model';
@@ -34,10 +34,14 @@ export class HttpRoleDashboardApi extends RoleDashboardApi {
   private readonly http = inject(HttpClient);
   private readonly sample = inject(MockRoleDashboardApi);
 
-  /** Real figures of the accounts of the administrator's schools. Setup steps, rules and recent changes have no backend yet. */
+  /** Real figures of the accounts of the administrator's schools, and the open academic year. Setup steps, rules and recent changes have no backend yet. */
   admin(): Observable<AdminDashboard> {
-    return this.http.get<BackendDashboard>(`${API_BASE_URL}/dashboard`).pipe(
-      map((d) => {
+    return forkJoin({
+      d: this.http.get<BackendDashboard>(`${API_BASE_URL}/dashboard`),
+      // The open academic year (204 without body when none is open).
+      year: this.http.get<{ libelle: string } | null>(`${API_BASE_URL}/academic-years/current`).pipe(catchError(() => of(null)))
+    }).pipe(
+      map(({ d, year }) => {
         const s = d.stats ?? {};
         return {
           usersByRole: ROLES.map((role) => ({ role, count: s.usersPerRole?.[role] ?? 0 })),
@@ -45,7 +49,7 @@ export class HttpRoleDashboardApi extends RoleDashboardApi {
           neverSignedIn: s.neverSignedIn ?? 0,
           deactivated: s.inactiveUsers ?? 0,
           schools: s.schools ?? [],
-          academicYear: null,
+          academicYear: year?.libelle ?? null,
           activeRules: null,
           setup: [],
           recent: []

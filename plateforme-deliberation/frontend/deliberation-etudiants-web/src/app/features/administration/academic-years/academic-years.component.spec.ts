@@ -1,21 +1,100 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+
 import { AcademicYearsComponent } from './academic-years.component';
+
+const semesters = (first: number) => [
+  { id: first * 2, rang: 1, libelle: 'Semestre 1', dateDebut: `${first}-10-01`, dateFin: `${first + 1}-02-28` },
+  { id: first * 2 + 1, rang: 2, libelle: 'Semestre 2', dateDebut: `${first + 1}-03-01`, dateFin: `${first + 1}-07-31` }
+];
+const year = (id: number, first: number, statut: string) => ({
+  id,
+  libelle: `${first}-${first + 1}`,
+  dateDebut: `${first}-10-01`,
+  dateFin: `${first + 1}-07-31`,
+  statut,
+  semestres: semesters(first)
+});
 
 describe('AcademicYearsComponent', () => {
   let component: AcademicYearsComponent;
   let fixture: ComponentFixture<AcademicYearsComponent>;
+  let http: HttpTestingController;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [AcademicYearsComponent]
+      imports: [AcademicYearsComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])]
     }).compileComponents();
 
     fixture = TestBed.createComponent(AcademicYearsComponent);
     component = fixture.componentInstance;
+    http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    http.expectOne('/api/v1/academic-years').flush([year(6, 2026, 'OUVERTE'), year(5, 2025, 'CLOTUREE'), year(4, 2024, 'ARCHIVEE')]);
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  afterEach(() => http.verify());
+
+  it('shows the open year first and counts the years per status', () => {
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(component.current()?.label).toBe('2026-2027');
+    expect(text).toContain('2026-2027');
+    expect(component.count('')).toBe(3);
+    expect(component.count('CLOTUREE')).toBe(1);
+  });
+
+  it('refuses a label whose two years do not follow, without calling the server', () => {
+    component.openCreate();
+    component.form.patchValue({ label: '2026-2028', start: '2026-10-01', end: '2028-07-31' });
+    component.save();
+    expect(component.formError()).toContain('2026-2027');
+  });
+
+  it('asks a reason before editing the open year', () => {
+    component.openEdit(component.current()!);
+    component.save();
+    expect(component.formError()).not.toBe('');
+  });
+
+  it('opens a year with what it holds and its history', () => {
+    component.openDetail(component.years()[1]);
+    http
+      .expectOne('/api/v1/academic-years/5/content')
+      .flush({ inscriptions: 600, classes: 37, enseignements: 688, notes: 35294, deliberations: { CLOTUREE: 34 } });
+    http.expectOne('/api/v1/academic-years/5/history').flush([
+      {
+        id: 3,
+        date: '2026-08-02T09:00:00Z',
+        entite: 'AnneeAcademique',
+        entiteId: 5,
+        action: 'CLOSE',
+        auteur: 'Démo Administrateur',
+        motif: 'Fin de l’année',
+        changements: [{ champ: 'statut', avant: 'OUVERTE', apres: 'CLOTUREE' }]
+      }
+    ]);
+    fixture.detectChanges();
+    expect(component.content()?.marks).toBe(35294);
+    expect(component.deliberations().total).toBe(34);
+    expect(component.history()?.[0].changes[0].after).toBe('CLOTUREE');
+    expect(component.historyValue('statut', 'CLOTUREE')).toBe('Closed');
+  });
+
+  it('lists the deliberations that keep a year from closing', () => {
+    component.askStatus(component.current()!, 'CLOTUREE');
+    component.statusReason.set('Fin de l’année');
+    component.confirmStatus();
+    http
+      .expectOne('/api/v1/academic-years/6/status')
+      .flush(
+        { message: '2 deliberation(s) of 2026-2027 are not closed yet: Génie logiciel · ING · level 4 · EN_COURS; Gestion · BTS · level 1 · OUVERTE' },
+        { status: 422, statusText: 'Unprocessable Entity' }
+      );
+    expect(component.statusError()?.items).toEqual(['Génie logiciel · ING · level 4 · EN_COURS', 'Gestion · BTS · level 1 · OUVERTE']);
+    expect(component.pending()).not.toBeNull();
   });
 });

@@ -13,3 +13,8 @@
 /android/app/release
 *.keystore
 *.jks
+
+# Demo APK (scripts/build-demo-apk.ps1): the backend address changes with the network or the tunnel
+/src/environments/environment.demo.ts
+/src/environments/environment.lan.ts
+/dist-apk
