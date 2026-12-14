@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.UUID;
 import javax.crypto.SecretKey;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -15,14 +16,16 @@ import org.springframework.stereotype.Service;
 /**
  * Creates and verifies the signed login tokens (JWT, HS256). The lifetime depends on the client
  * (design A1): 8 hours on the web by default, 12 hours on the mobile application. A token carries
- * the client it was issued to ("cli") and the token version of the user ("ver"): a password change
- * raises the version, which revokes the tokens issued before.
+ * the client it was issued to ("cli"), the token version of the user ("ver": a password change
+ * raises the version, which revokes the tokens issued before) and its sign-in session ("sid", PB-07):
+ * the token is accepted only while that session is open on the server.
  */
 @Service
 public class JwtService {
 
     public static final String CLAIM_CLIENT = "cli";
     public static final String CLAIM_VERSION = "ver";
+    public static final String CLAIM_SESSION = "sid";
 
     private final SecretKey key;
     private final Duration webLifetime;
@@ -40,7 +43,7 @@ public class JwtService {
         this.mobileLifetime = Duration.ofHours(mobileHours);
     }
 
-    public String generate(UserPrincipal principal, ClientType client) {
+    public String generate(UserPrincipal principal, ClientType client, UUID sessionId) {
         Instant now = Instant.now();
         return Jwts.builder()
             .subject(principal.getUsername())
@@ -48,6 +51,7 @@ public class JwtService {
             .claim("roles", principal.getRoleCodes())
             .claim(CLAIM_CLIENT, client.name())
             .claim(CLAIM_VERSION, principal.getTokenVersion())
+            .claim(CLAIM_SESSION, sessionId.toString())
             .issuedAt(Date.from(now))
             .expiration(Date.from(now.plus(lifetime(client))))
             .signWith(key)
@@ -57,6 +61,16 @@ public class JwtService {
     /** Verifies signature and expiry. Throws a JwtException when the token is invalid. */
     public Claims parse(String token) {
         return Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
+    }
+
+    /** The session of a token, or null when it has none or an unreadable one (issued before PB-07). */
+    public static UUID sessionOf(Claims claims) {
+        String value = claims.get(CLAIM_SESSION, String.class);
+        try {
+            return value == null ? null : UUID.fromString(value);
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
     }
 
     public Duration lifetime(ClientType client) {

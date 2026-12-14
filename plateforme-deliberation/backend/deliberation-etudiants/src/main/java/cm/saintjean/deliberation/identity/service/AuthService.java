@@ -4,8 +4,12 @@ import cm.saintjean.deliberation.audit.service.AuditService;
 import cm.saintjean.deliberation.exception.AuthException;
 import cm.saintjean.deliberation.identity.dto.LoginRequest;
 import cm.saintjean.deliberation.identity.dto.LoginResponse;
+import cm.saintjean.deliberation.identity.dto.LogoutRequest;
+import cm.saintjean.deliberation.identity.dto.SessionResponse;
 import cm.saintjean.deliberation.identity.entity.ClientType;
 import cm.saintjean.deliberation.identity.entity.RoleCode;
+import cm.saintjean.deliberation.identity.entity.SessionUtilisateur;
+import cm.saintjean.deliberation.identity.entity.SessionUtilisateur.MotifFin;
 import cm.saintjean.deliberation.identity.entity.Utilisateur;
 import cm.saintjean.deliberation.identity.repository.UtilisateurRepository;
 import cm.saintjean.deliberation.security.CurrentUser;
@@ -13,6 +17,8 @@ import cm.saintjean.deliberation.security.JwtService;
 import cm.saintjean.deliberation.security.UserPrincipal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -37,17 +43,19 @@ public class AuthService {
     private final LoginAttemptService attempts;
     private final AuditService audit;
     private final UserMapper mapper;
+    private final SessionService sessions;
     /** Hash compared with when the account does not exist, to keep the response time the same. */
     private final String unknownAccountHash;
 
     public AuthService(UtilisateurRepository users, PasswordEncoder passwordEncoder, JwtService jwtService,
-                       LoginAttemptService attempts, AuditService audit, UserMapper mapper) {
+                       LoginAttemptService attempts, AuditService audit, UserMapper mapper, SessionService sessions) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.attempts = attempts;
         this.audit = audit;
         this.mapper = mapper;
+        this.sessions = sessions;
         this.unknownAccountHash = passwordEncoder.encode("unknown-account-timing-guard");
     }
 
@@ -86,15 +94,17 @@ public class AuthService {
         UserPrincipal principal = UserPrincipal.from(user);
         List<String> roleCodes = principal.getRoleCodes();
         RoleCode primary = RoleCode.primary(roleCodes, client).orElse(null);
+        SessionUtilisateur session = sessions.open(user.getId(), client);
         return new LoginResponse(
-            jwtService.generate(principal, client),
+            jwtService.generate(principal, client, session.getId()),
             "Bearer",
             jwtService.getExpiresInSeconds(client),
             mapper.toResponse(user),
             primary != null ? primary.getDashboardPath() : "/profile",
             primary != null ? primary.getMenu() : List.of(),
             user.isDoitChangerMdp(),
-            WorkspaceResolver.of(roleCodes, client));
+            WorkspaceResolver.of(roleCodes, client),
+            sessions.getIdleTimeoutSeconds(client));
     }
 
     /**
@@ -111,9 +121,26 @@ public class AuthService {
         return users.findByLoginIgnoreCase(identifier).orElse(null);
     }
 
-    /** Tokens are stateless: logging out is recorded in the audit journal and the client discards its token. */
-    public void logout() {
+    /**
+     * Ends the session of the token (PB-07): the token is refused from now on, even before it expires.
+     * An app that signs the person out after the inactivity delay says so, and the audit trail records a timeout.
+     */
+    public void logout(UUID sessionId, ClientType client, LogoutRequest.Reason reason) {
         UserPrincipal principal = CurrentUser.require();
-        audit.log("Utilisateur", principal.getId(), "LOGOUT", null, null, null);
+        boolean idle = reason == LogoutRequest.Reason.INACTIVITY;
+        sessions.end(sessionId, idle ? MotifFin.INACTIVITE : MotifFin.DECONNEXION);
+        audit.log("Utilisateur", principal.getId(), idle ? "SESSION_TIMEOUT" : "LOGOUT", null,
+            client != null ? Map.of("client", client.name()) : null,
+            idle ? "Signed out by the app after inactivity" : null);
+    }
+
+    /** The current session, for GET /auth/session (the request itself counts as activity). */
+    public SessionResponse currentSession(UUID sessionId) {
+        SessionUtilisateur session = sessions.get(sessionId);
+        if (session == null) {
+            throw new AuthException(HttpStatus.UNAUTHORIZED, "Your session has ended. Sign in again");
+        }
+        return new SessionResponse(session.getClient(), session.getCreeLe(), session.getDerniereActivite(),
+            session.getExpireLe(), sessions.getIdleTimeoutSeconds(session.getClient()));
     }
 }

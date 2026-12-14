@@ -79,6 +79,8 @@
   "login.error.server": "The server cannot be reached. Check the Wi-Fi and try again.",
   "login.error.webOnly": "The Delibero app is for jury members and jury chairs. Use the Delibero web platform on a computer.",
   "login.expired": "Your session ended after 12 hours. Sign in again to continue.",
+  "login.expiredIdle": "You were signed out after a period of inactivity. Sign in again to continue.",
+  "login.expiredOther": "Your session has ended. Sign in again to continue.",
   "login.forgot": "Forgot password?",
   "login.google": "Continue with Google",
   "login.help": "No account yet? The Administrator creates it for you.",

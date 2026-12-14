@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, map, tap } from 'rxjs';
 
-import { AuthApi, LoginRequest, LoginResponse } from '../api/auth.api';
+import { AuthApi, LoginRequest, LoginResponse, LogoutReason } from '../api/auth.api';
 import { WebOnlyAccountError } from '../models/auth-errors';
 import { MOBILE_ROLES, ROLE_KEYS, Role } from '../models/role.model';
 import { ThemeService } from './theme.service';
@@ -70,9 +70,36 @@ export class AuthService {
     this.storage.renewToken(token, expiresInSeconds ? expiresInSeconds * 1000 : undefined);
   }
 
-  logout(): void {
+  /**
+   * Signs out: the server ends the session (the token stops working at once, PB-07), then the app forgets it.
+   * The app does not wait for the answer: without a network the session still ends here, and on the server
+   * after the inactivity delay.
+   */
+  logout(reason: LogoutReason = 'USER'): void {
+    const token = this.storage.getToken();
+    if (token && !this.isExpired()) {
+      this.api.logout(token, reason).subscribe({ error: () => undefined });
+    }
+    this.clearSession();
+  }
+
+  /** Forgets the session without telling the server (it already ended there: 401, or the 12 hours are over). */
+  clearSession(): void {
     this.storage.clear();
     this.theme.resetBrand();
+  }
+
+  /** True when a session exists and nothing happened in the app for longer than its delay (PB-07). */
+  isIdle(now = Date.now()): boolean {
+    if (this.storage.getToken() === null) {
+      return false;
+    }
+    const last = this.storage.getLastActivity();
+    if (last === null) {
+      this.storage.markActivity(now);
+      return false;
+    }
+    return now - last >= this.storage.getIdleMs();
   }
 
   isAuthenticated(now = Date.now()): boolean {
@@ -115,6 +142,6 @@ export class AuthService {
 
   private save(r: LoginResponse): void {
     const lifetimeMs = r.expiresInSeconds ? r.expiresInSeconds * 1000 : undefined;
-    this.storage.save(r.accessToken, r.email, r.roles, r.fullName, Date.now(), lifetimeMs);
+    this.storage.save(r.accessToken, r.email, r.roles, r.fullName, Date.now(), lifetimeMs, r.idleTimeoutSeconds);
   }
 }

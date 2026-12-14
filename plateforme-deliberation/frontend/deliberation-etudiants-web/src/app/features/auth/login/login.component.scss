@@ -907,6 +907,18 @@ input {
   animation: view-in 0.3s $ease both;
 }
 
+/* Why the previous session ended (inactivity, signed out elsewhere): information, not an error. */
+.ended {
+  margin: 0 0 12px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  border-radius: 10px;
+  padding: 8px 12px;
+  color: var(--blue-text);
+  background: var(--blue-soft);
+  animation: view-in 0.3s $ease both;
+}
+
 /* Main button: grey until the form can be sent, then the accent.
    While working it shrinks to a round button with three dots; on success it shows a check. */
 .go {

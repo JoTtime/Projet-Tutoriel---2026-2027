@@ -113,6 +113,9 @@
                   {{ 'login.remember' | t }}
                 </label>
 
+                @if (endedKey() && !errorKey()) {
+                  <p class="ended" role="status">{{ endedKey() | t }}</p>
+                }
                 @if (errorKey()) {
                   <p class="err" role="alert">{{ errorKey() | t }}</p>
                 }

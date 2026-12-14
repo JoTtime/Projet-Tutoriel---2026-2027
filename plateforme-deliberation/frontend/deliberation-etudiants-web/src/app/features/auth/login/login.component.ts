@@ -44,6 +44,8 @@ export class LoginComponent {
   readonly linkInvalid = signal(false);
   readonly loading = signal(false);
   readonly errorKey = signal('');
+  /** Why the previous session ended (PB-07), shown above the form until the next attempt. */
+  readonly endedKey = signal(endedMessage(inject(ActivatedRoute).snapshot.queryParamMap.get('expired')));
   readonly showPassword = signal(false);
   readonly resetSent = signal(false);
   /** The submit button turns into a round check before leaving the page. */
@@ -114,6 +116,7 @@ export class LoginComponent {
   }
 
   submit(): void {
+    this.endedKey.set('');
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -328,4 +331,9 @@ function accountDisabled(err: unknown): boolean {
 
 function isEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value.trim());
+}
+
+/** ?expired=idle: signed out after inactivity; ?expired=ended: the server closed the session (PB-07). */
+function endedMessage(reason: string | null): string {
+  return reason === 'idle' ? 'login.ended.idle' : reason === 'ended' ? 'login.ended.other' : '';
 }

@@ -22,7 +22,12 @@ export interface LoginResponse {
   mustChangePassword: boolean;
   /** Lifetime of the access token, in seconds (the app session never outlives it). */
   expiresInSeconds?: number;
+  /** Time without activity after which the app signs the person out (PB-07), in seconds. */
+  idleTimeoutSeconds?: number;
 }
+
+/** Why the app ends the session: the person pressed "Sign out", or nothing happened for too long. */
+export type LogoutReason = 'USER' | 'INACTIVITY';
 
 /** New token returned by PUT /me/password: changing the password revokes the tokens issued before. */
 export interface PasswordChangeResult {
@@ -39,6 +44,7 @@ interface BackendLoginResponse {
   dashboardPath: string;
   menu: string[];
   mustChangePassword: boolean;
+  idleTimeoutSeconds?: number;
 }
 
 @Injectable({
@@ -53,6 +59,10 @@ export abstract class AuthApi {
   abstract requestPasswordReset(email: string): Observable<void>;
   /** Replaces the temporary password at the first sign-in; the answer carries the new token. */
   abstract changePassword(accessToken: string, currentPassword: string, newPassword: string): Observable<PasswordChangeResult>;
+  /** Ends the session on the server (POST /auth/logout): the token stops working at once. */
+  abstract logout(accessToken: string, reason: LogoutReason): Observable<void>;
+  /** Tells the server the person is still working (GET /auth/session), so the session stays open. */
+  abstract touchSession(): Observable<void>;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -93,6 +103,15 @@ export class HttpAuthApi extends AuthApi {
       { headers: { Authorization: `Bearer ${accessToken}` } }
     );
   }
+
+  /** The token is passed explicitly: the app forgets it right after sending this request. */
+  logout(accessToken: string, reason: LogoutReason): Observable<void> {
+    return this.http.post<void>(`${API_BASE_URL}/auth/logout`, { reason }, { headers: { Authorization: `Bearer ${accessToken}` } });
+  }
+
+  touchSession(): Observable<void> {
+    return this.http.get(`${API_BASE_URL}/auth/session`).pipe(map(() => undefined));
+  }
 }
 
 function isWrongClient(err: unknown): boolean {
@@ -107,6 +126,7 @@ function toLoginResponse(r: BackendLoginResponse): LoginResponse {
     fullName: `${r.user.prenom} ${r.user.nom}`.trim(),
     roles: r.user.roles,
     mustChangePassword: r.mustChangePassword,
-    expiresInSeconds: r.expiresInSeconds
+    expiresInSeconds: r.expiresInSeconds,
+    idleTimeoutSeconds: r.idleTimeoutSeconds
   };
 }

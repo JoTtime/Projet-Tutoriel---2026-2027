@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, map, tap } from 'rxjs';
 
-import { AuthApi, LoginRequest, LoginResponse } from '../api/auth.api';
+import { AuthApi, LoginRequest, LoginResponse, LogoutReason } from '../api/auth.api';
 import { DEV_BYPASS_AUTH } from '../config/dev.config';
 import { MobileOnlyAccountError } from '../models/auth-errors';
 import { ROLE_KEYS, Role, WEB_ROLES } from '../models/role.model';
@@ -71,7 +71,21 @@ export class AuthService {
     this.storage.updateToken(token);
   }
 
-  logout(): void {
+  /**
+   * Signs out: the server ends the session (the token stops working at once, PB-07), then the app forgets it.
+   * The app does not wait for the answer: without a network the session still ends here, and on the server
+   * after the inactivity delay.
+   */
+  logout(reason: LogoutReason = 'USER'): void {
+    const token = this.storage.getToken();
+    if (token && !DEV_BYPASS_AUTH) {
+      this.api.logout(token, reason).subscribe({ error: () => undefined });
+    }
+    this.clearSession();
+  }
+
+  /** Forgets the session without telling the server, which already ended it (401). */
+  clearSession(): void {
     this.storage.clear();
     this.theme.resetBrand();
   }
@@ -131,6 +145,6 @@ export class AuthService {
   }
 
   private save(r: LoginResponse): void {
-    this.storage.save(r.accessToken, r.email, r.roles, r.fullName, this.remember);
+    this.storage.save(r.accessToken, r.email, r.roles, r.fullName, this.remember, r.idleTimeoutSeconds);
   }
 }

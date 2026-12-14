@@ -2,16 +2,23 @@ package cm.saintjean.deliberation.identity.controller;
 
 import cm.saintjean.deliberation.identity.dto.LoginRequest;
 import cm.saintjean.deliberation.identity.dto.LoginResponse;
+import cm.saintjean.deliberation.identity.dto.LogoutRequest;
 import cm.saintjean.deliberation.identity.dto.PasswordResetConfirmation;
 import cm.saintjean.deliberation.identity.dto.PasswordResetRequest;
+import cm.saintjean.deliberation.identity.dto.SessionResponse;
+import cm.saintjean.deliberation.identity.entity.ClientType;
 import cm.saintjean.deliberation.identity.service.AuthService;
 import cm.saintjean.deliberation.identity.service.PasswordResetService;
+import cm.saintjean.deliberation.security.JwtAuthenticationFilter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.UUID;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -59,10 +66,25 @@ public class AuthController {
     }
 
     @Operation(summary = "Log out",
-        description = "Tokens are stateless: this records the logout in the audit trail, the client then discards its token.")
+        description = "Ends the session of the token on the server (PB-07): the token is refused afterwards, even before it "
+            + "expires. Optional body {\"reason\": \"INACTIVITY\"} when the app signs the person out after the inactivity "
+            + "delay; the audit trail then records SESSION_TIMEOUT instead of LOGOUT.")
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout() {
-        authService.logout();
+    public ResponseEntity<Void> logout(
+        @RequestAttribute(name = JwtAuthenticationFilter.SESSION_ATTRIBUTE, required = false) UUID sessionId,
+        @RequestAttribute(name = JwtAuthenticationFilter.CLIENT_ATTRIBUTE, required = false) ClientType client,
+        @RequestBody(required = false) LogoutRequest request) {
+        authService.logout(sessionId, client, request != null ? request.reason() : null);
         return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "Current session",
+        description = "When the session started, its last activity, its end and the inactivity delay. Like every request, "
+            + "it counts as activity: the apps call it while the person works, so the session stays open. 401 with details "
+            + "[SESSION_IDLE] or [SESSION_ENDED] once the session is over.")
+    @GetMapping("/session")
+    public SessionResponse session(
+        @RequestAttribute(name = JwtAuthenticationFilter.SESSION_ATTRIBUTE, required = false) UUID sessionId) {
+        return authService.currentSession(sessionId);
     }
 }

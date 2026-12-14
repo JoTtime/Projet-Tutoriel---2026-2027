@@ -165,6 +165,8 @@
   "login.demoStamp": "SIGNED",
   "login.email": "E-mail address",
   "login.emailError": "Enter a valid e-mail address.",
+  "login.ended.idle": "You were signed out after a period of inactivity. Sign in again to continue.",
+  "login.ended.other": "Your session has ended. Sign in again to continue.",
   "login.error.credentials": "E-mail address or password is incorrect.",
   "login.error.deactivated": "This account is deactivated. Contact the Administrator.",
   "login.error.google": "Google sign-in is not available yet. Use your e-mail and password.",
