@@ -1,14 +1,16 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, NgZone, inject } from '@angular/core';
 import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { IonApp, IonRouterOutlet, Platform } from '@ionic/angular/standalone';
 import { filter } from 'rxjs';
 
+import { AuthApi } from './core/api/auth.api';
 import { AuthService } from './core/services/auth.service';
 import { BackNavigationService } from './core/services/back-navigation.service';
 import { DrawerService } from './core/services/drawer.service';
 import { ThemeService } from './core/services/theme.service';
+import { TokenStorageService } from './core/services/token-storage.service';
 import { SideDrawerComponent } from './shared/components/side-drawer.component';
 import { StatusBarService } from './core/services/status-bar.service';
 
@@ -17,6 +19,12 @@ const DARK_TOP = ['/login', '/tabs/home', '/tabs/profile'];
 
 /** Ionic modals (sheets, sub-pages) on screen or sliding in: Ionic marks the others "overlay-hidden". */
 const OPEN_MODAL = 'ion-modal:not(.overlay-hidden)';
+
+/** What counts as using the app (PB-07). */
+const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'touchstart', 'wheel', 'scroll'];
+const WRITE_EVERY_MS = 5_000;
+/** The server is told at most once a minute that the person is still working. */
+const TOUCH_EVERY_MS = 60_000;
 
 function openModal(): HTMLIonModalElement | null {
   return document.querySelector<HTMLIonModalElement>(OPEN_MODAL);
@@ -41,6 +49,11 @@ export class AppComponent {
   readonly drawer = inject(DrawerService);
   /** Applies the saved theme (light, dark or the phone's) at start-up. */
   private readonly theme = inject(ThemeService);
+  private readonly storage = inject(TokenStorageService);
+  private readonly authApi = inject(AuthApi);
+  private readonly zone = inject(NgZone);
+  private lastWrite = 0;
+  private lastTouch = 0;
 
   constructor() {
     const statusBar = inject(StatusBarService);
@@ -52,9 +65,16 @@ export class AppComponent {
       .pipe(filter((e) => e instanceof NavigationStart))
       .subscribe(() => document.querySelectorAll<HTMLIonModalElement>(OPEN_MODAL).forEach((m) => void m.dismiss()));
 
-    // The session ends 12 hours after the sign-in (D16): checked every minute and when the app comes back.
-    const timer = setInterval(() => this.checkExpiry(), 60_000);
+    // The session ends 12 hours after the sign-in (D16), or after the inactivity delay (PB-07, 30 min by
+    // default, set on the server): checked every 15 seconds and when the app comes back to the screen.
+    const timer = setInterval(() => this.checkExpiry(), 15_000);
     const resume = App.addListener('resume', () => this.checkExpiry());
+    // A touch, a key or a scroll is activity; the server is told at most once a minute, so the session stays
+    // open there too even on screens that do not call it.
+    const onActivity = () => this.noteActivity();
+    this.zone.runOutsideAngular(() =>
+      ACTIVITY_EVENTS.forEach((type) => document.addEventListener(type, onActivity, { capture: true, passive: true }))
+    );
 
     // Phone's back button. Without a "backButton" listener, Android ignores the app and simply goes back
     // in the web history (an open sheet stayed on screen and the app jumped to Home). With one, the button
@@ -81,6 +101,7 @@ export class AppComponent {
 
     inject(DestroyRef).onDestroy(() => {
       clearInterval(timer);
+      ACTIVITY_EVENTS.forEach((type) => document.removeEventListener(type, onActivity, { capture: true }));
       void resume.then((h) => h.remove());
       void nativeListener?.then((h) => h.remove());
       handlers.forEach((s) => s.unsubscribe());
@@ -89,8 +110,33 @@ export class AppComponent {
 
   private checkExpiry(): void {
     if (this.auth.isExpired()) {
-      this.auth.logout();
+      this.auth.clearSession();
       void this.router.navigate(['/login'], { queryParams: { expired: 1 }, replaceUrl: true });
+    } else if (this.auth.isIdle()) {
+      this.zone.run(() => {
+        this.auth.logout('INACTIVITY');
+        void this.router.navigate(['/login'], { queryParams: { expired: 'idle' }, replaceUrl: true });
+      });
+    }
+  }
+
+  private noteActivity(): void {
+    if (!this.auth.isAuthenticated()) {
+      return;
+    }
+    const now = Date.now();
+    // Back from a locked phone: the first touch must not revive a session that is already over.
+    if (this.auth.isIdle(now)) {
+      this.checkExpiry();
+      return;
+    }
+    if (now - this.lastWrite >= WRITE_EVERY_MS) {
+      this.lastWrite = now;
+      this.storage.markActivity(now);
+    }
+    if (now - this.lastTouch >= TOUCH_EVERY_MS) {
+      this.lastTouch = now;
+      this.authApi.touchSession().subscribe({ error: () => undefined });
     }
   }
 }

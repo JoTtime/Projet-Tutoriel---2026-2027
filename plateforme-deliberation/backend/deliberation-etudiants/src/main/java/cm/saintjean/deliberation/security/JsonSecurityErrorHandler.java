@@ -1,6 +1,7 @@
 package cm.saintjean.deliberation.security;
 
 import cm.saintjean.deliberation.exception.ApiError;
+import cm.saintjean.deliberation.identity.service.SessionService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -21,6 +22,10 @@ public class JsonSecurityErrorHandler implements AuthenticationEntryPoint, Acces
 
     /** Code carried in "details" when the user must replace the temporary password first. */
     public static final String PASSWORD_CHANGE_REQUIRED = "PASSWORD_CHANGE_REQUIRED";
+    /** Code carried in "details" when the session of the token was signed out, replaced or is past its end. */
+    public static final String SESSION_ENDED = "SESSION_ENDED";
+    /** Code carried in "details" when the session ended after a period without activity. */
+    public static final String SESSION_IDLE = "SESSION_IDLE";
 
     private final ObjectMapper objectMapper;
 
@@ -31,7 +36,15 @@ public class JsonSecurityErrorHandler implements AuthenticationEntryPoint, Acces
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response,
                          AuthenticationException exception) throws IOException {
-        write(response, HttpStatus.UNAUTHORIZED, "Authentication required: send a valid Bearer token", List.of());
+        Object session = request.getAttribute(JwtAuthenticationFilter.SESSION_STATUS_ATTRIBUTE);
+        if (session == SessionService.Status.IDLE) {
+            write(response, HttpStatus.UNAUTHORIZED, "Your session ended after a period of inactivity. Sign in again",
+                List.of(SESSION_IDLE));
+        } else if (session == SessionService.Status.ENDED) {
+            write(response, HttpStatus.UNAUTHORIZED, "Your session has ended. Sign in again", List.of(SESSION_ENDED));
+        } else {
+            write(response, HttpStatus.UNAUTHORIZED, "Authentication required: send a valid Bearer token", List.of());
+        }
     }
 
     @Override

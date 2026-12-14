@@ -79,6 +79,8 @@
   "login.error.server": "Le serveur est injoignable. Vérifiez le Wi-Fi et réessayez.",
   "login.error.webOnly": "L’application Delibero est réservée aux membres et présidents de jury. Utilisez la plateforme web Delibero sur un ordinateur.",
   "login.expired": "Votre session a pris fin après 12 heures. Reconnectez-vous pour continuer.",
+  "login.expiredIdle": "Vous avez été déconnecté après une période d’inactivité. Reconnectez-vous pour continuer.",
+  "login.expiredOther": "Votre session a pris fin. Reconnectez-vous pour continuer.",
   "login.forgot": "Mot de passe oublié ?",
   "login.google": "Continuer avec Google",
   "login.help": "Pas encore de compte ? L’administrateur le crée pour vous.",

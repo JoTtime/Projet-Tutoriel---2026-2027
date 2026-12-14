@@ -9,6 +9,8 @@ import cm.saintjean.deliberation.identity.dto.UpdateProfileRequest;
 import cm.saintjean.deliberation.identity.dto.UserResponse;
 import cm.saintjean.deliberation.identity.entity.ClientType;
 import cm.saintjean.deliberation.identity.entity.RoleCode;
+import cm.saintjean.deliberation.identity.entity.SessionUtilisateur;
+import cm.saintjean.deliberation.identity.entity.SessionUtilisateur.MotifFin;
 import cm.saintjean.deliberation.identity.entity.Utilisateur;
 import cm.saintjean.deliberation.identity.repository.UtilisateurRepository;
 import cm.saintjean.deliberation.security.CurrentUser;
@@ -30,14 +32,16 @@ public class ProfileService {
     private final AuditService audit;
     private final UserMapper mapper;
     private final JwtService jwtService;
+    private final SessionService sessions;
 
     public ProfileService(UtilisateurRepository users, PasswordEncoder passwordEncoder,
-                          AuditService audit, UserMapper mapper, JwtService jwtService) {
+                          AuditService audit, UserMapper mapper, JwtService jwtService, SessionService sessions) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.audit = audit;
         this.mapper = mapper;
         this.jwtService = jwtService;
+        this.sessions = sessions;
     }
 
     @Transactional(readOnly = true)
@@ -61,8 +65,8 @@ public class ProfileService {
 
     /**
      * Changes my password. Every token issued before is revoked (the token version of the account is
-     * raised) and a new token for the same client is returned, so the person stays signed in here
-     * and nowhere else. This is also the only action a user on a temporary password may perform.
+     * raised, its sessions end) and a new session and token for the same client are returned, so the
+     * person stays signed in here and nowhere else. This is also the only action a user on a temporary password may perform.
      *
      * @param client the client of the current token; when unknown, the first client the roles allow
      */
@@ -85,8 +89,10 @@ public class ProfileService {
         audit.log(ENTITY, user.getId(), "PASSWORD_CHANGE", null, null, null);
 
         ClientType target = client != null ? client : defaultClient(user);
-        return new PasswordChangedResponse(jwtService.generate(UserPrincipal.from(user), target), "Bearer",
-            jwtService.getExpiresInSeconds(target));
+        sessions.endAllOf(user.getId(), MotifFin.MOT_DE_PASSE);
+        SessionUtilisateur session = sessions.open(user.getId(), target);
+        return new PasswordChangedResponse(jwtService.generate(UserPrincipal.from(user), target, session.getId()), "Bearer",
+            jwtService.getExpiresInSeconds(target), sessions.getIdleTimeoutSeconds(target));
     }
 
     private static ClientType defaultClient(Utilisateur user) {

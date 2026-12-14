@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable, delay, mergeMap, of, throwError, timer } from 'rxjs';
 
-import type { LoginRequest, LoginResponse, PasswordChangeResult } from '../api/auth.api';
+import type { LoginRequest, LoginResponse, LogoutReason, PasswordChangeResult } from '../api/auth.api';
 import { MOCK_USERS } from './mock-user-admin.api';
 
 /**
@@ -66,6 +66,14 @@ export class MockAuthApi {
       this.changed.add(user.email);
     }
     return of({ accessToken, expiresInSeconds: 28800 }).pipe(delay(500));
+  }
+
+  logout(_accessToken: string, _reason: LogoutReason): Observable<void> {
+    return of(undefined);
+  }
+
+  touchSession(): Observable<void> {
+    return of(undefined);
   }
 
   private findUser(email: string) {

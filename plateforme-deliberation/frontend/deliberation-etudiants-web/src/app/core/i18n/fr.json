@@ -165,6 +165,8 @@
   "login.demoStamp": "SIGNÉ",
   "login.email": "Adresse e-mail",
   "login.emailError": "Saisissez une adresse e-mail valide.",
+  "login.ended.idle": "Vous avez été déconnecté après une période d’inactivité. Reconnectez-vous pour continuer.",
+  "login.ended.other": "Votre session a pris fin. Reconnectez-vous pour continuer.",
   "login.error.credentials": "Adresse e-mail ou mot de passe incorrect.",
   "login.error.deactivated": "Ce compte est désactivé. Contactez l’administrateur.",
   "login.error.google": "La connexion Google n'est pas encore disponible. Utilisez votre e-mail et votre mot de passe.",

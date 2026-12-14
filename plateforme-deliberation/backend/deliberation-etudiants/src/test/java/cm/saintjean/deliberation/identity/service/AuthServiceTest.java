@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -18,7 +19,9 @@ import cm.saintjean.deliberation.identity.dto.LoginRequest;
 import cm.saintjean.deliberation.identity.dto.LoginResponse;
 import cm.saintjean.deliberation.identity.entity.ClientType;
 import cm.saintjean.deliberation.identity.entity.Role;
+import cm.saintjean.deliberation.identity.entity.SessionUtilisateur;
 import cm.saintjean.deliberation.identity.entity.Utilisateur;
+import cm.saintjean.deliberation.identity.repository.SessionUtilisateurRepository;
 import cm.saintjean.deliberation.identity.repository.UtilisateurRepository;
 import cm.saintjean.deliberation.security.JwtService;
 import java.time.Instant;
@@ -27,6 +30,7 @@ import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -42,6 +46,8 @@ class AuthServiceTest {
     private UtilisateurRepository users;
     private LoginAttemptService attempts;
     private AuthService service;
+    private SessionUtilisateurRepository sessionRepository;
+    private JwtService jwt;
     private Utilisateur admin;
     private Utilisateur jury;
 
@@ -49,8 +55,12 @@ class AuthServiceTest {
     void setUp() {
         users = mock(UtilisateurRepository.class);
         attempts = mock(LoginAttemptService.class);
-        service = new AuthService(users, encoder, new JwtService(SECRET, 8, 12), attempts,
-            mock(AuditService.class), new UserMapper());
+        JwtService jwt = new JwtService(SECRET, 8, 12);
+        sessionRepository = mock(SessionUtilisateurRepository.class);
+        when(sessionRepository.save(any(SessionUtilisateur.class))).thenAnswer(call -> call.getArgument(0));
+        service = new AuthService(users, encoder, jwt, attempts, mock(AuditService.class), new UserMapper(),
+            new SessionService(sessionRepository, mock(AuditService.class), jwt, 30, 20));
+        this.jwt = jwt;
 
         admin = account("admin", "admin@demo.local", 7L, "ADMIN");     // works on the web
         jury = account("mbarga", "mbarga@demo.local", 8L, "JURY");     // works on the mobile application
@@ -66,6 +76,23 @@ class AuthServiceTest {
             return "admin@demo.local".equalsIgnoreCase(email) ? Optional.of(admin)
                 : "mbarga@demo.local".equalsIgnoreCase(email) ? Optional.of(jury) : Optional.empty();
         });
+    }
+
+    @Test
+    void signInOpensASessionCarriedByTheToken() {
+        LoginResponse response = service.login(new LoginRequest("admin", PASSWORD, ClientType.WEB));
+
+        ArgumentCaptor<SessionUtilisateur> saved = ArgumentCaptor.forClass(SessionUtilisateur.class);
+        verify(sessionRepository).save(saved.capture());
+        assertEquals(7L, saved.getValue().getUtilisateurId());
+        assertEquals(ClientType.WEB, saved.getValue().getClient());
+        assertEquals(saved.getValue().getId(), JwtService.sessionOf(jwt.parse(response.accessToken())));
+    }
+
+    @Test
+    void theInactivityDelayOfTheClientIsSentWithTheSignIn() {
+        assertEquals(30 * 60, service.login(new LoginRequest("admin", PASSWORD, ClientType.WEB)).idleTimeoutSeconds());
+        assertEquals(20 * 60, service.login(new LoginRequest("mbarga", PASSWORD, ClientType.MOBILE)).idleTimeoutSeconds());
     }
 
     @Test

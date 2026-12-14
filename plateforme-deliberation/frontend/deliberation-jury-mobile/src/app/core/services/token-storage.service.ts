@@ -6,6 +6,11 @@ const EMAIL_KEY = 'delibero.jury.email';
 const NAME_KEY = 'delibero.jury.name';
 const ROLES_KEY = 'delibero.jury.roles';
 const EXPIRES_KEY = 'delibero.jury.expiresAt';
+const IDLE_KEY = 'delibero.jury.idleSeconds';
+const ACTIVITY_KEY = 'delibero.jury.lastActivity';
+
+/** Inactivity delay used when the server did not send one (PB-07). */
+export const DEFAULT_IDLE_SECONDS = 30 * 60;
 
 /** A mobile session lasts at most 12 hours (decision D16). */
 export const SESSION_MAX_MS = 12 * 60 * 60 * 1000;
@@ -17,7 +22,10 @@ export const SESSION_MAX_MS = 12 * 60 * 60 * 1000;
 @Injectable({ providedIn: 'root' })
 export class TokenStorageService {
   /** `lifetimeMs`: lifetime of the backend token, when shorter than 12 hours the session ends with it. */
-  save(token: string, email: string, roles: Role[], fullName = email, now = Date.now(), lifetimeMs = SESSION_MAX_MS): void {
+  save(token: string, email: string, roles: Role[], fullName = email, now = Date.now(), lifetimeMs = SESSION_MAX_MS,
+       idleSeconds = DEFAULT_IDLE_SECONDS): void {
+    sessionStorage.setItem(IDLE_KEY, String(idleSeconds));
+    sessionStorage.setItem(ACTIVITY_KEY, String(now));
     sessionStorage.setItem(TOKEN_KEY, token);
     sessionStorage.setItem(EMAIL_KEY, email);
     sessionStorage.setItem(NAME_KEY, fullName);
@@ -63,7 +71,23 @@ export class TokenStorageService {
     }
   }
 
+  /** Inactivity delay of the session, in milliseconds. */
+  getIdleMs(): number {
+    const seconds = Number(sessionStorage.getItem(IDLE_KEY));
+    return (seconds > 0 ? seconds : DEFAULT_IDLE_SECONDS) * 1000;
+  }
+
+  markActivity(now = Date.now()): void {
+    sessionStorage.setItem(ACTIVITY_KEY, String(now));
+  }
+
+  /** Time (ms) of the last activity, or null if unknown. */
+  getLastActivity(): number | null {
+    const value = Number(sessionStorage.getItem(ACTIVITY_KEY));
+    return value > 0 ? value : null;
+  }
+
   clear(): void {
-    [TOKEN_KEY, EMAIL_KEY, NAME_KEY, ROLES_KEY, EXPIRES_KEY].forEach((key) => sessionStorage.removeItem(key));
+    [TOKEN_KEY, EMAIL_KEY, NAME_KEY, ROLES_KEY, EXPIRES_KEY, IDLE_KEY, ACTIVITY_KEY].forEach((key) => sessionStorage.removeItem(key));
   }
 }

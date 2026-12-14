@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
+import { IdleService } from './core/services/idle.service';
 import { ThemeService } from './core/services/theme.service';
 
 @Component({
@@ -12,4 +13,9 @@ import { ThemeService } from './core/services/theme.service';
 export class AppComponent {
   /** Applies the saved theme (light, dark or system) as soon as the app starts. */
   private readonly theme = inject(ThemeService);
+
+  constructor() {
+    // Signs the person out after the inactivity delay (PB-07).
+    inject(IdleService).start();
+  }
 }

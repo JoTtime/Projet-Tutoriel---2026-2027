@@ -16,5 +16,7 @@ public record LoginResponse(
     List<String> menu,
     boolean mustChangePassword,
     /** The workspaces of ALL the roles of the user (A1). dashboardPath and menu are those of the main role on this client. */
-    List<Workspace> workspaces) {
+    List<Workspace> workspaces,
+    /** Minutes without activity after which the app signs the person out (PB-07), in seconds. */
+    long idleTimeoutSeconds) {
 }

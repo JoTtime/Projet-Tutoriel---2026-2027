@@ -43,7 +43,8 @@ export class LoginPage {
   readonly resetSent = signal(false);
   readonly resendIn = signal(0);
   /** Shown when the 12-hour session has ended. */
-  readonly expired = signal(inject(ActivatedRoute).snapshot.queryParamMap.has('expired'));
+  /** Why the previous session ended: after 12 hours, after inactivity (PB-07), or closed by the server. */
+  readonly expired = signal(endedMessage(inject(ActivatedRoute).snapshot.queryParamMap.get('expired')));
   private pending: LoginResponse | null = null;
   private countdown: ReturnType<typeof setInterval> | undefined;
 
@@ -103,7 +104,7 @@ export class LoginPage {
     }
     this.loading.set(true);
     this.errorKey.set('');
-    this.expired.set(false);
+    this.expired.set('');
     this.auth.login(this.form.getRawValue()).subscribe({
       next: (r) => {
         this.loading.set(false);
@@ -248,4 +249,9 @@ function accountDisabled(err: unknown): boolean {
 
 function isEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value.trim());
+}
+
+/** ?expired=1: 12 hours are over; ?expired=idle: signed out after inactivity; ?expired=ended: closed by the server. */
+function endedMessage(reason: string | null): string {
+  return reason === 'idle' ? 'login.expiredIdle' : reason === 'ended' ? 'login.expiredOther' : reason ? 'login.expired' : '';
 }
