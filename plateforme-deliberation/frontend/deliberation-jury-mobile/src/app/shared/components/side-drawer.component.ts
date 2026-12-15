@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, linkedSignal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { I18nService } from '../../core/i18n/i18n.service';
+import { I18nService, Lang } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
 import { AuthService } from '../../core/services/auth.service';
 import { ThemeService } from '../../core/services/theme.service';
@@ -52,22 +52,23 @@ import { IconDirective } from './icon.directive';
         <div class="row" [style.--k]="sessions.sessions().length + 4">
           <svg class="i" icon="globe"></svg>
           <span class="t">{{ 'drawer.language' | t }}</span>
-          <span class="seg" role="radiogroup" [attr.aria-label]="'drawer.language' | t">
-            <button type="button" role="radio" [attr.aria-checked]="i18n.lang() === 'en'" [class.on]="i18n.lang() === 'en'" (click)="i18n.use('en')">EN</button>
-            <button type="button" role="radio" [attr.aria-checked]="i18n.lang() === 'fr'" [class.on]="i18n.lang() === 'fr'" (click)="i18n.use('fr')">FR</button>
+          <span class="seg" role="radiogroup" [attr.aria-label]="'drawer.language' | t" [class.second]="shownLang() === 'fr'">
+            <i #thumb class="thumb" aria-hidden="true"></i>
+            <button type="button" role="radio" [attr.aria-checked]="shownLang() === 'en'" [class.on]="shownLang() === 'en'" (click)="useLang('en')">EN</button>
+            <button type="button" role="radio" [attr.aria-checked]="shownLang() === 'fr'" [class.on]="shownLang() === 'fr'" (click)="useLang('fr')">FR</button>
           </span>
         </div>
         <button
           class="row"
           type="button"
           role="switch"
-          [attr.aria-checked]="theme.isDark()"
+          [attr.aria-checked]="shownDark()"
           [style.--k]="sessions.sessions().length + 5"
-          (click)="theme.switchTo(theme.isDark() ? 'light' : 'dark', $event)"
+          (click)="toggleTheme($event)"
         >
-          <svg class="i" [icon]="theme.isDark() ? 'moon' : 'sun'"></svg>
+          <svg class="i" [icon]="shownDark() ? 'moon' : 'sun'"></svg>
           <span class="t">{{ 'drawer.dark' | t }}</span>
-          <span class="sw" [class.on]="theme.isDark()" aria-hidden="true"><i></i></span>
+          <span class="sw" [class.on]="shownDark()" aria-hidden="true"><i></i></span>
         </button>
       </div>
 
@@ -320,25 +321,46 @@ import { IconDirective } from './icon.directive';
       isolation: isolate;
     }
 
+    /* Language: a white thumb slides from EN to FR (and stretches on the way); the texts change once it is there */
     .seg {
-      display: inline-flex;
+      position: relative;
+      display: inline-grid;
+      grid-template-columns: 1fr 1fr;
       padding: 3px;
       border-radius: 12px;
       background: var(--m-card);
+      isolation: isolate;
+
+      .thumb {
+        position: absolute;
+        top: 3px;
+        bottom: 3px;
+        left: 3px;
+        width: calc(50% - 3px);
+        border-radius: 9px;
+        background: #fff;
+        box-shadow:
+          0 1px 2px rgba(15, 22, 41, 0.14),
+          0 4px 10px -4px rgba(15, 22, 41, 0.3);
+        transition: transform 0.42s cubic-bezier(0.34, 1.3, 0.64, 1);
+        z-index: -1;
+      }
+
+      &.second .thumb {
+        transform: translateX(100%);
+      }
 
       button {
         height: 28px;
         min-width: 40px;
         border-radius: 9px;
+        background: none;
         font-size: 12px;
         font-weight: 700;
         color: var(--muted);
-        transition:
-          background-color 0.4s var(--ease),
-          color 0.4s var(--ease);
+        transition: color 0.3s var(--ease);
 
         &.on {
-          background: #fff;
           color: #0f1629;
         }
       }
@@ -351,8 +373,9 @@ import { IconDirective } from './icon.directive';
       background: var(--m-line);
       position: relative;
       flex: none;
-      transition: background-color 0.5s var(--ease);
+      transition: background-color 0.3s var(--ease);
 
+      /* the knob moves first; the theme changes once it is there (see toggleTheme) */
       i {
         position: absolute;
         top: 3px;
@@ -361,7 +384,7 @@ import { IconDirective } from './icon.directive';
         height: 20px;
         border-radius: 50%;
         background: #fff;
-        transition: transform 0.6s var(--ease-spring);
+        transition: transform 0.32s cubic-bezier(0.34, 1.3, 0.64, 1);
       }
 
       &.on {
@@ -408,11 +431,18 @@ export class SideDrawerComponent {
   readonly drawer = inject(DrawerService);
   readonly sessions = inject(SessionService);
 
+  /** What the switches show: they move at once, the change itself follows once they are in place. */
+  protected readonly shownLang = linkedSignal(() => this.i18n.lang());
+  protected readonly shownDark = linkedSignal(() => this.theme.isDark());
+  private readonly thumb = viewChild<ElementRef<HTMLElement>>('thumb');
+  private langTimer?: ReturnType<typeof setTimeout>;
+  private themeTimer?: ReturnType<typeof setTimeout>;
+
   // Read when the drawer opens: the drawer exists before anyone signs in.
   protected readonly who = computed(() => {
     this.drawer.open();
+    this.auth.identityVersion();
     const full = this.auth.getFullName();
-    const last = full.split(/\s+/).slice(1).join(' ') || full;
     const chair = this.auth.isChair();
     return {
       roleKey: this.auth.getRoleKey(),
@@ -422,10 +452,36 @@ export class SideDrawerComponent {
         .slice(0, 2)
         .map((p) => p[0]!.toUpperCase())
         .join(''),
-      name: chair ? this.i18n.t('home.professor', { name: last }) : full,
+      name: full,
       chair
     };
   });
+
+  /** The thumb slides (stretching on the way), then every text of the app changes language. */
+  useLang(lang: Lang): void {
+    if (lang === this.shownLang()) {
+      return;
+    }
+    this.shownLang.set(lang);
+    this.thumb()?.nativeElement.animate?.(
+      [{ scale: '1 1' }, { scale: '1.35 0.86', offset: 0.45 }, { scale: '1 1' }],
+      { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+    );
+    clearTimeout(this.langTimer);
+    this.langTimer = setTimeout(() => this.i18n.use(lang), 360);
+  }
+
+  /**
+   * The knob slides first, then the new theme opens as a circle from it. Changing the theme redraws the whole app
+   * (one heavy frame): done while nothing moves, the knob never stops half-way.
+   */
+  toggleTheme(event: MouseEvent): void {
+    const dark = !this.shownDark();
+    this.shownDark.set(dark);
+    const from = { clientX: event.clientX, clientY: event.clientY };
+    clearTimeout(this.themeTimer);
+    this.themeTimer = setTimeout(() => this.theme.switchTo(dark ? 'dark' : 'light', from), 340);
+  }
 
   signOut(): void {
     this.drawer.hide();

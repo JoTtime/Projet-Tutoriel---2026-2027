@@ -58,7 +58,7 @@ describe('LoginPage', () => {
     page.form.setValue({ email: 'nobody@saintjean.cm', password: 'secret' });
     page.submit();
     const req = http.expectOne('/api/v1/auth/login');
-    expect(req.request.body).toEqual({ login: 'nobody@saintjean.cm', password: 'secret' });
+    expect(req.request.body).toEqual({ login: 'nobody@saintjean.cm', password: 'secret', client: 'MOBILE', deviceId: jasmine.any(String) });
     req.flush({ status: 401, message: 'Invalid credentials' }, { status: 401, statusText: 'Unauthorized' });
     tick(100);
     fixture.detectChanges();
@@ -128,9 +128,10 @@ describe('LoginPage', () => {
     const req = http.expectOne('/api/v1/me/password');
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({ currentPassword: 'temporary', newPassword: 'A-long-passw0rd' });
-    req.flush(null, { status: 204, statusText: 'No Content' });
+    // The server revokes the sign-in token and answers with a new one, which the app keeps.
+    req.flush({ accessToken: 'jwt-new', tokenType: 'Bearer', expiresInSeconds: 7200, idleTimeoutSeconds: 1800 });
     tick(1000);
-    expect(TestBed.inject(TokenStorageService).getToken()).toBe('jwt');
+    expect(TestBed.inject(TokenStorageService).getToken()).toBe('jwt-new');
     fixture.destroy();
     flush();
   }));

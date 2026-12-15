@@ -133,9 +133,10 @@ describe('LoginComponent', () => {
     const req = http.expectOne('/api/v1/me/password');
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({ currentPassword: 'temporary', newPassword: 'A-long-passw0rd' });
-    req.flush(null, { status: 204, statusText: 'No Content' });
+    // The server revokes the sign-in token and answers with a new one, which the app keeps.
+    req.flush({ accessToken: 'jwt-new', tokenType: 'Bearer', expiresInSeconds: 7200, idleTimeoutSeconds: 1800 });
     tick(100);
-    expect(sessionStorage.getItem('deliberation.token')).not.toBeNull();
+    expect(sessionStorage.getItem('deliberation.token')).toBe('jwt-new');
     expect(component.done()).toBeTrue();
     flush();
   }));

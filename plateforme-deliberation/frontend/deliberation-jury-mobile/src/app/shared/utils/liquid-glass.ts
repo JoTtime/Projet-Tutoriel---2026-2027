@@ -11,6 +11,53 @@
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const made = new Map<string, string>();
+let counter = 0;
+/** Above this many filters, the ones no element uses any more are removed (one per size seen while resizing). */
+const KEEP = 12;
+
+/** Adds the filter to the page and forgets the ones no element refers to any more. */
+function register(key: string, svg: SVGSVGElement, id: string): void {
+  document.body.appendChild(svg);
+  made.set(key, id);
+  if (made.size <= KEEP) {
+    return;
+  }
+  for (const [k, old] of made) {
+    if (old !== id && !document.querySelector(`[style*='#${old}"'],[style*='#${old})']`)) {
+      document.getElementById(old)?.closest('svg')?.remove();
+      made.delete(k);
+    }
+  }
+}
+
+/**
+ * Calls `apply` when the element changes size, at most once per frame. With `settleMs`, waits until the size
+ * has stopped changing (a window being resized): the map is drawn for the final size only.
+ */
+export function onSizeChange(el: Element, apply: () => void, settleMs = 0): () => void {
+  let frame = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let first = true;
+  const run = () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(apply);
+  };
+  const observer = new ResizeObserver(() => {
+    if (first || settleMs === 0) {
+      first = false;
+      run();
+      return;
+    }
+    clearTimeout(timer);
+    timer = setTimeout(run, settleMs);
+  });
+  observer.observe(el);
+  return () => {
+    observer.disconnect();
+    cancelAnimationFrame(frame);
+    clearTimeout(timer);
+  };
+}
 
 export interface GlassOptions {
   /** Width of the bending band along the edge, in px. */
@@ -41,9 +88,8 @@ export function glassFilter(width: number, height: number, radius: number, optio
   if (!map) {
     return null;
   }
-  const id = `lg-${made.size + 1}`;
-  document.body.appendChild(buildFilter(id, w, h, map, scale, dispersion));
-  made.set(key, id);
+  const id = `lg-${++counter}`;
+  register(key, buildFilter(id, w, h, map, scale, dispersion), id);
   return id;
 }
 
@@ -78,9 +124,8 @@ export function curvedGlassFilter(
   if (!map) {
     return null;
   }
-  const id = `lg-${made.size + 1}`;
-  document.body.appendChild(buildFilter(id, w, h, map, scale, dispersion));
-  made.set(key, id);
+  const id = `lg-${++counter}`;
+  register(key, buildFilter(id, w, h, map, scale, dispersion), id);
   return id;
 }
 

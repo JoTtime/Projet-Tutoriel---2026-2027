@@ -378,18 +378,63 @@ button.set:active {
 }
 
 /* Short message at the bottom of the screen */
-.toast {
+/* Messages after a change: at the top of the screen, under the status bar. The zone is always there (an
+   announced live region); the message comes and goes inside it. */
+.toast-zone {
   position: fixed;
-  left: 16px;
-  right: 16px;
-  bottom: calc(76px + var(--safe-bottom));
+  inset: 0 0 auto;
   z-index: 60;
+  padding: calc(10px + var(--safe-top)) 16px 0;
+  pointer-events: none;
+}
+
+.toast {
   background: var(--blue);
   color: #fff;
-  border-radius: 14px;
-  padding: 12px 14px;
-  font-size: 13.5px;
-  box-shadow: 0 12px 28px -12px rgba(14, 24, 64, 0.6);
+  border-radius: 16px;
+  padding: 13px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  box-shadow:
+    0 16px 34px -14px rgba(14, 24, 64, 0.6),
+    0 2px 6px rgba(14, 24, 64, 0.18);
+  pointer-events: auto;
+}
+
+/* Drops in from the top with a small bounce, goes back up when it leaves (animate.enter / animate.leave) */
+.toast-in {
+  animation: toast-in 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.toast-out {
+  animation: toast-out 0.3s cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+@keyframes toast-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-130%) scale(0.92);
+    filter: blur(6px);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(6%) scale(1.01);
+    filter: blur(0);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(-120%) scale(0.96);
+    filter: blur(4px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -493,16 +538,17 @@ ion-app.drawer-moving > ion-router-outlet {
   overflow: hidden;
 }
 
-/* While the page moves or the theme changes, the liquid glass (SVG refraction in backdrop-filter,
-   recomputed at every frame) is replaced by a plain frosted glass, much cheaper to draw. */
+/* While the menu is open or moving, the page behind it is a small tilted preview: its liquid glass (SVG
+   refraction in backdrop-filter) is replaced by a plain frosted glass. Drawn on a 3D-tilted page, the refraction
+   was recomputed each time something changed in the menu (the EN/FR slide, the theme switch) and could freeze
+   the screen for most of a second. The page is back in place before the refraction returns, and nothing is
+   swapped during the theme circle (the menu stays open), so the screen does not blink. */
+ion-app.drawer-open [glass],
+ion-app.drawer-open .lg,
+ion-app.drawer-open ion-tab-bar .band,
 ion-app.drawer-moving [glass],
 ion-app.drawer-moving .lg,
-ion-app.drawer-moving ion-tab-bar .band,
-ion-app.drawer-moving ion-tab-bar .lens,
-html.theme-vt [glass],
-html.theme-vt .lg,
-html.theme-vt ion-tab-bar .band,
-html.theme-vt ion-tab-bar .lens {
+ion-app.drawer-moving ion-tab-bar .band {
   backdrop-filter: blur(8px) saturate(160%) !important;
   -webkit-backdrop-filter: blur(8px) saturate(160%) !important;
 }

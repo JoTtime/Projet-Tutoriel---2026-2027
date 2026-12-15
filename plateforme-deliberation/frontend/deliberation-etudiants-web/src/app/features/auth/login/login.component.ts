@@ -44,6 +44,8 @@ export class LoginComponent {
   readonly linkInvalid = signal(false);
   readonly loading = signal(false);
   readonly errorKey = signal('');
+  /** Values of the error text ({minutes} of the other device's session). */
+  readonly errorParams = signal<Record<string, number>>({});
   /** Why the previous session ended (PB-07), shown above the form until the next attempt. */
   readonly endedKey = signal(endedMessage(inject(ActivatedRoute).snapshot.queryParamMap.get('expired')));
   readonly showPassword = signal(false);
@@ -312,9 +314,25 @@ export class LoginComponent {
     if (status === 423) {
       return 'login.error.locked';
     }
+    const minutes = otherDeviceMinutes(err);
+    if (minutes !== null) {
+      this.errorParams.set({ minutes });
+      return 'login.error.otherDevice';
+    }
     // Only the backend's own "account disabled" answer says deactivated; any other 403 (CORS, proxy...) is a server problem.
     return status === 403 && accountDisabled(err) ? 'login.error.deactivated' : 'login.error.server';
   }
+}
+
+/** 409 ALREADY_SIGNED_IN: the account is signed in on another device. Gives the minutes after which that session ends. */
+function otherDeviceMinutes(err: unknown): number | null {
+  const body = err instanceof HttpErrorResponse && err.status === 409 ? (err.error as { details?: unknown } | null) : null;
+  const details = Array.isArray(body?.details) ? (body.details as unknown[]).map(String) : [];
+  if (!details.includes('ALREADY_SIGNED_IN')) {
+    return null;
+  }
+  const minutes = Number(details.find((d) => d.startsWith('idleMinutes:'))?.slice('idleMinutes:'.length));
+  return Number.isFinite(minutes) && minutes > 0 ? minutes : 30;
 }
 
 /** The backend answers 400 with details [INVALID_RESET_TOKEN] for an unknown, used or expired link. */

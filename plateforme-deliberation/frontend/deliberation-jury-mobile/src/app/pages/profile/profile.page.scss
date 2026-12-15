@@ -244,29 +244,27 @@ main {
   }
 }
 
+/* same shape as the web tags: solid fill of its colour, white text */
 .st2 {
   margin-left: auto;
   flex: none;
-  border-radius: 9px;
-  padding: 4px 8px;
+  border-radius: 10px;
+  padding: 4px 9px;
   font-size: 12px;
   font-weight: 600;
-  background: var(--m-sky);
-  color: var(--blue);
+  background: var(--blue);
+  color: #fff;
 
   &.a {
-    background: var(--amber-soft);
-    color: #8a5d00;
+    background: #a87600;
   }
 
   &.g {
-    background: #eceff6;
-    color: var(--muted);
+    background: #5d6a8f;
   }
 
   &.t {
-    background: var(--teal-soft);
-    color: var(--teal-ink);
+    background: #00805a;
   }
 }
 

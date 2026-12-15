@@ -62,7 +62,7 @@
               <button type="button" class="fg" (click)="openForgot()">{{ 'login.forgot' | t }}</button>
 
               @if (errorKey()) {
-                <p class="srv" role="alert">{{ errorKey() | t }}</p>
+                <p class="srv" role="alert">{{ errorKey() | t: errorParams() }}</p>
               }
 
               <button class="go" type="submit" [class.ready]="canSignIn()" [class.busy]="loading()" [class.done]="done()" [disabled]="loading() || done()" [attr.aria-busy]="loading()">
@@ -140,7 +140,7 @@
                 }
               </ul>
               @if (errorKey()) {
-                <p class="srv" role="alert">{{ errorKey() | t }}</p>
+                <p class="srv" role="alert">{{ errorKey() | t: errorParams() }}</p>
               }
               <button class="go" type="submit" [class.ready]="rules()[0].ok && passwordsMatch()" [class.busy]="loading()" [class.done]="done()" [disabled]="loading() || done()">
                 <span class="lbl">{{ 'login.change.submit' | t }}</span>

@@ -153,4 +153,8 @@
   </div>
 }
 
-<div class="toast" [class.on]="toast()" role="status"><app-icon name="lock" />{{ toast() }}</div>
+<div class="toast-zone" role="status">
+  @if (toast()) {
+    <div class="toast" animate.enter="toast-in" animate.leave="toast-out"><app-icon name="lock" />{{ toast() }}</div>
+  }
+</div>

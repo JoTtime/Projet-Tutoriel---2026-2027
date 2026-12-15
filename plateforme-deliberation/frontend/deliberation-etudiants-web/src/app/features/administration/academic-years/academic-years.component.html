@@ -1,2 +1,416 @@
-<app-page-header title="ph.years.title" subtitle="ph.years.sub"></app-page-header>
-<p class="todo">{{ 'common.todo' | t }}</p>
+<app-page-header title="ph.years.title" subtitle="years.sub" back="/administration" backLabel="nav.administration">
+  <button type="button" class="btn p" (click)="openCreate()"><app-icon name="plus" />{{ 'years.new' | t }}</button>
+</app-page-header>
+
+<!-- The year chosen in the header (the open year by default): the main element of the page -->
+@if (!loading() && !loadFailed()) {
+  @if (current(); as shown) {
+    @for (y of [shown]; track y.id) {
+    <section class="cur swap" [attr.data-st]="y.status" aria-labelledby="cur-label">
+      <div class="cur-top">
+        <div>
+          <p class="cur-eye">
+            <span
+              class="tag"
+              [class.green]="y.status === 'OUVERTE'"
+              [class.blue]="y.status === 'CLOTUREE'"
+              [class.amber]="y.status === 'PLANIFIEE'"
+              >{{ 'years.status.' + y.status | t }}</span
+            >
+            {{ (y.status === 'OUVERTE' ? 'years.current' : 'years.shown') | t }}
+            @if (y.status !== 'OUVERTE' && openYear(); as o) {
+              <button type="button" class="back-open" (click)="showOpenYear()">{{ 'years.backToOpen' | t: { label: o.label } }}</button>
+            }
+          </p>
+          <h2 id="cur-label" class="num">{{ y.label }}</h2>
+          <p class="cur-period">{{ period(y.start, y.end) }}</p>
+        </div>
+        <div class="cur-acts">
+          <button type="button" class="btn" (click)="openDetail(y)"><app-icon name="eye" />{{ 'years.details' | t }}</button>
+          @if (canEdit(y)) {
+            <button type="button" class="btn" (click)="openEdit(y)"><app-icon name="edit" />{{ 'years.edit' | t }}</button>
+          }
+          @switch (y.status) {
+            @case ('PLANIFIEE') {
+              @if (isOver(y)) {
+                <button type="button" class="btn" (click)="askStatus(y, 'CLOTUREE')"><app-icon name="lock" />{{ 'years.action.CLOTUREE' | t }}</button>
+              } @else {
+                <button type="button" class="btn" (click)="askStatus(y, 'OUVERTE')"><app-icon name="ok" />{{ 'years.action.OUVERTE' | t }}</button>
+              }
+            }
+            @case ('OUVERTE') {
+              <button type="button" class="btn" (click)="askStatus(y, 'CLOTUREE')"><app-icon name="lock" />{{ 'years.action.CLOTUREE' | t }}</button>
+            }
+            @case ('CLOTUREE') {
+              <button type="button" class="btn" (click)="askStatus(y, 'ARCHIVEE')"><app-icon name="lock" />{{ 'years.action.ARCHIVEE' | t }}</button>
+            }
+          }
+        </div>
+      </div>
+
+      @if (timeline(); as tl) {
+        @if (tl.parts.length || tl.today !== null) {
+        <div class="bar" role="img" [attr.aria-label]="'years.barLabel' | t: { label: y.label }">
+          @for (p of tl.parts; track p.rank) {
+            <span class="seg-s" [class.s2]="p.rank === 2" [style.left.%]="p.left" [style.width.%]="p.width"></span>
+          }
+          @if (tl.today !== null) {
+            <span class="today" [style.left.%]="tl.today"><b>{{ 'years.today' | t }}</b></span>
+          }
+        </div>
+        }
+        <ul class="sems">
+          @for (s of y.semesters; track s.rank) {
+            <li [class.now]="tl.active?.rank === s.rank">
+              <i [class.s2]="s.rank === 2"></i>
+              <div>
+                <b>{{ s.label }}</b>
+                <small>{{ period(s.start, s.end) }}</small>
+              </div>
+              @if (tl.active?.rank === s.rank) {
+                <span class="tag blue">{{ 'years.inProgress' | t }}</span>
+              }
+            </li>
+          }
+        </ul>
+        <p class="cur-foot">
+          @if (y.status !== 'OUVERTE') {
+            {{ 'years.meaning.' + y.status | t }}
+          } @else if (tl.daysLeft > 0) {
+            {{ i18n.plural('years.daysLeft', tl.daysLeft, { date: day(y.end) }) }}
+          } @else {
+            {{ 'years.ended' | t: { date: day(y.end) } }}
+          }
+        </p>
+      }
+    </section>
+    }
+  } @else {
+    <section class="cur none rise" style="--i: 1">
+      <div>
+        <h2>{{ 'years.noneOpen' | t }}</h2>
+        <p>{{ 'years.noneOpenText' | t }}</p>
+      </div>
+    </section>
+  }
+}
+
+<section class="sec-card rise" style="--i: 2">
+  <div class="sec-head">
+    <div>
+      <h2>{{ 'years.all' | t }}</h2>
+      <p>{{ 'years.allText' | t }}</p>
+    </div>
+  </div>
+  <div class="sec-head tools">
+    <div class="filters" role="group" [attr.aria-label]="'years.col.status' | t">
+      <button type="button" class="filter" [class.on]="filter() === ''" [attr.aria-pressed]="filter() === ''" (click)="filter.set('')">
+        {{ 'years.filterAll' | t }} <b>{{ count('') }}</b>
+      </button>
+      @for (s of statuses; track s) {
+        <button type="button" class="filter" [class.on]="filter() === s" [attr.aria-pressed]="filter() === s" (click)="filter.set(s)">
+          {{ 'years.statuses.' + s | t }} <b>{{ count(s) }}</b>
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (loading()) {
+    <p class="state" role="status">{{ 'years.loading' | t }}</p>
+  } @else if (loadFailed()) {
+    <div class="state" role="alert">
+      <p>{{ 'years.loadFailed' | t }}</p>
+      <button type="button" class="btn" (click)="load()"><app-icon name="repeat" />{{ 'years.retry' | t }}</button>
+    </div>
+  } @else if (shown().length === 0) {
+    <div class="state">
+      <p>{{ (years().length === 0 ? 'years.empty' : 'years.emptyFilter') | t }}</p>
+      @if (years().length === 0) {
+        <button type="button" class="btn" (click)="openCreate()"><app-icon name="plus" />{{ 'years.new' | t }}</button>
+      }
+    </div>
+  } @else {
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th>{{ 'years.col.year' | t }}</th>
+            <th>{{ 'years.col.semesters' | t }}</th>
+            <th>{{ 'years.col.status' | t }}</th>
+            <th class="r">{{ 'years.col.actions' | t }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (y of shown(); track y.id) {
+            <tr class="clk" [class.sel]="detail()?.id === y.id" [class.chosen]="current()?.id === y.id" (click)="chooseAndOpen(y)">
+              <td>
+                <button type="button" class="yl num" [attr.aria-label]="'years.detailsOf' | t: { label: y.label }" (click)="chooseAndOpen(y); $event.stopPropagation()">{{ y.label }}</button>
+                <small>{{ period(y.start, y.end) }}</small>
+              </td>
+              <td class="sm">
+                @for (s of y.semesters; track s.rank) {
+                  <span><b>{{ s.label }}</b> {{ period(s.start, s.end) }}</span>
+                }
+              </td>
+              <td>
+                <span
+                  class="tag"
+                  [class.green]="y.status === 'OUVERTE'"
+                  [class.blue]="y.status === 'CLOTUREE'"
+                  [class.amber]="y.status === 'PLANIFIEE'"
+                >
+                  {{ 'years.status.' + y.status | t }}
+                </span>
+              </td>
+              <td class="r">
+                <span class="row-acts" (click)="$event.stopPropagation()">
+                  @if (canEdit(y)) {
+                    <button type="button" class="btn sm" [attr.aria-label]="'years.editOf' | t: { label: y.label }" (click)="openEdit(y)">{{ 'years.edit' | t }}</button>
+                  }
+                  @switch (y.status) {
+                    @case ('PLANIFIEE') {
+                      @if (isOver(y)) {
+                        <button type="button" class="btn sm" (click)="askStatus(y, 'CLOTUREE')">{{ 'years.action.CLOTUREE' | t }}</button>
+                      } @else {
+                        <button type="button" class="btn sm" (click)="askStatus(y, 'OUVERTE')">{{ 'years.action.OUVERTE' | t }}</button>
+                      }
+                    }
+                    @case ('OUVERTE') {
+                      <button type="button" class="btn sm" (click)="askStatus(y, 'CLOTUREE')">{{ 'years.action.CLOTUREE' | t }}</button>
+                    }
+                    @case ('CLOTUREE') {
+                      <button type="button" class="btn sm" (click)="askStatus(y, 'ARCHIVEE')">{{ 'years.action.ARCHIVEE' | t }}</button>
+                    }
+                    @default {
+                      <span class="ro">{{ 'common.readOnly' | t }}</span>
+                    }
+                  }
+                </span>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+  <p class="sec-foot"><span class="aud"><app-icon name="hist" />{{ 'years.audited' | t }}</span></p>
+</section>
+
+<!-- One year: what its status means, what it holds, its history -->
+@if (detail(); as d) {
+  <div class="mo side" appPortal (mousedown)="$event.target === $event.currentTarget ? closeDetail() : null">
+    <aside class="pane" role="dialog" aria-modal="true" aria-labelledby="dt">
+      <header class="pane-head">
+        <div>
+          <span
+            class="tag"
+            [class.green]="d.status === 'OUVERTE'"
+            [class.blue]="d.status === 'CLOTUREE'"
+            [class.amber]="d.status === 'PLANIFIEE'"
+          >
+            {{ 'years.status.' + d.status | t }}
+          </span>
+          <h2 id="dt" class="num">{{ d.label }}</h2>
+          <p>{{ period(d.start, d.end) }}</p>
+        </div>
+        <button type="button" class="close" [attr.aria-label]="'years.closePanel' | t" (click)="closeDetail()"><app-icon name="x" /></button>
+      </header>
+
+      <p class="meaning"><app-icon [name]="d.status === 'CLOTUREE' || d.status === 'ARCHIVEE' ? 'lock' : 'clock'" />{{ 'years.meaning.' + d.status | t }}</p>
+
+      <div class="pane-acts">
+        @if (canEdit(d)) {
+          <button type="button" class="btn" (click)="openEdit(d)"><app-icon name="edit" />{{ 'years.edit' | t }}</button>
+        }
+        @switch (d.status) {
+          @case ('PLANIFIEE') {
+            @if (isOver(d)) {
+              <button type="button" class="btn" (click)="askStatus(d, 'CLOTUREE')"><app-icon name="lock" />{{ 'years.action.CLOTUREE' | t }}</button>
+            } @else {
+              <button type="button" class="btn" (click)="askStatus(d, 'OUVERTE')"><app-icon name="ok" />{{ 'years.action.OUVERTE' | t }}</button>
+            }
+          }
+          @case ('OUVERTE') {
+            <button type="button" class="btn" (click)="askStatus(d, 'CLOTUREE')"><app-icon name="lock" />{{ 'years.action.CLOTUREE' | t }}</button>
+          }
+          @case ('CLOTUREE') {
+            <button type="button" class="btn" (click)="askStatus(d, 'ARCHIVEE')"><app-icon name="lock" />{{ 'years.action.ARCHIVEE' | t }}</button>
+          }
+        }
+      </div>
+
+      <h3>{{ 'years.form.semesters' | t }}</h3>
+      <ul class="sems">
+        @for (s of d.semesters; track s.rank) {
+          <li>
+            <i [class.s2]="s.rank === 2"></i>
+            <div><b>{{ s.label }}</b><small>{{ period(s.start, s.end) }}</small></div>
+          </li>
+        }
+      </ul>
+
+      <h3>{{ 'years.content.title' | t: { label: d.label } }}</h3>
+      @if (content(); as c) {
+        <dl class="figs">
+          <div><dt>{{ 'years.content.enrolments' | t }}</dt><dd class="num">{{ c.enrolments.toLocaleString(i18n.locale()) }}</dd></div>
+          <div><dt>{{ 'years.content.classes' | t }}</dt><dd class="num">{{ c.classes.toLocaleString(i18n.locale()) }}</dd></div>
+          <div><dt>{{ 'years.content.courses' | t }}</dt><dd class="num">{{ c.courses.toLocaleString(i18n.locale()) }}</dd></div>
+          <div><dt>{{ 'years.content.marks' | t }}</dt><dd class="num">{{ c.marks.toLocaleString(i18n.locale()) }}</dd></div>
+        </dl>
+        <p class="delib">
+          <b>{{ 'years.content.deliberations' | t }}</b>
+          @if (deliberations().total === 0) {
+            <span class="muted">{{ 'years.content.noDeliberation' | t }}</span>
+          } @else {
+            @for (r of deliberations().rows; track r.status) {
+              <span class="tag">{{ label('years.delib.' + r.status, r.status) }}<b class="num">{{ r.count }}</b></span>
+            }
+          }
+        </p>
+      } @else if (contentFailed()) {
+        <p class="muted">{{ 'years.content.failed' | t }}</p>
+      } @else {
+        <p class="muted" role="status">{{ 'years.loading' | t }}</p>
+      }
+
+      <h3>{{ 'years.hist.title' | t }}</h3>
+      @if (history(); as lines) {
+        @if (lines.length === 0) {
+          <p class="muted">{{ 'years.hist.none' | t }}</p>
+        } @else {
+          <ol class="hist">
+            @for (l of lines; track l.id) {
+              <li>
+                <div class="h-top">
+                  <b>{{ label('years.hist.action.' + l.action, l.action) }}</b>
+                  <span class="muted">{{ historyObject(l) }}</span>
+                  <time class="muted">{{ when(l.at) }}</time>
+                </div>
+                <p class="muted">{{ l.author ?? ('years.hist.unknown' | t) }}</p>
+                @for (c of l.changes; track c.field) {
+                  <p class="chg">
+                    <span>{{ label('years.field.' + c.field, c.field) }}</span>
+                    <s>{{ historyValue(c.field, c.before) }}</s><app-icon name="arr" />{{ historyValue(c.field, c.after) }}
+                  </p>
+                }
+                @if (l.reason) {
+                  <p class="why">{{ l.reason }}</p>
+                }
+              </li>
+            }
+          </ol>
+        }
+      } @else if (historyFailed()) {
+        <p class="muted">{{ 'years.hist.failed' | t }}</p>
+      } @else {
+        <p class="muted" role="status">{{ 'years.loading' | t }}</p>
+      }
+    </aside>
+  </div>
+}
+
+<!-- New year / edit -->
+@if (formOpen()) {
+  <div class="mo" appPortal (mousedown)="$event.target === $event.currentTarget ? closeForm() : null">
+    <form class="dg" [class.wide]="editing()" role="dialog" aria-modal="true" aria-labelledby="ft" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <h2 id="ft">{{ editing() ? ('years.form.editTitle' | t: { label: editing()!.label }) : ('years.form.newTitle' | t) }}</h2>
+      <p class="hint">{{ (editing() ? 'years.form.editHint' : 'years.form.newHint') | t }}</p>
+      @if (formError()) {
+        <p class="err" role="alert">{{ formError() }}</p>
+      }
+
+      <div class="f">
+        <label for="yl">{{ 'years.form.label' | t }}</label>
+        <input id="yl" #firstField formControlName="label" placeholder="2026-2027" autocomplete="off" (blur)="onLabel()" />
+        <small class="fh">{{ 'years.form.labelHint' | t }}</small>
+      </div>
+      <div class="r2">
+        <div class="f"><label for="ys">{{ 'years.form.start' | t }}</label><input id="ys" type="date" formControlName="start" /></div>
+        <div class="f"><label for="ye">{{ 'years.form.end' | t }}</label><input id="ye" type="date" formControlName="end" /></div>
+      </div>
+
+      @if (editing(); as ed) {
+        <fieldset class="semf">
+          <legend>{{ 'years.form.semesters' | t }}</legend>
+          @for (r of [1, 2]; track r) {
+            <div class="semrow">
+              <div class="f">
+                <label [attr.for]="'sl' + r">{{ 'years.form.semLabel' | t: { rank: r } }}</label>
+                <input [id]="'sl' + r" [formControlName]="'s' + r + 'Label'" maxlength="50" autocomplete="off" />
+              </div>
+              <div class="f">
+                <label [attr.for]="'ss' + r">{{ 'years.form.start' | t }}</label>
+                <input [id]="'ss' + r" type="date" [formControlName]="'s' + r + 'Start'" />
+              </div>
+              <div class="f">
+                <label [attr.for]="'se' + r">{{ 'years.form.end' | t }}</label>
+                <input [id]="'se' + r" type="date" [formControlName]="'s' + r + 'End'" />
+              </div>
+            </div>
+          }
+        </fieldset>
+        <div class="f">
+          <label for="yr">
+            {{ 'years.form.reason' | t }}
+            @if (ed.status === 'OUVERTE') {
+              <em class="req">{{ 'years.form.required' | t }}</em>
+            } @else {
+              <em>{{ 'years.form.optional' | t }}</em>
+            }
+          </label>
+          <textarea id="yr" formControlName="reason" rows="2" maxlength="1000"></textarea>
+          <small class="fh">{{ (ed.status === 'OUVERTE' ? 'years.form.reasonOpenHint' : 'years.form.reasonHint') | t }}</small>
+        </div>
+      } @else {
+        <p class="note"><app-icon name="layers" />{{ 'years.form.semNote' | t }}</p>
+      }
+
+      <div class="bs">
+        <button class="btn" type="button" (click)="closeForm()">{{ 'common.cancel' | t }}</button>
+        <button class="btn p" type="submit" [disabled]="saving()">{{ (editing() ? 'years.form.save' : 'years.form.create') | t }}</button>
+      </div>
+    </form>
+  </div>
+}
+
+<!-- Open / close / archive -->
+@if (pending(); as p) {
+  <div class="mo" appPortal (mousedown)="$event.target === $event.currentTarget ? closeStatus() : null">
+    <div class="dg" role="alertdialog" aria-modal="true" aria-labelledby="st" aria-describedby="sd">
+      <h2 id="st">{{ 'years.confirm.' + p.target + '.title' | t: { label: p.year.label } }}</h2>
+      <p class="hint" id="sd">{{ 'years.confirm.' + p.target + '.text' | t: { label: p.year.label } }}</p>
+      @if (p.target === 'CLOTUREE' && p.year.status === 'PLANIFIEE') {
+        <p class="note"><app-icon name="hist" />{{ 'years.confirm.pastYear' | t: { date: day(p.year.end) } }}</p>
+      }
+      @if (statusError(); as e) {
+        <div class="err" role="alert">
+          <p>{{ e.text }}</p>
+          @if (e.items.length) {
+            <ul>
+              @for (item of e.items; track item) {
+                <li>{{ item }}</li>
+              }
+            </ul>
+          }
+        </div>
+      }
+      @if (needsReason(p.target)) {
+        <div class="f">
+          <label for="sr">{{ 'years.form.reason' | t }} <em class="req">{{ 'years.form.required' | t }}</em></label>
+          <textarea id="sr" rows="2" maxlength="1000" [value]="statusReason()" (input)="statusReason.set($any($event.target).value)"></textarea>
+          <small class="fh">{{ 'years.form.reasonHint' | t }}</small>
+        </div>
+      }
+      <div class="bs">
+        <button class="btn" type="button" (click)="closeStatus()">{{ 'common.cancel' | t }}</button>
+        <button class="btn p" type="button" [disabled]="changing()" (click)="confirmStatus()">{{ 'years.action.' + p.target | t }}</button>
+      </div>
+    </div>
+  </div>
+}
+
+<div class="toast-zone" role="status">
+  @if (toast()) {
+    <div class="toast" animate.enter="toast-in" animate.leave="toast-out"><app-icon name="ok" />{{ toast() }}</div>
+  }
+</div>

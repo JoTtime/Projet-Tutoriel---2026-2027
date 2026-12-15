@@ -26,7 +26,9 @@ public class SessionUtilisateur {
         /** No activity for longer than the configured delay. */
         INACTIVITE,
         /** The password changed (by the person, a reset link or an administrator). */
-        MOT_DE_PASSE
+        MOT_DE_PASSE,
+        /** The same device signed in again: its new session replaces this one (V12). */
+        REMPLACEE
     }
 
     /** Last activity is written at most this often, not on every request. */
@@ -58,16 +60,30 @@ public class SessionUtilisateur {
     @Column(name = "motif_fin", length = 20)
     private MotifFin motifFin;
 
+    /** Random id the app keeps on the device (V12): the same device may sign in again, another one may not. */
+    @Column(length = 64, updatable = false)
+    private String appareil;
+
     protected SessionUtilisateur() {
     }
 
     public SessionUtilisateur(Long utilisateurId, ClientType client, Instant creeLe, Duration duree) {
+        this(utilisateurId, client, null, creeLe, duree);
+    }
+
+    public SessionUtilisateur(Long utilisateurId, ClientType client, String appareil, Instant creeLe, Duration duree) {
         this.id = UUID.randomUUID();
         this.utilisateurId = utilisateurId;
         this.client = client;
+        this.appareil = appareil;
         this.creeLe = creeLe;
         this.derniereActivite = creeLe;
         this.expireLe = creeLe.plus(duree);
+    }
+
+    /** True when the session was opened on that device. A session without device (opened before V12) matches none. */
+    public boolean memeAppareil(String other) {
+        return appareil != null && appareil.equals(other);
     }
 
     /** Open, not past its end, and used recently enough (design: estValide). */
@@ -128,5 +144,9 @@ public class SessionUtilisateur {
 
     public MotifFin getMotifFin() {
         return motifFin;
+    }
+
+    public String getAppareil() {
+        return appareil;
     }
 }

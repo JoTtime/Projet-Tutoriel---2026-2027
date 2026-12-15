@@ -1,16 +1,19 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRouteSnapshot, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 
 import { DashboardApi } from '../../core/api/dashboard.api';
+import { ProfileApi } from '../../core/api/profile.api';
 import { I18nService, Lang } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
 import { AuthService } from '../../core/services/auth.service';
+import { SelectedYearService } from '../../core/services/selected-year.service';
 import { ThemeChoice, ThemeService } from '../../core/services/theme.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { NotificationBellComponent } from '../../shared/components/notification-bell/notification-bell.component';
-import { glassFilter } from '../../shared/utils/liquid-glass';
+import { glassFilter, onSizeChange } from '../../shared/utils/liquid-glass';
 import { NAV_BOTTOM, NAV_ITEMS, NavItem } from '../nav-items';
 
 /** Route data that replaces the current session in the header (e.g. the Administration workspace). */
@@ -22,7 +25,7 @@ export interface WorkspaceData {
 
 @Component({
   selector: 'app-main-layout',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, IconComponent, NotificationBellComponent, TranslatePipe],
+  imports: [NgTemplateOutlet, RouterOutlet, RouterLink, RouterLinkActive, IconComponent, NotificationBellComponent, TranslatePipe],
   templateUrl: './main-layout.component.html',
   styleUrl: './main-layout.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -58,6 +61,8 @@ export class MainLayoutComponent {
   private readonly topBar = viewChild<ElementRef<HTMLElement>>('topBar');
   /** backdrop-filter of the top bar: liquid glass (refraction at the edges) in Chromium, frosted glass elsewhere. */
   readonly glass = signal('blur(18px) saturate(160%)');
+  /** backdrop-filter of the sidebar: the same liquid glass, sized to the sidebar (open or folded). */
+  readonly sideGlass = signal('blur(18px) saturate(160%)');
   readonly fullName = computed(() => (this.auth.identityVersion(), this.auth.getFullName()));
   readonly email = computed(() => (this.auth.identityVersion(), this.auth.getEmail()));
   readonly roleKey = this.auth.getRoleKey();
@@ -68,6 +73,15 @@ export class MainLayoutComponent {
   )[this.auth.getMainRole()] ?? null;
 
   readonly session = toSignal(inject(DashboardApi).getCurrentSession());
+  private readonly yearContext = inject(SelectedYearService);
+  /** The academic year shown everywhere, chosen in the header (the open year by default). */
+  readonly selectedYear = this.yearContext.selected;
+  readonly yearList = computed(() => this.yearContext.years() ?? []);
+  readonly yearLabel = computed(() => {
+    const y = this.selectedYear();
+    return y ? y.label : this.yearContext.years() === null ? '' : this.i18n.t('shell.year.none');
+  });
+  readonly yearMenuOpen = signal(false);
   readonly workspace = toSignal(
     this.router.events.pipe(
       filter((e) => e instanceof NavigationEnd),
@@ -91,9 +105,52 @@ export class MainLayoutComponent {
   ];
 
   constructor() {
+    this.yearContext.load();
     this.theme.applyBrandFromEmail(this.auth.getEmail());
     const destroyRef = inject(DestroyRef);
-    afterNextRender(() => this.moveIndicator());
+
+    // The name can be changed elsewhere (the mobile app, an administrator): the server's copy wins, read at start
+    // and each time the tab comes back to the front (at most every 15 s).
+    const profiles = inject(ProfileApi);
+    let synced = 0;
+    const syncIdentity = () => {
+      if (!this.auth.hasStoredSession() || Date.now() - synced < 15_000) {
+        return;
+      }
+      synced = Date.now();
+      profiles.me().subscribe({
+        next: (p) => this.auth.updateIdentity(p.email, `${p.firstName} ${p.lastName}`.trim()),
+        error: () => undefined
+      });
+    };
+    syncIdentity();
+    const onVisible = () => document.visibilityState === 'visible' && syncIdentity();
+    document.addEventListener('visibilitychange', onVisible);
+    destroyRef.onDestroy(() => document.removeEventListener('visibilitychange', onVisible));
+    afterNextRender(() => {
+      this.moveIndicator();
+      const nav = this.side()?.nativeElement;
+      if (!nav) {
+        return;
+      }
+      // The highlight follows the active entry: routerLinkActive marks it after the navigation, and the entries
+      // only get their final place once the menu is laid out (fonts, folding). Re-placed at most once per frame.
+      let frame = 0;
+      const schedule = () => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => this.moveIndicator());
+      };
+      const marks = new MutationObserver(schedule);
+      marks.observe(nav, { subtree: true, attributes: true, attributeFilter: ['class'] });
+      const sizes = new ResizeObserver(schedule);
+      sizes.observe(nav);
+      void document.fonts?.ready.then(schedule);
+      destroyRef.onDestroy(() => {
+        cancelAnimationFrame(frame);
+        marks.disconnect();
+        sizes.disconnect();
+      });
+    });
     afterNextRender(() => {
       const el = this.topBar()?.nativeElement;
       if (!el || !/Chrome|Chromium|Edg\//.test(navigator.userAgent)) {
@@ -101,14 +158,28 @@ export class MainLayoutComponent {
       }
       const update = () => {
         const { width, height } = el.getBoundingClientRect();
-        const id = width > 0 && height > 0 ? glassFilter(width, height, 24, { bezel: 26, scale: 64 }) : null;
+        const id = width > 0 && height > 0 ? glassFilter(width, height, 24, { bezel: 12, scale: 22 }) : null;
         if (id) {
           this.glass.set(`url(#${id}) saturate(180%) brightness(1.05)`);
         }
       };
-      const observer = new ResizeObserver(update);
-      observer.observe(el);
-      destroyRef.onDestroy(() => observer.disconnect());
+      // While the window is being resized, the last filter stays: the map is drawn once the size settles.
+      destroyRef.onDestroy(onSizeChange(el, update, 160));
+    });
+    afterNextRender(() => {
+      const el = this.side()?.nativeElement;
+      if (!el || !/Chrome|Chromium|Edg\//.test(navigator.userAgent)) {
+        return;
+      }
+      // The map is drawn for the final size only: while the sidebar folds or opens, the last filter stays.
+      const update = () => {
+        const { width, height } = el.getBoundingClientRect();
+        const id = width > 0 && height > 0 ? glassFilter(width, height, 24, { bezel: 22, scale: 48 }) : null;
+        if (id) {
+          this.sideGlass.set(`url(#${id}) saturate(180%) brightness(1.05)`);
+        }
+      };
+      destroyRef.onDestroy(onSizeChange(el, update, 160));
     });
     const sub = this.router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe(() =>
       requestAnimationFrame(() => this.moveIndicator())
@@ -134,25 +205,44 @@ export class MainLayoutComponent {
     // Several entries can match (/academic and /academic/grade-import): keep the most precise one.
     const matches = [...nav.querySelectorAll<HTMLElement>('a.on')];
     const active = matches.sort((a, b) => (b.getAttribute('href') ?? '').length - (a.getAttribute('href') ?? '').length)[0];
-    nav.querySelectorAll('a.here').forEach((a) => a.classList.remove('here'));
-    active?.classList.add('here');
-    nav.style.setProperty('--ind-o', active ? '1' : '0');
-    if (active) {
+    // Only touch the classes when they change: the menu watches them to re-place the highlight.
+    nav.querySelectorAll('a.here').forEach((a) => a !== active && a.classList.remove('here'));
+    if (active && !active.classList.contains('here')) {
+      active.classList.add('here');
+    }
+    // An entry not laid out yet (offsetParent null) has no position: keep the highlight hidden until it has one.
+    const placed = !!active && active.offsetParent !== null;
+    nav.style.setProperty('--ind-o', placed ? '1' : '0');
+    if (placed) {
       nav.style.setProperty('--ind-y', `${active.offsetTop}px`);
     }
   }
 
+  toggleYearMenu(): void {
+    const open = !this.yearMenuOpen();
+    this.closeMenus();
+    this.yearMenuOpen.set(open);
+  }
+
+  chooseYear(id: number): void {
+    this.yearContext.select(id);
+    this.closeMenus();
+  }
+
   toggleUserMenu(): void {
+    this.yearMenuOpen.set(false);
     this.helpOpen.set(false);
     this.userMenuOpen.update((o) => !o);
   }
 
   toggleHelp(): void {
+    this.yearMenuOpen.set(false);
     this.userMenuOpen.set(false);
     this.helpOpen.update((o) => !o);
   }
 
   closeMenus(): void {
+    this.yearMenuOpen.set(false);
     this.userMenuOpen.set(false);
     this.helpOpen.set(false);
   }

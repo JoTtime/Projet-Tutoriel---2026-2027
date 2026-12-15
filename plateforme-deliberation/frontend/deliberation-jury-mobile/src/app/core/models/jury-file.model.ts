@@ -2,10 +2,11 @@
 export type DecisionState = 'ADMIS' | 'ADMIS_APRES_RATTRAPAGE' | 'SOUS_CONDITION' | 'A_DELIBERER' | 'AJOURNE' | 'BLOQUE_POUR_DETTE';
 
 /** Colours of the decision states (design document, Table 9). */
+/** Fill of each state tag (solid, white text, like the web tags): dark enough for white text. */
 export const STATE_COLORS: Record<DecisionState, string> = {
   ADMIS: '#007a55',
-  ADMIS_APRES_RATTRAPAGE: '#2c9a6f',
-  SOUS_CONDITION: '#e0a800',
+  ADMIS_APRES_RATTRAPAGE: '#1f7f59',
+  SOUS_CONDITION: '#a87600',
   A_DELIBERER: '#2848d0',
   AJOURNE: '#d9363e',
   BLOQUE_POUR_DETTE: '#c8161d'

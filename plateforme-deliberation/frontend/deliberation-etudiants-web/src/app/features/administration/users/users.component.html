@@ -32,26 +32,27 @@
   <button class="btn p" type="button" (click)="reviewAccounts()">{{ 'users.never.review' | t }} <app-icon name="arr" /></button>
 </div>
 
-<div class="g4">
-  <div class="card s">
-    <div class="t">{{ 'users.stat.total' | t }}<app-icon name="users" /></div>
-    <strong>{{ stats().total }}</strong>
-    <p class="ok"><app-icon name="shield" />{{ 'users.stat.totalNote' | t }}</p>
+<div class="g4 kt">
+  <div class="tile t-blue">
+    <div class="th"><span class="ti"><app-icon name="users" /></span>{{ 'users.stat.total' | t }}</div>
+    <p class="big">{{ stats().total }}</p>
+    <p class="ctx">{{ 'users.stat.totalNote' | t }}</p>
+    <span class="deco" aria-hidden="true"><app-icon name="users" /></span>
   </div>
-  <div class="card s">
-    <div class="t">{{ 'users.stat.active' | t }}<app-icon name="fchk" /></div>
-    <strong>{{ stats().active }}</strong>
-    <p>{{ 'users.stat.activeNote' | t }}</p>
+  <div class="tile t-teal">
+    <div class="th"><span class="ti"><app-icon name="fchk" /></span>{{ 'users.stat.active' | t }}</div>
+    <p class="big">{{ stats().active }}</p>
+    <p class="ctx">{{ 'users.stat.activeNote' | t }}</p>
   </div>
-  <div class="card s">
-    <div class="t">{{ 'users.stat.jury' | t }}<app-icon name="gavel" /></div>
-    <strong>{{ stats().jury }}</strong>
-    <p><span class="blue">{{ 'users.stat.juryChair' | t }}</span> · {{ 'users.stat.juryNote' | t }}</p>
+  <div class="tile t-sky">
+    <div class="th"><span class="ti"><app-icon name="gavel" /></span>{{ 'users.stat.jury' | t }}</div>
+    <p class="big">{{ stats().jury }}</p>
+    <p class="ctx">{{ 'users.stat.juryChair' | t }} · {{ 'users.stat.juryNote' | t }}</p>
   </div>
-  <div class="card s">
-    <div class="t">{{ 'users.stat.deactivated' | t }}<app-icon name="warn" /></div>
-    <strong>{{ stats().deactivated }}</strong>
-    <p class="amber">{{ 'users.stat.deactivatedNote' | t }}</p>
+  <div class="tile t-amber">
+    <div class="th"><span class="ti"><app-icon name="warn" /></span>{{ 'users.stat.deactivated' | t }}</div>
+    <p class="big">{{ stats().deactivated }}</p>
+    <p class="ctx">{{ 'users.stat.deactivatedNote' | t }}</p>
   </div>
 </div>
 
@@ -104,11 +105,11 @@
         <div class="tr" [class.off]="!u.active">
           <div class="nm">
             <i>{{ initials(u) }}</i>
-            <div>{{ u.firstName }} {{ u.lastName }}<small>{{ u.email }} · {{ schoolCodes(u) }}</small></div>
+            <div>{{ u.firstName }} {{ u.lastName }}<small [title]="u.email">{{ u.email }} · {{ schoolCodes(u) }}</small></div>
           </div>
           <div class="rls">
             @for (r of u.roles; track r) {
-              <span [class]="'rl ' + roleChip[r]">{{ roleKeys[r] | t }}</span>
+              <span [class]="'rl ' + roleChip[r]" [title]="roleKeys[r] | t">{{ roleKeys[r] | t }}</span>
             }
           </div>
           <div>{{ accessKey(u) | t }}</div>
@@ -301,4 +302,8 @@
   </div>
 }
 
-<div class="toast" [class.on]="toast()" role="status"><app-icon name="ok" />{{ toast() }}</div>
+<div class="toast-zone" role="status">
+  @if (toast()) {
+    <div class="toast" animate.enter="toast-in" animate.leave="toast-out"><app-icon name="ok" />{{ toast() }}</div>
+  }
+</div>

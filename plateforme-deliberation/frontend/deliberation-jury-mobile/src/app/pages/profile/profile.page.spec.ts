@@ -57,7 +57,7 @@ describe('ProfilePage', () => {
     const page = fixture.componentInstance;
     const el: HTMLElement = fixture.nativeElement;
     expect(page.profile()?.email).toBe('p.nkoulou@saintjean.cm');
-    expect(el.querySelector('h1')?.textContent).toContain('Professor');
+    expect(el.querySelector('h1')?.textContent).toContain('Pauline');
     expect(el.textContent).not.toContain('signature');
     expect(el.textContent).not.toContain('Biometric');
     fixture.destroy();
@@ -103,7 +103,7 @@ describe('ProfilePage', () => {
     page.passwordForm.setValue({ current: 'old', next: 'short', confirm: 'short' });
     page.changePassword();
     expect(page.passwordError()).toContain('10 characters');
-    page.passwordForm.setValue({ current: 'old', next: 'long-enough-1', confirm: 'long-enough-2' });
+    page.passwordForm.setValue({ current: 'old', next: 'Long-enough-1', confirm: 'Long-enough-2' });
     page.changePassword();
     expect(page.passwordError()).toContain('different');
     fixture.destroy();

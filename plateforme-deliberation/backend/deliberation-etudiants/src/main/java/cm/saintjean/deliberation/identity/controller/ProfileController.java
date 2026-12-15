@@ -13,6 +13,7 @@ import cm.saintjean.deliberation.identity.service.ProfileService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -52,8 +53,9 @@ public class ProfileController {
     @PutMapping("/me/password")
     public PasswordChangedResponse changePassword(
         @Valid @RequestBody ChangePasswordRequest request,
-        @RequestAttribute(name = JwtAuthenticationFilter.CLIENT_ATTRIBUTE, required = false) ClientType client) {
-        return profileService.changePassword(request, client);
+        @RequestAttribute(name = JwtAuthenticationFilter.CLIENT_ATTRIBUTE, required = false) ClientType client,
+        @RequestAttribute(name = JwtAuthenticationFilter.SESSION_ATTRIBUTE, required = false) UUID sessionId) {
+        return profileService.changePassword(request, client, sessionId);
     }
 
     @Operation(summary = "Dashboard of my main role",

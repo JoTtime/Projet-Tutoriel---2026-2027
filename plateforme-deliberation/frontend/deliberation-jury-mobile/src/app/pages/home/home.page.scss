@@ -170,9 +170,9 @@ ion-content {
     display: inline-flex;
     align-items: center;
     padding: 2px 8px;
-    border-radius: 99px;
-    background: var(--blue-soft);
-    color: var(--blue-text);
+    border-radius: 10px;
+    background: var(--blue);
+    color: #fff;
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.04em;
@@ -440,15 +440,15 @@ ion-content {
     color: var(--text);
   }
 
+  /* same shape as the web tags: solid amber, white text */
   .rv {
     flex: none;
-    padding: 7px 14px;
-    border-radius: 99px;
-    background: #f6dc7e;
-    /* fixed navy: the pill stays yellow in both themes, so its text must not follow the theme */
-    color: #1a2456;
-    font-size: 13px;
-    font-weight: 700;
+    padding: 4px 9px;
+    border-radius: 10px;
+    background: #a87600;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
   }
 
   .chev {
@@ -563,27 +563,18 @@ a.row:active {
   }
 }
 
-/* Decision state: dot and label on a pale tint of its colour */
+/* Decision state: same shape as the web tags (solid fill of its colour, white text, no dot) */
 .st {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
   padding: 4px 9px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--c) 12%, transparent);
-  color: color-mix(in srgb, var(--c) 85%, var(--text));
+  border-radius: 10px;
+  background: var(--c);
+  color: #fff;
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
-
-  &::before {
-    content: '';
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--c);
-  }
 }
 
 .lead {
@@ -610,21 +601,20 @@ a.row:active {
   gap: 5px;
   flex: none;
   padding: 4px 9px;
-  border-radius: 8px;
+  border-radius: 10px;
   font-style: normal;
   font-size: 12px;
   font-weight: 600;
-  background: var(--amber-soft);
-  color: var(--amber-ink);
+  /* same shape as the web tags: solid fill, white text, no icon */
+  background: #a87600;
+  color: #fff;
 
   .i {
-    width: 13px;
-    height: 13px;
+    display: none;
   }
 
   &.open {
-    background: var(--teal-soft);
-    color: var(--teal-ink);
+    background: #00805a;
   }
 }
 

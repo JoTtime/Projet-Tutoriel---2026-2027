@@ -52,11 +52,10 @@ export class HomePage {
   readonly colors = STATE_COLORS;
   readonly threshold = THRESHOLD;
 
-  /** "Professor Nkoulou" for the Jury Chair, as in the mock-ups. */
+  /** First and last name as saved in the account: no title is stored, so none is added. */
   readonly displayName = computed(() => {
-    const full = this.auth.getFullName();
-    const last = full.split(/\s+/).slice(1).join(' ') || full;
-    return this.isChair ? this.i18n.t('home.professor', { name: last }) : full;
+    this.auth.identityVersion();
+    return this.auth.getFullName();
   });
 
 

@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { Observable, map, tap } from 'rxjs';
 
 import { AuthApi, LoginRequest, LoginResponse, LogoutReason } from '../api/auth.api';
@@ -121,8 +121,15 @@ export class AuthService {
     return this.storage.getRoles().includes('PRESIDENT');
   }
 
+  /** Raised when the name or the e-mail changes, so that what shows them is drawn again (home, drawer). */
+  readonly identityVersion = signal(0);
+
   updateIdentity(email: string, fullName: string): void {
+    if (email === this.getEmail() && fullName === this.getFullName()) {
+      return;
+    }
     this.storage.updateIdentity(email, fullName);
+    this.identityVersion.update((v) => v + 1);
   }
 
   getEmail(): string {
@@ -143,5 +150,6 @@ export class AuthService {
   private save(r: LoginResponse): void {
     const lifetimeMs = r.expiresInSeconds ? r.expiresInSeconds * 1000 : undefined;
     this.storage.save(r.accessToken, r.email, r.roles, r.fullName, Date.now(), lifetimeMs, r.idleTimeoutSeconds);
+    this.identityVersion.update((v) => v + 1);
   }
 }

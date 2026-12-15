@@ -69,7 +69,7 @@ export class ThemeService {
   }
 
   /** Same as set(), animated from the point the user clicked. */
-  switchTo(choice: ThemeChoice, from?: MouseEvent): void {
+  switchTo(choice: ThemeChoice, from?: Pick<MouseEvent, 'clientX' | 'clientY'>): void {
     const willBeDark = choice === 'dark' || (choice === 'system' && !!this.media?.matches);
     const view = this.document.defaultView;
     const reduced = view?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -92,11 +92,14 @@ export class ThemeService {
     html.style.setProperty('--vt-x', `${x}px`);
     html.style.setProperty('--vt-y', `${y}px`);
     html.style.setProperty('--vt-r', `${r}px`);
-    html.classList.add('theme-vt');
     const id = ++this.switchId;
-    const transition = this.document.startViewTransition(() => this.set(choice));
-    // Two frames after the end, so the screen is fully drawn in the new theme before the liquid glass
-    // (simplified during the switch, see global.scss) comes back: no flash of the old theme.
+    // The class is set inside the update, together with the theme: the picture of the old screen is taken
+    // as it is, so nothing changes on screen before the circle starts.
+    const transition = this.document.startViewTransition(() => {
+      html.classList.add('theme-vt');
+      this.set(choice);
+    });
+    // Two frames after the end, so the screen is fully drawn in the new theme.
     // A switch made while a circle is still growing ends the first one: that end must not remove the
     // class the new circle needs.
     void transition.finished.finally(() =>

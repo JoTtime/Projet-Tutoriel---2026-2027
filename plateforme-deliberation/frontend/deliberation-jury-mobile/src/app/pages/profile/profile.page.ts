@@ -63,8 +63,8 @@ export class ProfilePage {
   readonly isChair = this.auth.isChair();
   readonly roleKey = this.auth.getRoleKey();
   readonly lastName = computed(() => this.profile()?.lastName ?? '');
-  /** "Professor" for the Jury Chair (as in the mock-ups), the first name otherwise. */
-  readonly title = computed(() => (this.isChair ? this.i18n.t('profile.titleChair') : this.profile()?.firstName ?? ''));
+  /** First name, shown before the last name (no title is stored for an account). */
+  readonly title = computed(() => this.profile()?.firstName ?? '');
   readonly initials = computed(() => {
     const p = this.profile();
     return p ? `${p.firstName[0] ?? ''}${p.lastName[0] ?? ''}`.toUpperCase() : '';

@@ -5,7 +5,6 @@ import { AuthApi, LoginRequest, LoginResponse, LogoutReason } from '../api/auth.
 import { DEV_BYPASS_AUTH } from '../config/dev.config';
 import { MobileOnlyAccountError } from '../models/auth-errors';
 import { ROLE_KEYS, Role, WEB_ROLES } from '../models/role.model';
-import { ThemeService } from './theme.service';
 import { TokenStorageService } from './token-storage.service';
 
 export type { LoginRequest, LoginResponse } from '../api/auth.api';
@@ -16,7 +15,6 @@ export { MobileOnlyAccountError } from '../models/auth-errors';
 export class AuthService {
   private readonly api = inject(AuthApi);
   private readonly storage = inject(TokenStorageService);
-  private readonly theme = inject(ThemeService);
   private remember = false;
   /** Changes when the person edits their profile, so that headers showing the name refresh. */
   readonly identityVersion = signal(0);
@@ -84,10 +82,12 @@ export class AuthService {
     this.clearSession();
   }
 
-  /** Forgets the session without telling the server, which already ended it (401). */
+  /**
+   * Forgets the session without telling the server, which already ended it (401).
+   * The school colour stays until the sign-in page opens (it resets it there): the dashboard being left keeps its colour.
+   */
   clearSession(): void {
     this.storage.clear();
-    this.theme.resetBrand();
   }
 
   isAuthenticated(): boolean {
@@ -103,8 +103,16 @@ export class AuthService {
   }
 
   updateIdentity(email: string, fullName: string): void {
+    if (email === this.getEmail() && fullName === this.getFullName()) {
+      return;
+    }
     this.storage.updateIdentity(email, fullName);
     this.identityVersion.update((v) => v + 1);
+  }
+
+  /** True when a real session token is stored (not the development bypass). */
+  hasStoredSession(): boolean {
+    return !DEV_BYPASS_AUTH && this.storage.getToken() !== null;
   }
 
   getEmail(): string {

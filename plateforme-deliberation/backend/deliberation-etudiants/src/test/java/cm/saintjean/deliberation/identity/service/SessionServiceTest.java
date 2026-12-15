@@ -15,6 +15,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import cm.saintjean.deliberation.audit.service.AuditService;
+import cm.saintjean.deliberation.exception.AuthException;
 import cm.saintjean.deliberation.identity.entity.ClientType;
 import cm.saintjean.deliberation.identity.entity.SessionUtilisateur;
 import cm.saintjean.deliberation.identity.entity.SessionUtilisateur.MotifFin;
@@ -22,10 +23,12 @@ import cm.saintjean.deliberation.identity.repository.SessionUtilisateurRepositor
 import cm.saintjean.deliberation.security.JwtService;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 
 /** PB-07: signing out ends the session, an unused session ends after the configured delay, the token's end still applies. */
 class SessionServiceTest {
@@ -54,8 +57,8 @@ class SessionServiceTest {
 
     @Test
     void openSessionLastsAsLongAsTheTokenOfItsClient() {
-        SessionUtilisateur web = service.open(7L, ClientType.WEB);
-        SessionUtilisateur mobile = service.open(7L, ClientType.MOBILE);
+        SessionUtilisateur web = service.open(7L, ClientType.WEB, "pc");
+        SessionUtilisateur mobile = service.open(7L, ClientType.MOBILE, "phone");
         assertEquals(Duration.ofHours(8), Duration.between(web.getCreeLe(), web.getExpireLe()));
         assertEquals(Duration.ofHours(12), Duration.between(mobile.getCreeLe(), mobile.getExpireLe()));
         assertFalse(web.estTerminee());
@@ -134,5 +137,59 @@ class SessionServiceTest {
         service.endAllOf(7L, MotifFin.MOT_DE_PASSE);
         verify(repository).endAllOfUser(eq(7L), any(Instant.class), eq(MotifFin.MOT_DE_PASSE));
         assertNull(service.get(null));
+    }
+
+    // ------------------------------------------------------------- one open session per account (V12)
+
+    /** An open session of user 7 on that device, last used `minutesAgo` minutes ago. */
+    private SessionUtilisateur openOn(String device, ClientType client, long minutesAgo) {
+        return new SessionUtilisateur(7L, client, device, Instant.now().minus(Duration.ofMinutes(minutesAgo)),
+            Duration.ofHours(12));
+    }
+
+    @Test
+    void signInOnAnotherDeviceIsRefusedWhileTheSessionIsOpen() {
+        SessionUtilisateur phone = openOn("phone-a", ClientType.MOBILE, 5);
+        when(repository.findOpenOfUser(7L)).thenReturn(List.of(phone));
+
+        AuthException refused = assertThrows(AuthException.class, () -> service.open(7L, ClientType.MOBILE, "phone-b"));
+        assertEquals(HttpStatus.CONFLICT, refused.getStatus());
+        assertEquals(List.of(AuthException.ALREADY_SIGNED_IN, "idleMinutes:20"), refused.details());
+        assertFalse(phone.estTerminee());
+        verify(repository, never()).save(any(SessionUtilisateur.class));
+    }
+
+    @Test
+    void theSameDeviceSignsInAgainAndReplacesItsSession() {
+        SessionUtilisateur before = openOn("phone-a", ClientType.MOBILE, 5);
+        when(repository.findOpenOfUser(7L)).thenReturn(List.of(before));
+
+        SessionUtilisateur after = service.open(7L, ClientType.MOBILE, "phone-a");
+        assertEquals(MotifFin.REMPLACEE, before.getMotifFin());
+        assertEquals("phone-a", after.getAppareil());
+        assertFalse(after.estTerminee());
+    }
+
+    @Test
+    void sessionUnusedLongerThanTheDelayNoLongerBlocks() {
+        SessionUtilisateur forgotten = openOn("pc", ClientType.WEB, 33);   // 30 min + 2 min of grace exceeded
+        when(repository.findOpenOfUser(7L)).thenReturn(List.of(forgotten));
+
+        service.open(7L, ClientType.MOBILE, "phone");
+        assertEquals(MotifFin.INACTIVITE, forgotten.getMotifFin());
+    }
+
+    @Test
+    void sessionOpenedWithoutDeviceCountsAsAnotherDevice() {
+        when(repository.findOpenOfUser(7L)).thenReturn(List.of(openOn(null, ClientType.WEB, 1)));
+
+        assertThrows(AuthException.class, () -> service.open(7L, ClientType.WEB, "pc"));
+        assertThrows(AuthException.class, () -> service.open(7L, ClientType.WEB, null));
+    }
+
+    @Test
+    void signInsOfOnePersonAreSerialised() {
+        service.open(7L, ClientType.WEB, "pc");
+        verify(repository).lockUser(7L);
     }
 }

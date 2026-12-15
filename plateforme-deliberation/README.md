@@ -2,7 +2,7 @@
 
 > **New team member? Read [SETUP.md](SETUP.md) first.** It explains, step by step, how to install the tools
 > (two JDKs: 25 for the backend, 21 for Android) and how to configure IntelliJ IDEA without hitting the JDK,
-> Gradle, Capacitor and certificate errors.
+> Gradle, Capacitor and certificate errors. To test the whole app (web and mobile), follow [TESTING.md](TESTING.md).
 
 This folder contains the Spring Boot backend (`backend/deliberation-etudiants`), the web and jury-mobile frontends, shared design tokens, and database model documentation.
 

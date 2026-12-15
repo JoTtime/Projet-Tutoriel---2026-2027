@@ -71,6 +71,13 @@ public class LoginAttemptService {
             "Sign-in refused: the roles of the account do not use this client");
     }
 
+    /** Correct credentials, but the account is signed in on another device (V12). No counter changes. */
+    @Transactional
+    public void recordOtherDevice(Long userId, ClientType client) {
+        audit.logAs(userId, ENTITY, userId, "LOGIN_OTHER_DEVICE", null, Map.of("client", client.name()),
+            "Sign-in refused: the account is signed in on another device");
+    }
+
     @Transactional
     public void recordSuccess(Long userId) {
         Utilisateur user = users.findById(userId).orElse(null);
