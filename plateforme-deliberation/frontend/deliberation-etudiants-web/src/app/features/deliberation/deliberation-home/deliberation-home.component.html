@@ -1,42 +1,528 @@
-<app-page-header title="ph.delib.title" subtitle="ph.delib.sub" [readOnly]="readOnly" />
+<app-page-header title="ph.delib.title" subtitle="ph.delib.sub" [readOnly]="readOnly()">
+  @if (!readOnly()) {
+    <button
+      type="button"
+      class="btn p"
+      [disabled]="!canOpenForSelectedYear()"
+      (click)="openCreateDialog()"
+    >
+      <app-icon name="plus" />{{ 'delib.openBtn' | t }}
+    </button>
+  }
+</app-page-header>
+
+@if (!readOnly() && selectedYear() && selectedYear()!.status !== 'OUVERTE') {
+  <p class="year-note rise" style="--i: 0">
+    <app-icon name="warn" />{{ 'delib.yearClosedNote' | t }}
+  </p>
+}
 
 <section class="sec-card rise" style="--i: 1">
   <div class="sec-head">
     <div>
-      <h2>2025/2026</h2>
+      <h2>{{ selectedYear()?.label ?? ('delib.noYear' | t) }}</h2>
       <p>{{ 'delib.lead' | t }}</p>
     </div>
-    <span class="chip blue">{{ 'delib.count' | t: { count: rows.length } }}</span>
+    <span class="tag blue">{{ sessionsCountLabel(sessions().length) }}</span>
   </div>
-  <div class="tbl-wrap">
-    <table class="tbl">
-      <thead>
-        <tr>
-          <th>{{ 'delib.col.cohort' | t }}</th>
-          <th>{{ 'delib.col.schools' | t }}</th>
-          <th>{{ 'delib.col.rule' | t }}</th>
-          <th>{{ 'delib.col.progress' | t }}</th>
-          <th>{{ 'delib.col.step' | t }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (r of rows; track r.tag) {
+
+  @if (!selectedYear()) {
+    <p class="state">{{ 'delib.noYear' | t }}</p>
+  } @else if (loading()) {
+    <p class="state" role="status">{{ 'delib.loading' | t }}</p>
+  } @else if (loadFailed()) {
+    <div class="state" role="alert">
+      <p>{{ 'delib.loadFailed' | t }}</p>
+      <button type="button" class="btn" (click)="loadSessions()">
+        <app-icon name="repeat" />{{ 'delib.retry' | t }}
+      </button>
+    </div>
+  } @else if (sessions().length === 0) {
+    <div class="state">
+      <p>{{ 'delib.empty' | t }}</p>
+      @if (canOpenForSelectedYear()) {
+        <button type="button" class="btn" (click)="openCreateDialog()">
+          <app-icon name="plus" />{{ 'delib.openBtn' | t }}
+        </button>
+      }
+    </div>
+  } @else {
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead>
           <tr>
-            <td><strong>{{ r.cohort }}</strong><small>{{ r.tag }}</small></td>
-            <td>{{ r.school }}</td>
-            <td>{{ r.rule }}</td>
-            <td>
-              <span class="dashes" [attr.aria-label]="'delib.steps' | t: { done: r.done, total: steps.length }">
-                @for (s of steps; track s; let i = $index) {
-                  <i [class.on]="i < r.done"></i>
-                }
-                <span>{{ 'delib.steps' | t: { done: r.done, total: steps.length } }}</span>
-              </span>
-            </td>
-            <td><span class="chip" [class.blue]="r.done === 3 || r.done === 4">{{ 'delib.step.' + stepOf(r.done) | t }}</span></td>
+            <th>{{ 'delib.col.cohort' | t }}</th>
+            <th>{{ 'delib.col.field' | t }}</th>
+            <th>{{ 'delib.col.level' | t }}</th>
+            <th>{{ 'delib.col.rule' | t }}</th>
+            <th>{{ 'delib.col.jury' | t }}</th>
+            <th>{{ 'delib.col.status' | t }}</th>
+            <th class="r">{{ 'delib.col.actions' | t }}</th>
           </tr>
-        }
-      </tbody>
-    </table>
-  </div>
+        </thead>
+        <tbody>
+          @for (s of sessions(); track s.id) {
+            <tr class="clk" [class.sel]="detail()?.id === s.id" (click)="openDetail(s)">
+              <td>
+                <strong>{{ s.classLabel ?? s.programmeLabel }}</strong>
+                <small>{{ cycleDisplay(s.cycleCode, s.cycleLabel) }}</small>
+              </td>
+              <td>
+                <strong>{{ s.programmeLabel }}</strong>
+                @if (s.specialisationLabel) {
+                  <small>{{ s.specialisationLabel }}</small>
+                }
+              </td>
+              <td><span class="tag">{{ 'delib.level' | t: { n: s.level } }}</span></td>
+              <td>
+                @if (s.rule; as r) {
+                  <strong>{{ r.code }} <span class="num">v{{ r.version }}</span></strong>
+                  <small>{{ r.label }}</small>
+                } @else {
+                  <span class="muted">{{ 'delib.noRule' | t }}</span>
+                }
+              </td>
+              <td>
+                @if (s.chair; as c) {
+                  <strong>{{ c.firstName }} {{ c.lastName }}</strong>
+                } @else {
+                  <span class="muted">{{ 'delib.noChair' | t }}</span>
+                }
+                <small>{{ memberLabel(s.members.length) }}</small>
+              </td>
+              <td>
+                <span class="tag {{ statusClass(s.status) }}">
+                  {{ 'delib.status.' + s.status | t }}
+                </span>
+              </td>
+              <td class="r">
+                <span class="row-acts" (click)="$event.stopPropagation()">
+                  <button type="button" class="btn sm" (click)="openDetail(s)">
+                    {{ 'delib.details' | t }}
+                  </button>
+                  @if (!readOnly() && s.status === 'OUVERTE') {
+                    <button type="button" class="btn sm" (click)="openEditJuryDialog(s)">
+                      {{ 'delib.editJury' | t }}
+                    </button>
+                  }
+                </span>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+  <p class="sec-foot"><span class="aud"><app-icon name="hist" />{{ 'delib.audited' | t }}</span></p>
 </section>
+
+<!-- Detail side pane -->
+@if (detail(); as d) {
+  <div class="mo side" appPortal (mousedown)="$event.target === $event.currentTarget ? closeDetail() : null">
+    <aside class="pane" role="dialog" aria-modal="true" aria-labelledby="delib-pane-title">
+      <header class="pane-head">
+        <div>
+          <span class="tag {{ statusClass(d.status) }}">{{ 'delib.status.' + d.status | t }}</span>
+          <h2 id="delib-pane-title">{{ d.classLabel ?? d.programmeLabel }}</h2>
+          <p>
+            {{ cycleDisplay(d.cycleCode, d.cycleLabel) }} · {{ d.programmeLabel }}
+            @if (d.specialisationLabel) {
+              · {{ d.specialisationLabel }}
+            }
+            · {{ 'delib.level' | t: { n: d.level } }} · {{ d.academicYearLabel }}
+          </p>
+        </div>
+        <button type="button" class="close" [attr.aria-label]="'delib.closePanel' | t" (click)="closeDetail()">
+          <app-icon name="x" />
+        </button>
+      </header>
+
+      @if (!readOnly() && d.status === 'OUVERTE') {
+        <div class="pane-acts">
+          <button type="button" class="btn" (click)="openEditJuryDialog(d)">
+            <app-icon name="edit" />{{ 'delib.editJury' | t }}
+          </button>
+        </div>
+      }
+
+      <h3>{{ 'delib.pane.rule' | t }}</h3>
+      @if (d.rule; as r) {
+        <div class="rule-box">
+          <strong>{{ r.code }} · v{{ r.version }}</strong>
+          <p>{{ r.label }}</p>
+        </div>
+      } @else {
+        <p class="muted">{{ 'delib.noRule' | t }}</p>
+      }
+
+      <h3>{{ 'delib.pane.jury' | t }}</h3>
+      <ul class="jury-list">
+        @if (d.chair; as c) {
+          <li>
+            <div>
+              <b>{{ c.firstName }} {{ c.lastName }}</b>
+              <small>{{ c.email }}</small>
+            </div>
+            <span class="tag blue">{{ 'delib.pane.chair' | t }}</span>
+          </li>
+        }
+        @for (m of d.members; track m.userId) {
+          <li>
+            <div>
+              <b>{{ m.firstName }} {{ m.lastName }}</b>
+              <small>{{ m.email }}</small>
+            </div>
+            <span class="tag">{{ 'delib.pane.member' | t }}</span>
+          </li>
+        }
+      </ul>
+      @if (d.createdBy) {
+        <p class="muted meta-line">
+          {{ 'delib.pane.openedBy' | t: { author: d.createdBy } }} · {{ when(d.createdAt) }}
+        </p>
+      }
+
+      <h3>{{ 'delib.pane.history' | t }}</h3>
+      @if (history(); as lines) {
+        @if (lines.length === 0) {
+          <p class="muted">{{ 'delib.pane.historyEmpty' | t }}</p>
+        } @else {
+          <ol class="hist">
+            @for (l of lines; track l.id) {
+              <li>
+                <div class="h-top">
+                  <b>{{ labelOrKey('delib.hist.action.' + l.action, l.action) }}</b>
+                  <time class="muted">{{ when(l.at) }}</time>
+                </div>
+                <p class="muted">{{ l.author ?? ('delib.pane.unknownAuthor' | t) }}</p>
+                @for (c of l.changes; track c.field) {
+                  <p class="chg">
+                    <span>{{ labelOrKey('delib.field.' + c.field, c.field) }}</span>
+                    @if (c.before) {
+                      <s>{{ c.before }}</s><app-icon name="arr" />
+                    }
+                    <span>{{ c.after }}</span>
+                  </p>
+                }
+                @if (l.reason) {
+                  <p class="why">{{ l.reason }}</p>
+                }
+              </li>
+            }
+          </ol>
+        }
+      } @else if (historyFailed()) {
+        <p class="muted">{{ 'delib.pane.historyFailed' | t }}</p>
+      } @else {
+        <p class="muted" role="status">{{ 'delib.loading' | t }}</p>
+      }
+    </aside>
+  </div>
+}
+
+<!-- Open session dialog -->
+@if (openDialog()) {
+  <div class="mo" appPortal (mousedown)="$event.target === $event.currentTarget ? closeDialogs() : null">
+    <form class="dg wide" role="dialog" aria-modal="true" aria-labelledby="open-title" (ngSubmit)="submitOpenSession()">
+      <h2 id="open-title">{{ 'delib.form.openTitle' | t }}</h2>
+      <p class="hint">{{ 'delib.form.openHint' | t }}</p>
+
+      @if (formError()) {
+        <p class="err" role="alert">{{ formError() }}</p>
+      }
+
+      <div class="r2">
+        <div class="f">
+          <label for="dl-year">{{ 'delib.form.year' | t }}</label>
+          <input id="dl-year" type="text" [value]="selectedYear()?.label ?? ''" disabled />
+        </div>
+        <div class="f">
+          <label for="dl-cohort">{{ 'delib.form.cohort' | t }}</label>
+          <select
+            id="dl-cohort"
+            name="cohort"
+            [ngModel]="chosenClassId()"
+            (ngModelChange)="onCohortChange($event)"
+            required
+          >
+            <option [ngValue]="null">{{ 'delib.form.selectCohort' | t }}</option>
+            @for (c of cohorts(); track c.classId) {
+              <option
+                [ngValue]="c.classId"
+                [disabled]="c.sessionId !== null || c.activeRule === null"
+              >
+                {{ c.classLabel }} - {{ c.programmeLabel }} ({{ 'delib.level' | t: { n: c.level } }})
+                @if (c.sessionId !== null) {
+                  · {{ 'delib.form.cohortOpened' | t }}
+                } @else if (c.activeRule === null) {
+                  · {{ 'delib.form.cohortNoRule' | t }}
+                }
+              </option>
+            }
+          </select>
+        </div>
+      </div>
+
+      @if (selectedCohort(); as sc) {
+        @if (sc.activeRule; as r) {
+          <div class="rule-box ok">
+            <strong>{{ 'delib.form.matchedRule' | t }}: {{ r.code }} v{{ r.version }}</strong>
+            <p>{{ r.label }}</p>
+          </div>
+        } @else {
+          <p class="err">{{ 'delib.form.noActiveRule' | t }}</p>
+        }
+      }
+
+      <div class="f">
+        <label for="dl-chair">{{ 'delib.form.chair' | t }}</label>
+        @if (chairCandidates().length === 0) {
+          <p class="muted">{{ 'delib.form.noChairEligible' | t }}</p>
+        } @else {
+          <select
+            id="dl-chair"
+            name="chair"
+            [ngModel]="chairId()"
+            (ngModelChange)="onChairChange($event)"
+            required
+          >
+            <option [ngValue]="null">{{ 'delib.form.selectChair' | t }}</option>
+            @for (u of chairCandidates(); track u.id) {
+              <option [ngValue]="u.id">{{ u.firstName }} {{ u.lastName }} ({{ u.email }})</option>
+            }
+          </select>
+        }
+      </div>
+
+      <div class="f">
+        <label for="dl-members-btn">{{ 'delib.form.members' | t }}</label>
+        @if (memberCandidates().length === 0) {
+          <p class="muted">{{ 'delib.form.noMemberEligible' | t }}</p>
+        } @else {
+          <div class="ms-wrap">
+            <button
+              id="dl-members-btn"
+              type="button"
+              class="ms-trigger"
+              [class.open]="memberDropdownOpen()"
+              [attr.aria-expanded]="memberDropdownOpen()"
+              aria-haspopup="listbox"
+              (click)="toggleMemberDropdown()"
+            >
+              @if (selectedMembers().length === 0) {
+                <span class="ms-placeholder">{{ 'delib.form.selectMembers' | t }}</span>
+              } @else {
+                <span class="ms-chips">
+                  @for (m of selectedMembers(); track m.id) {
+                    <span class="ms-chip">
+                      {{ m.firstName }} {{ m.lastName }}
+                      <span
+                        role="button"
+                        tabindex="0"
+                        class="ms-chip-x"
+                        [attr.aria-label]="'delib.form.removeMember' | t: { name: m.firstName + ' ' + m.lastName }"
+                        (click)="removeMember(m.id, $event)"
+                        (keydown.enter)="removeMember(m.id, $event)"
+                      >
+                        <app-icon name="x" />
+                      </span>
+                    </span>
+                  }
+                </span>
+              }
+              <app-icon name="cd" class="ms-caret" />
+            </button>
+
+            @if (memberDropdownOpen()) {
+              <div class="ms-panel" role="listbox" aria-multiselectable="true">
+                <input
+                  type="text"
+                  class="ms-search"
+                  [placeholder]="'delib.form.searchMembers' | t"
+                  [ngModel]="memberSearch()"
+                  [ngModelOptions]="{ standalone: true }"
+                  (ngModelChange)="memberSearch.set($event)"
+                />
+                <div class="ms-list">
+                  @if (filteredMemberCandidates().length === 0) {
+                    <p class="ms-empty">{{ 'delib.form.noMemberMatch' | t }}</p>
+                  } @else {
+                    @for (u of filteredMemberCandidates(); track u.id) {
+                      <label class="ms-opt" [class.on]="isMemberSelected(u.id)">
+                        <input
+                          type="checkbox"
+                          [checked]="isMemberSelected(u.id)"
+                          (change)="toggleMember(u.id)"
+                        />
+                        <span>
+                          <b>{{ u.firstName }} {{ u.lastName }}</b>
+                          <small>{{ u.email }}</small>
+                        </span>
+                      </label>
+                    }
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="f">
+        <label for="dl-reason">
+          {{ 'delib.form.reason' | t }} <em>{{ 'delib.form.optional' | t }}</em>
+        </label>
+        <textarea
+          id="dl-reason"
+          name="reason"
+          rows="2"
+          maxlength="1000"
+          [ngModel]="reason()"
+          (ngModelChange)="reason.set($event)"
+        ></textarea>
+      </div>
+
+      <div class="bs">
+        <button type="button" class="btn" (click)="closeDialogs()">{{ 'common.cancel' | t }}</button>
+        <button type="submit" class="btn p" [disabled]="saving()">
+          {{ 'delib.form.submitOpen' | t }}
+        </button>
+      </div>
+    </form>
+  </div>
+}
+
+<!-- Edit jury dialog -->
+@if (editingJury(); as ej) {
+  <div class="mo" appPortal (mousedown)="$event.target === $event.currentTarget ? closeDialogs() : null">
+    <form class="dg wide" role="dialog" aria-modal="true" aria-labelledby="edit-jury-title" (ngSubmit)="submitUpdateJury()">
+      <h2 id="edit-jury-title">
+        {{ 'delib.form.editJuryTitle' | t: { cohort: ej.classLabel ?? ej.programmeLabel } }}
+      </h2>
+      <p class="hint">{{ 'delib.form.editJuryHint' | t }}</p>
+
+      @if (formError()) {
+        <p class="err" role="alert">{{ formError() }}</p>
+      }
+
+      <div class="f">
+        <label for="ej-chair">{{ 'delib.form.chair' | t }}</label>
+        <select
+          id="ej-chair"
+          name="chair"
+          [ngModel]="chairId()"
+          (ngModelChange)="onChairChange($event)"
+          required
+        >
+          <option [ngValue]="null">{{ 'delib.form.selectChair' | t }}</option>
+          @for (u of chairCandidates(); track u.id) {
+            <option [ngValue]="u.id">{{ u.firstName }} {{ u.lastName }} ({{ u.email }})</option>
+          }
+        </select>
+      </div>
+
+      <div class="f">
+        <label for="ej-members-btn">{{ 'delib.form.members' | t }}</label>
+        @if (memberCandidates().length === 0) {
+          <p class="muted">{{ 'delib.form.noMemberEligible' | t }}</p>
+        } @else {
+          <div class="ms-wrap">
+            <button
+              id="ej-members-btn"
+              type="button"
+              class="ms-trigger"
+              [class.open]="memberDropdownOpen()"
+              [attr.aria-expanded]="memberDropdownOpen()"
+              aria-haspopup="listbox"
+              (click)="toggleMemberDropdown()"
+            >
+              @if (selectedMembers().length === 0) {
+                <span class="ms-placeholder">{{ 'delib.form.selectMembers' | t }}</span>
+              } @else {
+                <span class="ms-chips">
+                  @for (m of selectedMembers(); track m.id) {
+                    <span class="ms-chip">
+                      {{ m.firstName }} {{ m.lastName }}
+                      <span
+                        role="button"
+                        tabindex="0"
+                        class="ms-chip-x"
+                        [attr.aria-label]="'delib.form.removeMember' | t: { name: m.firstName + ' ' + m.lastName }"
+                        (click)="removeMember(m.id, $event)"
+                        (keydown.enter)="removeMember(m.id, $event)"
+                      >
+                        <app-icon name="x" />
+                      </span>
+                    </span>
+                  }
+                </span>
+              }
+              <app-icon name="cd" class="ms-caret" />
+            </button>
+
+            @if (memberDropdownOpen()) {
+              <div class="ms-panel" role="listbox" aria-multiselectable="true">
+                <input
+                  type="text"
+                  class="ms-search"
+                  [placeholder]="'delib.form.searchMembers' | t"
+                  [ngModel]="memberSearch()"
+                  [ngModelOptions]="{ standalone: true }"
+                  (ngModelChange)="memberSearch.set($event)"
+                />
+                <div class="ms-list">
+                  @if (filteredMemberCandidates().length === 0) {
+                    <p class="ms-empty">{{ 'delib.form.noMemberMatch' | t }}</p>
+                  } @else {
+                    @for (u of filteredMemberCandidates(); track u.id) {
+                      <label class="ms-opt" [class.on]="isMemberSelected(u.id)">
+                        <input
+                          type="checkbox"
+                          [checked]="isMemberSelected(u.id)"
+                          (change)="toggleMember(u.id)"
+                        />
+                        <span>
+                          <b>{{ u.firstName }} {{ u.lastName }}</b>
+                          <small>{{ u.email }}</small>
+                        </span>
+                      </label>
+                    }
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="f">
+        <label for="ej-reason">
+          {{ 'delib.form.reason' | t }} <em>{{ 'delib.form.optional' | t }}</em>
+        </label>
+        <textarea
+          id="ej-reason"
+          name="reason"
+          rows="2"
+          maxlength="1000"
+          [ngModel]="reason()"
+          (ngModelChange)="reason.set($event)"
+        ></textarea>
+      </div>
+
+      <div class="bs">
+        <button type="button" class="btn" (click)="closeDialogs()">{{ 'common.cancel' | t }}</button>
+        <button type="submit" class="btn p" [disabled]="saving()">
+          {{ 'delib.form.submitJury' | t }}
+        </button>
+      </div>
+    </form>
+  </div>
+}
+
+<div class="toast-zone" role="status">
+  @if (toast()) {
+    <div class="toast" animate.enter="toast-in" animate.leave="toast-out">
+      <app-icon name="ok" />{{ toast() }}
+    </div>
+  }
+</div>
