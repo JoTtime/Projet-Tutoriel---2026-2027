@@ -2,7 +2,9 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, catchError, of, shareReplay } from 'rxjs';
 
 import { AcademicYearApi } from '../api/academic-year.api';
+import { ACCESS } from '../config/access.config';
 import { AcademicYear, YearContent } from '../models/academic-year.model';
+import { AuthService } from './auth.service';
 
 const STORAGE_KEY = 'delibero.year';
 
@@ -23,6 +25,7 @@ function readStored(): number | null {
 @Injectable({ providedIn: 'root' })
 export class SelectedYearService {
   private readonly api = inject(AcademicYearApi);
+  private readonly auth = inject(AuthService);
   private readonly chosenId = signal<number | null>(readStored());
   private readonly contents = new Map<number, Observable<YearContent | null>>();
 
@@ -44,6 +47,11 @@ export class SelectedYearService {
 
   /** Reads the years again (at sign-in, after a change on the academic years page). */
   load(): void {
+    // Without the permission the server refuses and records it as an attempt: do not ask.
+    if (!this.auth.can(ACCESS.years)) {
+      this.years.set([]);
+      return;
+    }
     this.api.list().subscribe({
       next: (years) => this.setYears(years),
       error: () => this.years.set(this.years() ?? [])

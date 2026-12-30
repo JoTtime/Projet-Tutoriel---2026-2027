@@ -832,5 +832,13 @@
   "struct.err.saveFailed": "Enregistrement impossible. Vérifiez les champs et réessayez.",
   "struct.toast.programmeCreated": "Filière « {name} » créée.",
   "struct.toast.specCreated": "Spécialité « {name} » créée.",
-  "struct.toast.cohortCreated": "Promotion « {name} » créée."
+  "struct.toast.cohortCreated": "Promotion « {name} » créée.",
+  "role.name.Administrateur": "Administrateur",
+  "role.name.Gestionnaire académique": "Gestionnaire académique",
+  "role.name.Membre du jury": "Membre du jury",
+  "role.name.Président du jury": "Président du jury",
+  "role.name.Auditeur": "Auditeur",
+  "home.basic.title": "Vos pages",
+  "home.basic.sub": "Ce que votre rôle vous permet d’ouvrir.",
+  "home.basic.none": "Votre rôle n’ouvre encore aucune page. Demandez à la personne qui gère les rôles."
 }

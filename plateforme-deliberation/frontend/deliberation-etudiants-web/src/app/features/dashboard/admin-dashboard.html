@@ -35,7 +35,7 @@
         <a
           class="tile rise"
           style="--i: 3"
-          routerLink="/administration/academic-years"
+          [routerLink]="yearsLink"
           [class.t-teal]="y.status === 'OUVERTE'"
           [class.t-sky]="y.status !== 'OUVERTE'"
         >
@@ -44,7 +44,7 @@
           <p class="ctx">{{ y.context }}</p>
         </a>
       } @else {
-        <a class="tile t-sand rise" style="--i: 3" routerLink="/administration/academic-years">
+        <a class="tile t-sand rise" style="--i: 3" [routerLink]="yearsLink">
           <div class="th"><span class="ti"><app-icon name="clock" /></span>{{ 'admin.year.title' | t }}<app-icon class="go" name="arr" /></div>
           <p class="big lbl">{{ 'admin.year.none' | t }}</p>
           <p class="ctx">{{ 'admin.year.noneText' | t }}</p>
@@ -173,7 +173,9 @@
     <section class="sec-card rise" style="--i: 3">
       <div class="sec-head">
         <div><h2>{{ 'nav.years' | t }}</h2><p>{{ 'admin.years.lead' | t }}</p></div>
-        <a class="lk" routerLink="/administration/academic-years">{{ 'admin.manage' | t }} <app-icon name="arr" /></a>
+        @if (yearsLink) {
+          <a class="lk" [routerLink]="yearsLink">{{ 'admin.manage' | t }} <app-icon name="arr" /></a>
+        }
       </div>
       <ul class="yrs">
         @for (y of years() ?? []; track y.id) {

@@ -105,7 +105,7 @@ export class UsersComponent {
     return {
       total: f?.total ?? 0,
       active: f?.active ?? 0,
-      jury: (f?.byRole.JURY ?? 0) + (f?.byRole.PRESIDENT ?? 0),
+      jury: (f?.byRole['JURY'] ?? 0) + (f?.byRole['PRESIDENT'] ?? 0),
       deactivated: f?.deactivated ?? 0,
       neverSignedIn: f?.neverSignedIn ?? 0
     };

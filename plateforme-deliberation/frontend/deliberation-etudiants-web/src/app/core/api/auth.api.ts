@@ -4,6 +4,7 @@ import { Observable, catchError, map, throwError } from 'rxjs';
 
 import { API_BASE_URL } from '../config/api.config';
 import { MobileOnlyAccountError } from '../models/auth-errors';
+import { Permission } from '../models/permission.model';
 import { Role } from '../models/role.model';
 import { deviceId } from '../services/device-id';
 
@@ -19,6 +20,10 @@ export interface LoginResponse {
   email: string;
   fullName: string;
   roles: Role[];
+  /** Name of the main role, as the school wrote it. */
+  roleLabel?: string;
+  /** What the person may do: the menus and pages follow this list, never the name of a role (PB-63). */
+  permissions: Permission[];
   /** True while the person still uses the temporary password received by e-mail. */
   mustChangePassword: boolean;
   /** Dashboard path chosen by the backend for the main role (informative: the app opens its own dashboard). */
@@ -46,6 +51,8 @@ interface BackendLoginResponse {
   user: { id: number; login: string; nom: string; prenom: string; email: string | null; roles: Role[] };
   dashboardPath: string;
   menu: string[];
+  roleLabel?: string | null;
+  permissions: Permission[];
   mustChangePassword: boolean;
   idleTimeoutSeconds?: number;
 }
@@ -140,6 +147,8 @@ function toLoginResponse(r: BackendLoginResponse): LoginResponse {
     email: r.user.email ?? r.user.login,
     fullName: `${r.user.prenom} ${r.user.nom}`.trim(),
     roles: r.user.roles,
+    roleLabel: r.roleLabel ?? undefined,
+    permissions: r.permissions,
     mustChangePassword: r.mustChangePassword,
     dashboardPath: r.dashboardPath,
     expiresInSeconds: r.expiresInSeconds,

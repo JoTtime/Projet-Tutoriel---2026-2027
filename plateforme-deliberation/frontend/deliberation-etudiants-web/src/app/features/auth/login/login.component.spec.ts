@@ -15,6 +15,8 @@ function backendLogin(roles: string[], mustChangePassword = false) {
     user: { id: 1, login: 'x', nom: 'Fotso', prenom: 'Samuel', email: 'x@saintjean.cm', roles },
     dashboardPath: '/',
     menu: [],
+    roleLabel: 'Auditeur',
+    permissions: ['VIEW_AUDIT'],
     mustChangePassword
   };
 }
@@ -82,7 +84,9 @@ describe('LoginComponent', () => {
   it('sends jury members to the mobile app', fakeAsync(() => {
     component.form.setValue({ email: 's.fotso@saintjean.cm', password: 'secret' });
     component.submit();
-    http.expectOne('/api/v1/auth/login').flush(backendLogin(['JURY']));
+    http
+      .expectOne('/api/v1/auth/login')
+      .flush({ message: 'Use the mobile application', details: ['WRONG_CLIENT'] }, { status: 403, statusText: 'Forbidden' });
     tick(100);
     expect(component.errorKey()).toBe('login.error.mobileOnly');
     expect(sessionStorage.getItem('deliberation.token')).toBeNull();

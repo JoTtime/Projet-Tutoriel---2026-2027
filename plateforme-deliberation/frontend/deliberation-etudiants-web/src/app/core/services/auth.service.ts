@@ -3,13 +3,16 @@ import { Observable, map, tap } from 'rxjs';
 
 import { AuthApi, LoginRequest, LoginResponse, LogoutReason } from '../api/auth.api';
 import { DEV_BYPASS_AUTH } from '../config/dev.config';
-import { MobileOnlyAccountError } from '../models/auth-errors';
-import { ROLE_KEYS, Role, WEB_ROLES } from '../models/role.model';
+import { ACCESS } from '../config/access.config';
+import { Permission } from '../models/permission.model';
 import { TokenStorageService } from './token-storage.service';
 
 export type { LoginRequest, LoginResponse } from '../api/auth.api';
 
 export { MobileOnlyAccountError } from '../models/auth-errors';
+
+/** The dashboard a person gets, from what he or she may do. */
+export type HomeKind = 'administration' | 'academic' | 'audit' | 'basic';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -26,7 +29,6 @@ export class AuthService {
   login(request: LoginRequest, remember = false): Observable<LoginResponse> {
     this.remember = remember;
     return this.api.login(request).pipe(
-      map((r) => this.webOnly(r)),
       tap((r) => {
         if (!r.mustChangePassword) {
           this.save(r);
@@ -38,10 +40,7 @@ export class AuthService {
   /** Google sign-in: the account must exist already (created or imported by the Administrator). */
   loginWithGoogle(idToken: string, remember = false): Observable<LoginResponse> {
     this.remember = remember;
-    return this.api.loginWithGoogle(idToken).pipe(
-      map((r) => this.webOnly(r)),
-      tap((r) => this.save(r))
-    );
+    return this.api.loginWithGoogle(idToken).pipe(tap((r) => this.save(r)));
   }
 
   requestPasswordReset(email: string): Observable<void> {
@@ -91,15 +90,16 @@ export class AuthService {
   }
 
   isAuthenticated(): boolean {
-    return DEV_BYPASS_AUTH || this.storage.getToken() !== null;
+    return DEV_BYPASS_AUTH || this.hasStoredSession();
   }
 
-  hasAnyRole(roles: Role[]): boolean {
+  /** True when the person holds at least one of these permissions. */
+  can(permissions: Permission[]): boolean {
     if (DEV_BYPASS_AUTH) {
       return true;
     }
-    const current = this.storage.getRoles();
-    return roles.some((role) => current.includes(role));
+    const held = this.storage.getPermissions() ?? [];
+    return permissions.some((permission) => held.includes(permission));
   }
 
   updateIdentity(email: string, fullName: string): void {
@@ -112,7 +112,7 @@ export class AuthService {
 
   /** True when a real session token is stored (not the development bypass). */
   hasStoredSession(): boolean {
-    return !DEV_BYPASS_AUTH && this.storage.getToken() !== null;
+    return !DEV_BYPASS_AUTH && this.storage.getToken() !== null && this.storage.getPermissions() !== null;
   }
 
   getEmail(): string {
@@ -123,17 +123,20 @@ export class AuthService {
     return this.storage.getFullName() ?? (DEV_BYPASS_AUTH ? 'Development mode' : '');
   }
 
-  /** Translation key of the main web role. */
-  getRoleKey(): string {
-    const roles = DEV_BYPASS_AUTH ? WEB_ROLES : this.storage.getRoles();
-    const main = WEB_ROLES.find((r) => roles.includes(r));
-    return main ? ROLE_KEYS[main] : '';
+  /** Name of the main role, as stored by the school (see the roleName pipe to show it). */
+  getRoleLabel(): string {
+    return this.storage.getRoleLabel();
   }
 
-  /** Main web role, which picks the dashboard: Administrator, then Academic Officer, then Auditor. */
-  getMainRole(): Role {
-    const roles = DEV_BYPASS_AUTH ? WEB_ROLES : this.storage.getRoles();
-    return WEB_ROLES.find((r) => roles.includes(r)) ?? 'GESTIONNAIRE';
+  /** The dashboard: accounts first, then the academic work, then the audit log. Any other role gets its list of pages. */
+  getHome(): HomeKind {
+    if (this.can(ACCESS.users)) {
+      return 'administration';
+    }
+    if (this.can([...ACCESS.academic, ...ACCESS.resits, ...ACCESS.deliberation, ...ACCESS.pv])) {
+      return 'academic';
+    }
+    return this.can(ACCESS.audit) ? 'audit' : 'basic';
   }
 
   getInitials(): string {
@@ -145,14 +148,18 @@ export class AuthService {
       .join('');
   }
 
-  private webOnly(r: LoginResponse): LoginResponse {
-    if (!r.roles.some((role) => WEB_ROLES.includes(role))) {
-      throw new MobileOnlyAccountError();
-    }
-    return r;
-  }
-
   private save(r: LoginResponse): void {
-    this.storage.save(r.accessToken, r.email, r.roles, r.fullName, this.remember, r.idleTimeoutSeconds);
+    this.storage.save(
+      {
+        token: r.accessToken,
+        email: r.email,
+        fullName: r.fullName,
+        roles: r.roles,
+        roleLabel: r.roleLabel,
+        permissions: r.permissions,
+        idleSeconds: r.idleTimeoutSeconds
+      },
+      this.remember
+    );
   }
 }

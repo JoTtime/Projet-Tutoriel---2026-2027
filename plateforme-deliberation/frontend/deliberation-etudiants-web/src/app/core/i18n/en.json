@@ -832,5 +832,13 @@
   "struct.err.saveFailed": "Could not save. Check the values and try again.",
   "struct.toast.programmeCreated": "Programme '{name}' created.",
   "struct.toast.specCreated": "Specialisation '{name}' created.",
-  "struct.toast.cohortCreated": "Cohort '{name}' created."
+  "struct.toast.cohortCreated": "Cohort '{name}' created.",
+  "role.name.Administrateur": "Administrator",
+  "role.name.Gestionnaire académique": "Academic Officer",
+  "role.name.Membre du jury": "Jury Member",
+  "role.name.Président du jury": "Jury Chair",
+  "role.name.Auditeur": "Auditor",
+  "home.basic.title": "Your pages",
+  "home.basic.sub": "What your role lets you open.",
+  "home.basic.none": "Your role does not open any page yet. Ask the person who manages the roles."
 }

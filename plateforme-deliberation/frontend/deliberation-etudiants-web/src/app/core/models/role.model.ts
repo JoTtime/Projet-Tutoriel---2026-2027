@@ -1,5 +1,5 @@
-/** Role codes of the identity module (table `role`). */
-export type Role = 'ADMIN' | 'GESTIONNAIRE' | 'JURY' | 'PRESIDENT' | 'AUDITEUR';
+/** Code of a role (table `role`). Roles are data: a school creates its own on the Roles page (PB-63). */
+export type Role = string;
 
 export const ROLES: Role[] = ['ADMIN', 'GESTIONNAIRE', 'JURY', 'PRESIDENT', 'AUDITEUR'];
 
