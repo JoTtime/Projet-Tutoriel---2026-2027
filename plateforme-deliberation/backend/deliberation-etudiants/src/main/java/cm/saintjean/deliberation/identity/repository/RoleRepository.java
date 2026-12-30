@@ -10,8 +10,8 @@ public interface RoleRepository extends JpaRepository<Role, Long> {
 
     Optional<Role> findByCode(String code);
 
-    /** The permissions are loaded in the same query. */
+    /** The permissions and the school are loaded in the same query. */
     @Override
-    @EntityGraph(attributePaths = "permissions")
+    @EntityGraph(attributePaths = {"permissions", "ecole"})
     List<Role> findAll();
 }
