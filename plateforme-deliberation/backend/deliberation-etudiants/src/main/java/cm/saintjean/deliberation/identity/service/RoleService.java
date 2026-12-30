@@ -1,15 +1,28 @@
 package cm.saintjean.deliberation.identity.service;
 
+import cm.saintjean.deliberation.academic.entity.Ecole;
 import cm.saintjean.deliberation.academic.repository.EcoleRepository;
+import cm.saintjean.deliberation.audit.service.AuditService;
+import cm.saintjean.deliberation.exception.BusinessException;
+import cm.saintjean.deliberation.exception.ConflictException;
+import cm.saintjean.deliberation.exception.NotFoundException;
+import cm.saintjean.deliberation.identity.dto.CreateRoleRequest;
 import cm.saintjean.deliberation.identity.dto.PermissionResponse;
 import cm.saintjean.deliberation.identity.dto.RoleResponse;
+import cm.saintjean.deliberation.identity.dto.UpdateRoleRequest;
+import cm.saintjean.deliberation.identity.entity.ClientType;
 import cm.saintjean.deliberation.identity.entity.Role;
 import cm.saintjean.deliberation.identity.repository.RoleRepository;
 import cm.saintjean.deliberation.identity.repository.UtilisateurRepository;
 import cm.saintjean.deliberation.security.Permission;
+import java.text.Normalizer;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,12 +35,20 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class RoleService {
 
+    private static final String ENTITY = "Role";
+
+    /** A role created here works on the web app, which builds its menu from the permissions. */
+    private static final String WEB_HOME = "/";
+
     private final RoleRepository roles;
     private final UtilisateurRepository users;
     private final EcoleRepository ecoles;
     private final AdminScope scope;
+    private final AuditService audit;
 
-    public RoleService(RoleRepository roles, UtilisateurRepository users, EcoleRepository ecoles, AdminScope scope) {
+    public RoleService(RoleRepository roles, UtilisateurRepository users, EcoleRepository ecoles, AdminScope scope,
+                       AuditService audit) {
+        this.audit = audit;
         this.roles = roles;
         this.users = users;
         this.ecoles = ecoles;
@@ -53,7 +74,134 @@ public class RoleService {
             .toList();
     }
 
+    @Transactional
+    public RoleResponse create(CreateRoleRequest request) {
+        Ecole school = findSchool(request.ecole());
+        assertMayChange(school);
+        String name = request.libelle().trim();
+        assertNameFree(name, school, null);
+
+        Role role = roles.save(new Role(freeCode(name), name, school, ClientType.WEB, WEB_HOME, names(request.permissions())));
+        log(role, "CREATE", null, snapshot(role));
+        return toResponse(role);
+    }
+
+    @Transactional
+    public RoleResponse update(Long id, UpdateRoleRequest request) {
+        Role role = findChangeable(id);
+        Map<String, Object> before = snapshot(role);
+        String name = request.libelle().trim();
+        assertNameFree(name, role.getEcole(), role);
+
+        role.setLibelle(name);
+        role.setTickedPermissions(names(request.permissions()));
+        roles.saveAndFlush(role);
+        log(role, "UPDATE", before, snapshot(role));
+        return toResponse(role);
+    }
+
+    @Transactional
+    public RoleResponse setActive(Long id, boolean actif) {
+        Role role = findChangeable(id);
+        if (role.isActif() != actif) {
+            Map<String, Object> before = snapshot(role);
+            role.setActif(actif);
+            roles.saveAndFlush(role);
+            log(role, actif ? "ACTIVATE" : "DEACTIVATE", before, snapshot(role));
+        }
+        return toResponse(role);
+    }
+
+    /** Only a role nobody holds can be deleted, whatever the school of the accounts. */
+    @Transactional
+    public void delete(Long id) {
+        Role role = findChangeable(id);
+        long holders = users.countByRoles_Code(role.getCode());
+        if (holders > 0) {
+            throw new ConflictException("The role '" + role.getLibelle() + "' is used by " + holders
+                + (holders == 1 ? " account" : " accounts") + ": give them another role first, or deactivate this one");
+        }
+        Map<String, Object> before = snapshot(role);
+        roles.delete(role);
+        roles.flush();
+        log(role, "DELETE", before, null);
+    }
+
     // ------------------------------------------------------------------ helpers
+
+    /** The role, only when the signed-in user sees it (otherwise 404) and may change it. */
+    private Role findChangeable(Long id) {
+        Role role = roles.findById(id)
+            .filter(found -> visible(found, scope.schoolIds()))
+            .orElseThrow(() -> new NotFoundException("Role " + id + " not found"));
+        assertMayChange(role.getEcole());
+        return role;
+    }
+
+    private void assertMayChange(Ecole school) {
+        if (school != null) {
+            scope.assertWithin(List.of(school));
+        } else if (!managesEverySchool(scope.schoolIds())) {
+            throw new BusinessException("A role shared by every school can only be changed by someone who manages every school");
+        }
+    }
+
+    private Ecole findSchool(String code) {
+        if (code == null || code.isBlank()) {
+            return null;
+        }
+        return ecoles.findByCode(code.trim().toUpperCase(Locale.ROOT))
+            .orElseThrow(() -> new BusinessException("Unknown school '" + code + "'"));
+    }
+
+    /** Two roles that the same school can see never have the same name, whatever the case and the accents. */
+    private void assertNameFree(String name, Ecole school, Role self) {
+        String wanted = UserFileReader.normalize(name);
+        boolean taken = roles.findAll().stream()
+            .filter(other -> !other.equals(self))
+            .filter(other -> school == null || other.getEcole() == null
+                || other.getEcole().getId().equals(school.getId()))
+            .anyMatch(other -> UserFileReader.normalize(other.getLibelle()).equals(wanted));
+        if (taken) {
+            throw new ConflictException("A role named '" + name + "' already exists");
+        }
+    }
+
+    /** Code of a new role, made from its name ("Chef de département" gives CHEF_DE_DEPARTEMENT). It never changes. */
+    private String freeCode(String name) {
+        String base = Normalizer.normalize(name, Normalizer.Form.NFD).replaceAll("\\p{M}", "")
+            .toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]+", "_").replaceAll("^_+|_+$", "");
+        base = base.isEmpty() ? "ROLE" : base.substring(0, Math.min(base.length(), 26));
+        String code = base;
+        for (int n = 2; roles.findByCode(code).isPresent(); n++) {
+            code = base + "_" + n;
+        }
+        return code;
+    }
+
+    private static List<String> names(Collection<Permission> permissions) {
+        return permissions.stream().map(Permission::name).toList();
+    }
+
+    /** What is written in the audit log. */
+    private static Map<String, Object> snapshot(Role role) {
+        Map<String, Object> values = new LinkedHashMap<>();
+        values.put("code", role.getCode());
+        values.put("libelle", role.getLibelle());
+        values.put("ecole", role.getEcole() == null ? null : role.getEcole().getCode());
+        values.put("actif", role.isActif());
+        values.put("permissions", role.getTickedPermissions().stream().sorted().toList());
+        return values;
+    }
+
+    private void log(Role role, String action, Map<String, Object> before, Map<String, Object> after) {
+        audit.logInSchool(role.getEcole() == null ? null : role.getEcole().getId(), ENTITY, role.getId(), action,
+            before, after, null);
+    }
+
+    private RoleResponse toResponse(Role role) {
+        return toResponse(role, scope.schoolIds(), true);
+    }
 
     private boolean managesEverySchool(Set<Long> schoolIds) {
         return schoolIds.size() == ecoles.count();
