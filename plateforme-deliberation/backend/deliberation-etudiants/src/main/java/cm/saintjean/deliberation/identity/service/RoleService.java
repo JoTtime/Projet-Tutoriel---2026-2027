@@ -14,6 +14,7 @@ import cm.saintjean.deliberation.identity.entity.ClientType;
 import cm.saintjean.deliberation.identity.entity.Role;
 import cm.saintjean.deliberation.identity.repository.RoleRepository;
 import cm.saintjean.deliberation.identity.repository.UtilisateurRepository;
+import cm.saintjean.deliberation.security.AccessControlService;
 import cm.saintjean.deliberation.security.Permission;
 import java.text.Normalizer;
 import java.util.Arrays;
@@ -93,9 +94,11 @@ public class RoleService {
         String name = request.libelle().trim();
         assertNameFree(name, role.getEcole(), role);
 
+        boolean managedRoles = givesRoleManagement(role);
         role.setLibelle(name);
         role.setTickedPermissions(names(request.permissions()));
         roles.saveAndFlush(role);
+        assertSomeoneManagesRoles(managedRoles, role);
         log(role, "UPDATE", before, snapshot(role));
         return toResponse(role);
     }
@@ -105,8 +108,10 @@ public class RoleService {
         Role role = findChangeable(id);
         if (role.isActif() != actif) {
             Map<String, Object> before = snapshot(role);
+            boolean managedRoles = givesRoleManagement(role);
             role.setActif(actif);
             roles.saveAndFlush(role);
+            assertSomeoneManagesRoles(managedRoles, role);
             log(role, actif ? "ACTIVATE" : "DEACTIVATE", before, snapshot(role));
         }
         return toResponse(role);
@@ -203,11 +208,34 @@ public class RoleService {
         return toResponse(role, scope.schoolIds(), true);
     }
 
+    private static boolean givesRoleManagement(Role role) {
+        return AccessControlService.anyGives(List.of(role), Permission.MANAGE_ROLES);
+    }
+
+    /**
+     * At least one active account can always manage the roles, otherwise nobody could repair a mistake. Checked
+     * after the change, inside the transaction: a refusal cancels it.
+     */
+    private void assertSomeoneManagesRoles(boolean before, Role role) {
+        if (before && !givesRoleManagement(role)
+            && users.countActiveWithPermission(Permission.MANAGE_ROLES.name()) == 0) {
+            throw new BusinessException("Refused: no active account could manage the roles any more. "
+                + "Give this permission to another role in use first");
+        }
+    }
+
+    /** True when an account of these schools may hold the role: a shared role, or one of these schools. */
+    static boolean usableIn(Role role, Collection<Ecole> schools) {
+        return role.getEcole() == null
+            || schools.stream().anyMatch(school -> school.getCode().equalsIgnoreCase(role.getEcole().getCode()));
+    }
+
     private boolean managesEverySchool(Set<Long> schoolIds) {
         return schoolIds.size() == ecoles.count();
     }
 
-    private static boolean visible(Role role, Set<Long> schoolIds) {
+    /** A shared role, or a role of one of these schools: the others are never shown. */
+    static boolean visible(Role role, Set<Long> schoolIds) {
         return role.getEcole() == null || schoolIds.contains(role.getEcole().getId());
     }
 

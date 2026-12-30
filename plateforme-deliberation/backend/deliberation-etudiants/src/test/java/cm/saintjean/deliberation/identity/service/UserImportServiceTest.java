@@ -249,6 +249,7 @@ class UserImportServiceTest {
         when(role.getPermissions()).thenReturn(Set.of(permissions));
         when(role.getCode()).thenReturn(code);
         when(role.getLibelle()).thenReturn(label);
+        when(role.isActif()).thenReturn(true);
         return role;
     }
 

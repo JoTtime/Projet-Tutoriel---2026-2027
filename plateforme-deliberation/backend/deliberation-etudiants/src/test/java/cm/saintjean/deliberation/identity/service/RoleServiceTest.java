@@ -148,6 +148,22 @@ class RoleServiceTest {
         verify(audit).logInSchool(eq(1L), eq("Role"), any(), eq("DELETE"), any(), isNull(), isNull());
     }
 
+    @Test
+    void theLastRoleThatManagesTheRolesKeepsThatPermission() {
+        ofNorth.setTickedPermissions(Set.of("MANAGE_ROLES", "VIEW_STATISTICS"));
+        assertThrows(BusinessException.class, () -> service.update(11L,
+            new UpdateRoleRequest("REGISTRAR", Set.of(Permission.VIEW_STATISTICS))));
+        ofNorth.setTickedPermissions(Set.of("MANAGE_ROLES"));
+        assertThrows(BusinessException.class, () -> service.setActive(11L, false));
+    }
+
+    @Test
+    void itCanLoseItWhenAnotherActiveAccountStillManagesTheRoles() {
+        ofNorth.setTickedPermissions(Set.of("MANAGE_ROLES"));
+        when(users.countActiveWithPermission("MANAGE_ROLES")).thenReturn(1L);
+        assertFalse(service.setActive(11L, false).actif());
+    }
+
     private static Role role(String code, Ecole school) {
         return new Role(code, code, school, ClientType.WEB, "/", Set.of("VIEW_STATISTICS"));
     }
