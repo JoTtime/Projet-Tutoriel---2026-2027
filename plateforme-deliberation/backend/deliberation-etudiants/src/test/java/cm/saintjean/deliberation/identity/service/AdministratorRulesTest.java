@@ -1,0 +1,95 @@
+package cm.saintjean.deliberation.identity.service;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import cm.saintjean.deliberation.academic.entity.Ecole;
+import cm.saintjean.deliberation.academic.repository.EcoleRepository;
+import cm.saintjean.deliberation.audit.service.AuditService;
+import cm.saintjean.deliberation.exception.BusinessException;
+import cm.saintjean.deliberation.identity.dto.UpdateUserRequest;
+import cm.saintjean.deliberation.identity.entity.Role;
+import cm.saintjean.deliberation.identity.entity.Utilisateur;
+import cm.saintjean.deliberation.identity.repository.RoleRepository;
+import cm.saintjean.deliberation.identity.repository.UtilisateurRepository;
+import java.util.HashSet;
+import java.util.Optional;
+import java.util.Set;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
+
+/** PB-02: the safety rules of the administrator follow the permission MANAGE_USERS, whatever the role is called. */
+class AdministratorRulesTest {
+
+    private final Role direction = role("DIRECTION", "MANAGE_USERS");
+    private final Role teacher = role("ENSEIGNANT", "DECIDE");
+    private UtilisateurRepository users;
+    private UserService service;
+
+    @BeforeEach
+    void setUp() {
+        users = mock(UtilisateurRepository.class);
+        when(users.save(any(Utilisateur.class))).thenAnswer(call -> call.getArgument(0));
+        RoleRepository roles = mock(RoleRepository.class);
+        when(roles.findByCode("DIRECTION")).thenReturn(Optional.of(direction));
+        Ecole school = mock(Ecole.class);
+        when(school.getCode()).thenReturn("SJI");
+        EcoleRepository schools = mock(EcoleRepository.class);
+        when(schools.findByCode("SJI")).thenReturn(Optional.of(school));
+        service = new UserService(users, roles, schools, mock(PasswordEncoder.class), mock(AuditService.class),
+            new UserMapper(), mock(CredentialMailService.class), mock(AdminScope.class));
+    }
+
+    @Test
+    void theLastActiveAdministratorCannotBeDeactivated() {
+        account(1L, direction);
+        when(users.countActiveWithPermission("MANAGE_USERS")).thenReturn(1L);
+        assertThrows(BusinessException.class, () -> service.setActive(1L, false));
+        verify(users, never()).save(any());
+    }
+
+    @Test
+    void anotherActiveAdministratorIsEnoughToDeactivateOne() {
+        account(1L, direction);
+        when(users.countActiveWithPermission("MANAGE_USERS")).thenReturn(2L);
+        assertFalse(service.setActive(1L, false).actif());
+    }
+
+    @Test
+    void anOrdinaryAccountIsDeactivatedFreely() {
+        account(2L, teacher);
+        assertFalse(service.setActive(2L, false).actif());
+    }
+
+    @Test
+    void theAdministratorRoleCannotBeGivenToAnExistingAccount() {
+        account(2L, teacher);
+        BusinessException refused = assertThrows(BusinessException.class, () -> service.update(2L,
+            new UpdateUserRequest("Nom", "Prenom", "person@demo.local", Set.of("DIRECTION"), Set.of("SJI"))));
+        assertTrue(refused.getMessage().contains("single administrator"));
+    }
+
+    private void account(long id, Role role) {
+        Utilisateur user = new Utilisateur();
+        ReflectionTestUtils.setField(user, "id", id);
+        user.setLogin("account" + id);
+        user.setActif(true);
+        user.setRoles(new HashSet<>(Set.of(role)));
+        when(users.findById(id)).thenReturn(Optional.of(user));
+    }
+
+    private static Role role(String code, String permission) {
+        Role role = mock(Role.class);
+        when(role.getCode()).thenReturn(code);
+        when(role.getPermissions()).thenReturn(Set.of(permission));
+        return role;
+    }
+}

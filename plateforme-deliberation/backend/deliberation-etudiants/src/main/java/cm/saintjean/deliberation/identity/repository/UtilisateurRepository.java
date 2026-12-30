@@ -35,7 +35,10 @@ public interface UtilisateurRepository
 
     long countByRoles_Code(String code);
 
-    long countByActifTrueAndRoles_Code(String code);
+    /** Active users who hold a role granting the given permission. */
+    @Query("select count(distinct u.id) from Utilisateur u join u.roles r join r.permissions p "
+        + "where u.actif = true and p = :permission")
+    long countActiveWithPermission(@Param("permission") String permission);
 
     // ---- dashboard figures, limited to the schools of the administrator (A3)
 

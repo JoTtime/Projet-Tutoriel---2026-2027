@@ -34,6 +34,7 @@ import cm.saintjean.deliberation.identity.repository.UtilisateurRepository;
 import cm.saintjean.deliberation.identity.service.AdminScope;
 import cm.saintjean.deliberation.rules.entity.ReglePassage;
 import cm.saintjean.deliberation.rules.service.ActiveRuleResolver;
+import cm.saintjean.deliberation.security.AccessControlService;
 import cm.saintjean.deliberation.security.Permission;
 import cm.saintjean.deliberation.security.UserPrincipal;
 import java.time.Clock;
@@ -88,7 +89,7 @@ class DeliberationServiceTest {
         Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
 
         service = new DeliberationService(deliberations, years, classes, users, ruleResolver, scope,
-            audit, auditQuery, clock);
+            new AccessControlService(), audit, auditQuery, clock);
 
         sji = school(1L, "SJI", "Saint Jean Ingénieur");
         sjm = school(2L, "SJM", "Saint Jean School of Management");

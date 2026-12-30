@@ -38,6 +38,9 @@ public class UserImportService {
     private static final Pattern LOGIN = Pattern.compile("^[a-z0-9._@-]{3,60}$");
     private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
     private static final Pattern ROLE_SEPARATOR = Pattern.compile("[;|,/]");
+    /** Invented people of the example file. */
+    private static final List<String> TEMPLATE_PEOPLE = List.of("Joseph;Abena;j.abena@saintjean.cm",
+        "Esther;Mvondo;e.mvondo@saintjean.cm", "Brice;Nanga;b.nanga@saintjean.cm");
 
     private final UtilisateurRepository users;
     private final RoleRepository roles;
@@ -152,6 +155,22 @@ public class UserImportService {
             dryRun ? 0 : created.size(), errors.size(), created, errors);
     }
 
+    /** Example file: roles and schools come from the database, so every row of it can really be imported. */
+    @Transactional(readOnly = true)
+    public String template() {
+        List<Role> importable = roles.findAll().stream()
+            .filter(role -> !UserService.isAdministrator(Set.of(role)))
+            .sorted(WorkspaceResolver.BY_PRIORITY)
+            .toList();
+        List<String> schools = scope.schools().stream().map(Ecole::getCode).sorted().toList();
+        StringBuilder csv = new StringBuilder("First name;Last name;E-mail;Roles;Schools\n");
+        for (int i = 0; i < Math.min(TEMPLATE_PEOPLE.size(), importable.size()) && !schools.isEmpty(); i++) {
+            csv.append(TEMPLATE_PEOPLE.get(i)).append(';').append(importable.get(i).getCode())
+                .append(';').append(schools.get(i % schools.size())).append('\n');
+        }
+        return csv.toString();
+    }
+
     // ------------------------------------------------------------------ checks
 
     private void checkLogin(String login, int rowNumber, Map<String, Integer> seen, List<String> problems) {
@@ -197,7 +216,7 @@ public class UserImportService {
             Role role = lookup.get(UserFileReader.normalize(part));
             if (role == null) {
                 unknown.add(part.trim());
-            } else if ("ADMIN".equals(role.getCode())) {
+            } else if (UserService.isAdministrator(Set.of(role))) {
                 adminRefused = true;
             } else {
                 resolved.add(role);
@@ -263,7 +282,7 @@ public class UserImportService {
         return lookup;
     }
 
-    /** Roles can be written as a code (JURY) or a label (Membre du jury), in any case, with or without accents. */
+    /** Roles can be written as a code or a label, in any case, with or without accents. */
     private Map<String, Role> buildRoleLookup() {
         Map<String, Role> lookup = new HashMap<>();
         for (Role role : roles.findAll()) {

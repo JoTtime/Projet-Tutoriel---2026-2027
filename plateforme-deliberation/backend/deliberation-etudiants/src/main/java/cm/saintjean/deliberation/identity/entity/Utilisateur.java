@@ -109,10 +109,6 @@ public class Utilisateur {
         this.versionJeton++;
     }
 
-    public boolean hasRole(String code) {
-        return roles.stream().anyMatch(role -> role.getCode().equalsIgnoreCase(code));
-    }
-
     public Long getId() {
         return id;
     }

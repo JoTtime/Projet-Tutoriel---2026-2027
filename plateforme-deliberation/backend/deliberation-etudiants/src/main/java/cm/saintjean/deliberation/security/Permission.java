@@ -4,7 +4,7 @@ package cm.saintjean.deliberation.security;
  * Permissions of the platform (design, Table 7). Which role holds which permission is DATA: table
  * {@code role_permission}, seeded by migration V8 and loaded with the roles. This enumeration only
  * names the permissions so that the code does not repeat string literals.
- * Use in controllers: {@code @PreAuthorize("hasAuthority('MANAGE_USERS')")}.
+ * Use in controllers: {@code @PreAuthorize("@access.can('MANAGE_USERS')")} (see AccessControlService).
  */
 public enum Permission {
     MANAGE_USERS,

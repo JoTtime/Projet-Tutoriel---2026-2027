@@ -15,9 +15,10 @@ import org.junit.jupiter.api.Test;
 /** An account has exactly one role and one school; only the single Administrator account serves both schools. */
 class OneRoleOneSchoolTest {
 
-    private static Role role(String code) {
+    private static Role role(String code, String... permissions) {
         Role role = mock(Role.class);
         when(role.getCode()).thenReturn(code);
+        when(role.getPermissions()).thenReturn(Set.of(permissions));
         return role;
     }
 
@@ -59,6 +60,14 @@ class OneRoleOneSchoolTest {
     @Test
     void theSingleAdministratorAccountKeepsBothSchools() {
         assertDoesNotThrow(() ->
+            UserService.assertOneRoleOneSchool(Set.of(role("ADMIN", "MANAGE_USERS")), Set.of(school("SJI"), school("SJM"))));
+    }
+
+    @Test
+    void thePermissionMakesTheAdministratorNotTheNameOfTheRole() {
+        assertDoesNotThrow(() ->
+            UserService.assertOneRoleOneSchool(Set.of(role("DIRECTION", "MANAGE_USERS")), Set.of(school("SJI"), school("SJM"))));
+        assertThrows(BusinessException.class, () ->
             UserService.assertOneRoleOneSchool(Set.of(role("ADMIN")), Set.of(school("SJI"), school("SJM"))));
     }
 }

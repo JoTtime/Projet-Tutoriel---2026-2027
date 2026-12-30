@@ -49,7 +49,7 @@ class UserImportServiceTest {
 
         RoleRepository roles = mock(RoleRepository.class);
         // Build the role mocks first: stubbing a mock inside thenReturn(...) is an unfinished stubbing.
-        List<Role> allRoles = List.of(role("JURY", "Membre du jury"), role("ADMIN", "Administrateur"),
+        List<Role> allRoles = List.of(role("JURY", "Membre du jury"), role("ADMIN", "Administrateur", "MANAGE_USERS"),
             role("GESTIONNAIRE", "Gestionnaire académique"));
         when(roles.findAll()).thenReturn(allRoles);
 
@@ -203,6 +203,15 @@ class UserImportServiceTest {
     }
 
     @Test
+    void theExampleFileOnlyShowsRolesThatCanBeImported() {
+        String csv = service.template();
+        assertTrue(csv.contains(";JURY;") && csv.contains(";GESTIONNAIRE;"));
+        ImportReport report = service.importUsers(file("template.csv", csv.getBytes(StandardCharsets.UTF_8)), true);
+        assertEquals(2, report.validRows());
+        assertEquals(0, report.rejectedCount());
+    }
+
+    @Test
     void duplicatesInsideTheSameFileAreRejected() {
         String csv = "nom;prenom;email;roles;ecoles\n"
             + "A;A;same@saintjean.cm;JURY;SJI\n"
@@ -235,8 +244,9 @@ class UserImportServiceTest {
         return new MockMultipartFile("file", name, "application/octet-stream", content);
     }
 
-    private static Role role(String code, String label) {
+    private static Role role(String code, String label, String... permissions) {
         Role role = mock(Role.class);
+        when(role.getPermissions()).thenReturn(Set.of(permissions));
         when(role.getCode()).thenReturn(code);
         when(role.getLibelle()).thenReturn(label);
         return role;

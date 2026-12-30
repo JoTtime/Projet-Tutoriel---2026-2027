@@ -8,7 +8,6 @@ import cm.saintjean.deliberation.identity.dto.PasswordChangedResponse;
 import cm.saintjean.deliberation.identity.dto.UpdateProfileRequest;
 import cm.saintjean.deliberation.identity.dto.UserResponse;
 import cm.saintjean.deliberation.identity.entity.ClientType;
-import cm.saintjean.deliberation.identity.entity.RoleCode;
 import cm.saintjean.deliberation.identity.entity.SessionUtilisateur;
 import cm.saintjean.deliberation.identity.entity.SessionUtilisateur.MotifFin;
 import cm.saintjean.deliberation.identity.entity.Utilisateur;
@@ -100,7 +99,7 @@ public class ProfileService {
     }
 
     private static ClientType defaultClient(Utilisateur user) {
-        var allowed = RoleCode.allowedClients(user.roleCodes());
+        var allowed = WorkspaceResolver.allowedClients(user.getRoles());
         return allowed.contains(ClientType.WEB) || allowed.isEmpty() ? ClientType.WEB : ClientType.MOBILE;
     }
 

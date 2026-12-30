@@ -2,7 +2,6 @@ package cm.saintjean.deliberation.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import cm.saintjean.deliberation.identity.entity.ClientType;
 import io.jsonwebtoken.Claims;
@@ -58,12 +57,10 @@ class JwtServiceTest {
     }
 
     @Test
-    void juryChairAlsoHoldsTheJuryRoleAndItsPermissions() {
+    void thePermissionsAreTheOnlyAuthorities() {
         UserPrincipal chair = new UserPrincipal(9L, "chair", "hash", true, true,
             List.of("PRESIDENT"), Set.of("DECIDE", "CLOSE"), 0, false);
         List<String> authorities = chair.getAuthorities().stream().map(GrantedAuthority::getAuthority).toList();
-        assertTrue(authorities.contains("ROLE_PRESIDENT"));
-        assertTrue(authorities.contains("ROLE_JURY"));
-        assertTrue(authorities.contains("CLOSE"));
+        assertEquals(List.of("CLOSE", "DECIDE"), authorities);
     }
 }

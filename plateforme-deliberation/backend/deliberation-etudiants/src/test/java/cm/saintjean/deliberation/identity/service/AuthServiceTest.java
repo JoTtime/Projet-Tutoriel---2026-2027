@@ -243,6 +243,10 @@ class AuthServiceTest {
         Role role = mock(Role.class);
         when(role.getCode()).thenReturn(code);
         when(role.getLibelle()).thenReturn(code);
+        boolean mobile = "JURY".equals(code);
+        when(role.getClient()).thenReturn(mobile ? ClientType.MOBILE : ClientType.WEB);
+        when(role.getPageAccueil()).thenReturn(mobile ? "/tabs/home" : "ADMIN".equals(code) ? "/administration" : "/academic");
+        when(role.getMenu()).thenReturn(java.util.List.of());
         return role;
     }
 }

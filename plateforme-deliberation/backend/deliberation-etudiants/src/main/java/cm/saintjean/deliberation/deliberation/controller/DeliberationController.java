@@ -32,10 +32,10 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Deliberations")
 public class DeliberationController {
 
-    private static final String OPEN = "hasAuthority('OPEN_DELIBERATION')";
+    private static final String OPEN = "@access.can('OPEN_DELIBERATION')";
     private static final String READ =
-        "hasAnyAuthority('OPEN_DELIBERATION', 'VIEW_STUDENT_FILE', 'VIEW_STATISTICS', 'VIEW_AUDIT')";
-    private static final String READ_HISTORY = "hasAnyAuthority('OPEN_DELIBERATION', 'VIEW_AUDIT')";
+        "@access.can('OPEN_DELIBERATION', 'VIEW_STUDENT_FILE', 'VIEW_STATISTICS', 'VIEW_AUDIT')";
+    private static final String READ_HISTORY = "@access.can('OPEN_DELIBERATION', 'VIEW_AUDIT')";
 
     private final DeliberationService service;
 

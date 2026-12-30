@@ -29,6 +29,7 @@ import cm.saintjean.deliberation.identity.repository.UtilisateurRepository;
 import cm.saintjean.deliberation.identity.service.AdminScope;
 import cm.saintjean.deliberation.rules.entity.ReglePassage;
 import cm.saintjean.deliberation.rules.service.ActiveRuleResolver;
+import cm.saintjean.deliberation.security.AccessControlService;
 import cm.saintjean.deliberation.security.CurrentUser;
 import cm.saintjean.deliberation.security.Permission;
 import java.time.Clock;
@@ -56,8 +57,8 @@ public class DeliberationService {
 
     static final String ENTITY_DELIBERATION = "Deliberation";
 
-    private static final String PERMISSION_CHAIR = Permission.SET_THRESHOLD.name();
-    private static final String PERMISSION_MEMBER = Permission.DECIDE.name();
+    private static final Permission PERMISSION_CHAIR = Permission.SET_THRESHOLD;
+    private static final Permission PERMISSION_MEMBER = Permission.DECIDE;
 
     private final DeliberationRepository deliberations;
     private final AnneeAcademiqueRepository years;
@@ -65,6 +66,7 @@ public class DeliberationService {
     private final UtilisateurRepository users;
     private final ActiveRuleResolver ruleResolver;
     private final AdminScope scope;
+    private final AccessControlService access;
     private final AuditService audit;
     private final AuditQueryService auditQuery;
     private final Clock clock;
@@ -75,6 +77,7 @@ public class DeliberationService {
                                UtilisateurRepository users,
                                ActiveRuleResolver ruleResolver,
                                AdminScope scope,
+                               AccessControlService access,
                                AuditService audit,
                                AuditQueryService auditQuery,
                                Clock clock) {
@@ -84,6 +87,7 @@ public class DeliberationService {
         this.users = users;
         this.ruleResolver = ruleResolver;
         this.scope = scope;
+        this.access = access;
         this.audit = audit;
         this.auditQuery = auditQuery;
         this.clock = clock;
@@ -154,14 +158,14 @@ public class DeliberationService {
         if (schoolIds.isEmpty()) {
             return List.of();
         }
-        return users.findActiveInSchoolsWithPermission(schoolIds, PERMISSION_MEMBER).stream()
+        return users.findActiveInSchoolsWithPermission(schoolIds, PERMISSION_MEMBER.name()).stream()
             .map(user -> new EligibleJuryUserResponse(
                 user.getId(),
                 user.getNom(),
                 user.getPrenom(),
                 user.getEmail(),
                 user.roleCodes(),
-                hasPermission(user, PERMISSION_CHAIR)))
+                access.holds(user, PERMISSION_CHAIR)))
             .toList();
     }
 
@@ -269,7 +273,7 @@ public class DeliberationService {
         return new ValidatedJury(chair, members);
     }
 
-    private Utilisateur loadEligibleUser(Long userId, Ecole school, String requiredPermission, String label) {
+    private Utilisateur loadEligibleUser(Long userId, Ecole school, Permission requiredPermission, String label) {
         Utilisateur user = users.findById(userId)
             .orElseThrow(() -> new NotFoundException("User " + userId + " not found"));
         if (!user.isActif()) {
@@ -281,16 +285,11 @@ public class DeliberationService {
             throw new BusinessException("Jury " + label + " " + fullName(user)
                 + " does not belong to school " + school.getCode());
         }
-        if (!hasPermission(user, requiredPermission)) {
+        if (!access.holds(user, requiredPermission)) {
             throw new BusinessException("User " + fullName(user)
                 + " does not hold the required permission (" + requiredPermission + ") to be appointed jury " + label);
         }
         return user;
-    }
-
-    private static boolean hasPermission(Utilisateur user, String permission) {
-        return user.getRoles().stream()
-            .anyMatch(role -> role.getPermissions().contains(permission));
     }
 
     private AnneeAcademique findYear(Long id) {

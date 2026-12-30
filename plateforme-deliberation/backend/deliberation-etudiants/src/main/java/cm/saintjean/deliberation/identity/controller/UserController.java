@@ -41,17 +41,11 @@ import org.springframework.web.multipart.MultipartFile;
  */
 @RestController
 @RequestMapping("/api/v1/users")
-@PreAuthorize("hasAuthority('MANAGE_USERS')")
+@PreAuthorize("@access.can('MANAGE_USERS')")
 @Tag(name = "Users (administrator)")
 public class UserController {
 
     private static final Set<String> SORTABLE = Set.of("login", "nom", "prenom", "email", "creeLe");
-
-    /** Same headers and examples as the template of the web app (assets/templates): one template, one language. */
-    private static final String TEMPLATE = "First name;Last name;E-mail;Roles;Schools\n"
-        + "Joseph;Abena;j.abena@saintjean.cm;JURY;SJI\n"
-        + "Esther;Mvondo;e.mvondo@saintjean.cm;GESTIONNAIRE;SJM\n"
-        + "Brice;Nanga;b.nanga@saintjean.cm;JURY, PRESIDENT;SJI\n";
 
     private final UserService userService;
     private final UserImportService importService;
@@ -62,7 +56,7 @@ public class UserController {
     }
 
     @Operation(summary = "List users",
-        description = "Filters: q (login, nom, prenom or email contains), role (ADMIN, JURY...), actif (true/false), jamais (true: never signed in), ecole (SJI, SJM: one of your own schools). "
+        description = "Filters: q (login, nom, prenom or email contains), role (its code), actif (true/false), jamais (true: never signed in), ecole (SJI, SJM: one of your own schools). "
             + "Paging: page (from 0), size (max 100). Sorting: sortBy (login, nom, prenom, email, creeLe), direction (asc, desc).")
     @GetMapping
     public PageResponse<UserResponse> list(
@@ -140,7 +134,7 @@ public class UserController {
     @GetMapping("/import/template")
     public ResponseEntity<byte[]> template() {
         // The BOM lets Excel open the accents correctly.
-        byte[] content = ("\uFEFF" + TEMPLATE).getBytes(StandardCharsets.UTF_8);
+        byte[] content = ("\uFEFF" + importService.template()).getBytes(StandardCharsets.UTF_8);
         return ResponseEntity.ok()
             .header(HttpHeaders.CONTENT_DISPOSITION,
                 ContentDisposition.attachment().filename("users-template.csv").build().toString())

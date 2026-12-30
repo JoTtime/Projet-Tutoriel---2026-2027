@@ -26,17 +26,18 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Academic years (PB-10, F01, UC-04), shared by SJI and SJM. Every signed-in user reads them; only the
- * permission MANAGE_REFERENCE_DATA (the Administrator) changes them.
+ * Academic years (PB-10, F01, UC-04), shared by SJI and SJM. The permission VIEW_STATISTICS, held by every
+ * role of Table 7, reads them; only the permission MANAGE_REFERENCE_DATA changes them.
  */
 @RestController
 @RequestMapping("/api/v1/academic-years")
 @Tag(name = "Academic years")
 public class AcademicYearController {
 
-    private static final String MANAGE = "hasAuthority('MANAGE_REFERENCE_DATA')";
-    /** The history is part of the audit log: the Administrator and the Auditor read it. */
-    private static final String READ_HISTORY = "hasAnyAuthority('MANAGE_REFERENCE_DATA', 'VIEW_AUDIT')";
+    private static final String READ = "@access.can('VIEW_STATISTICS', 'MANAGE_REFERENCE_DATA')";
+    private static final String MANAGE = "@access.can('MANAGE_REFERENCE_DATA')";
+    /** The history is part of the audit log. */
+    private static final String READ_HISTORY = "@access.can('MANAGE_REFERENCE_DATA', 'VIEW_AUDIT')";
 
     private final AcademicYearService service;
     private final AcademicYearDetailService detail;
@@ -48,18 +49,21 @@ public class AcademicYearController {
 
     @Operation(summary = "List the academic years, the most recent first, with their two semesters")
     @GetMapping
+    @PreAuthorize(READ)
     public List<AcademicYearResponse> list() {
         return service.list();
     }
 
     @Operation(summary = "The open academic year", description = "204 No Content when no year is open.")
     @GetMapping("/current")
+    @PreAuthorize(READ)
     public ResponseEntity<AcademicYearResponse> current() {
         return service.current().map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     @Operation(summary = "Get one academic year")
     @GetMapping("/{id}")
+    @PreAuthorize(READ)
     public AcademicYearResponse get(@PathVariable Long id) {
         return service.get(id);
     }
@@ -67,6 +71,7 @@ public class AcademicYearController {
     @Operation(summary = "What a year holds",
         description = "Enrolments, classes, courses of its two semesters, current marks, and deliberations by status.")
     @GetMapping("/{id}/content")
+    @PreAuthorize(READ)
     public YearContentResponse content(@PathVariable Long id) {
         return detail.content(id);
     }
