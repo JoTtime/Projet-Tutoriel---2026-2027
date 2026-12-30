@@ -1,5 +1,7 @@
 package cm.saintjean.deliberation.exception;
 
+import cm.saintjean.deliberation.security.AccessDenialAudit;
+import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
 import java.util.List;
 import org.slf4j.Logger;
@@ -20,6 +22,12 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    private final AccessDenialAudit denials;
+
+    public GlobalExceptionHandler(AccessDenialAudit denials) {
+        this.denials = denials;
+    }
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiError> handleBusiness(BusinessException ex) {
@@ -42,7 +50,8 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ApiError> handleAccessDenied(AccessDeniedException ex) {
+    public ResponseEntity<ApiError> handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
+        denials.record(request, ex);
         return build(HttpStatus.FORBIDDEN, "Access denied: your role does not allow this action", List.of());
     }
 
