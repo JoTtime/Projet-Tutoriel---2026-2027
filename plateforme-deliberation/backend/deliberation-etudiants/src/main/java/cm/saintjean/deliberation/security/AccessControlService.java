@@ -1,7 +1,9 @@
 package cm.saintjean.deliberation.security;
 
+import cm.saintjean.deliberation.identity.entity.Role;
 import cm.saintjean.deliberation.identity.entity.Utilisateur;
 import java.util.Arrays;
+import java.util.Collection;
 import org.springframework.stereotype.Service;
 
 /**
@@ -21,6 +23,11 @@ public class AccessControlService {
 
     /** True when one of the roles of this account (not necessarily the signed-in one) gives the permission. */
     public boolean holds(Utilisateur user, Permission permission) {
-        return user.getRoles().stream().anyMatch(role -> role.getPermissions().contains(permission.name()));
+        return anyGives(user.getRoles(), permission);
+    }
+
+    /** True when one of these roles gives the permission. */
+    public static boolean anyGives(Collection<Role> roles, Permission permission) {
+        return roles.stream().anyMatch(role -> role.getPermissions().contains(permission.name()));
     }
 }

@@ -17,7 +17,9 @@ import cm.saintjean.deliberation.identity.entity.Role;
 import cm.saintjean.deliberation.identity.entity.Utilisateur;
 import cm.saintjean.deliberation.identity.repository.RoleRepository;
 import cm.saintjean.deliberation.identity.repository.UtilisateurRepository;
+import cm.saintjean.deliberation.security.AccessControlService;
 import cm.saintjean.deliberation.security.CurrentUser;
+import cm.saintjean.deliberation.security.Permission;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Predicate;
 import java.util.ArrayList;
@@ -40,7 +42,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserService {
 
     private static final String ENTITY = "Utilisateur";
-    private static final String ADMIN = "ADMIN";
 
     /** Same rule as the CreateUserRequest and the file import: 3 to 60 characters. */
     static final Pattern LOGIN_PATTERN = Pattern.compile("^[a-z0-9._@-]{3,60}$");
@@ -165,7 +166,7 @@ public class UserService {
         assertOneRoleOneSchool(newRoles, requestedSchools);
         assertEmailMatchesSchool(email, requestedSchools);
         assertAdminRoleNotGranted(newRoles, user);
-        boolean losesAdmin = user.hasRole(ADMIN) && newRoles.stream().noneMatch(r -> ADMIN.equals(r.getCode()));
+        boolean losesAdmin = isAdministrator(user.getRoles()) && !isAdministrator(newRoles);
         if (losesAdmin) {
             assertNotSelf(id, "You cannot remove your own administrator role");
             assertAnotherActiveAdmin(user);
@@ -262,10 +263,11 @@ public class UserService {
         return user;
     }
 
-    /**
-     * There is one administrator account for both schools: the Administrator role cannot be given to a new account
-     * nor added to an existing one. An account that already has it keeps it.
-     */
+    /** The administrator is whoever may manage the accounts: a permission of the role (Table 7), not its name. */
+    static boolean isAdministrator(Collection<Role> roles) {
+        return AccessControlService.anyGives(roles, Permission.MANAGE_USERS);
+    }
+
     /**
      * A person has exactly one role and belongs to exactly one school. The only exception is the single
      * Administrator account, which serves both schools (see assertAdminRoleNotGranted).
@@ -274,8 +276,7 @@ public class UserService {
         if (roles.size() != 1) {
             throw new BusinessException("A user has exactly one role");
         }
-        boolean administrator = roles.stream().anyMatch(r -> ADMIN.equals(r.getCode()));
-        if (!administrator && schools.size() != 1) {
+        if (!isAdministrator(roles) && schools.size() != 1) {
             throw new BusinessException("A user belongs to exactly one school");
         }
     }
@@ -287,9 +288,12 @@ public class UserService {
         });
     }
 
+    /**
+     * There is one administrator account for both schools: the Administrator role cannot be given to a new account
+     * nor added to an existing one. An account that already has it keeps it.
+     */
     private void assertAdminRoleNotGranted(Set<Role> newRoles, Utilisateur existing) {
-        boolean asksAdmin = newRoles.stream().anyMatch(r -> ADMIN.equals(r.getCode()));
-        if (asksAdmin && (existing == null || !existing.hasRole(ADMIN))) {
+        if (isAdministrator(newRoles) && (existing == null || !isAdministrator(existing.getRoles()))) {
             throw new BusinessException("The Administrator role cannot be given to another account: "
                 + "there is a single administrator for both schools");
         }
@@ -389,7 +393,8 @@ public class UserService {
 
     /** The platform must always keep at least one active administrator. */
     private void assertAnotherActiveAdmin(Utilisateur user) {
-        if (user.isActif() && user.hasRole(ADMIN) && users.countByActifTrueAndRoles_Code(ADMIN) <= 1) {
+        if (user.isActif() && isAdministrator(user.getRoles())
+            && users.countActiveWithPermission(Permission.MANAGE_USERS.name()) <= 1) {
             throw new BusinessException("This is the last active administrator: create or keep another one first");
         }
     }
