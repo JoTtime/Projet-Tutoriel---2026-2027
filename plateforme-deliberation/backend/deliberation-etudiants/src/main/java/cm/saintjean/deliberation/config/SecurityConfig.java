@@ -22,7 +22,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 /**
  * Stateless JWT security. Public: login, health check and API documentation.
- * Everything else needs a valid token; role rules are written with @PreAuthorize on the controllers.
+ * Everything else needs a valid token; permissions are checked with @PreAuthorize on the controllers.
  */
 @Configuration
 @EnableMethodSecurity

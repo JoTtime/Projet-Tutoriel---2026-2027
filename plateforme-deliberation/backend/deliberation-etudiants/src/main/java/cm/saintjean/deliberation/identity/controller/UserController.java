@@ -41,7 +41,7 @@ import org.springframework.web.multipart.MultipartFile;
  */
 @RestController
 @RequestMapping("/api/v1/users")
-@PreAuthorize("hasAuthority('MANAGE_USERS')")
+@PreAuthorize("@access.can('MANAGE_USERS')")
 @Tag(name = "Users (administrator)")
 public class UserController {
 

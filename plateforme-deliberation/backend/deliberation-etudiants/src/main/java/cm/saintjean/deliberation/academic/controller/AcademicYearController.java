@@ -34,9 +34,9 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Academic years")
 public class AcademicYearController {
 
-    private static final String MANAGE = "hasAuthority('MANAGE_REFERENCE_DATA')";
+    private static final String MANAGE = "@access.can('MANAGE_REFERENCE_DATA')";
     /** The history is part of the audit log: the Administrator and the Auditor read it. */
-    private static final String READ_HISTORY = "hasAnyAuthority('MANAGE_REFERENCE_DATA', 'VIEW_AUDIT')";
+    private static final String READ_HISTORY = "@access.can('MANAGE_REFERENCE_DATA', 'VIEW_AUDIT')";
 
     private final AcademicYearService service;
     private final AcademicYearDetailService detail;

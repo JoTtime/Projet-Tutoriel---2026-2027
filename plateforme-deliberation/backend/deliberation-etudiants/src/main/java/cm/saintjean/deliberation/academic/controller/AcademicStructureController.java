@@ -36,7 +36,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Academic structure")
 public class AcademicStructureController {
 
-    private static final String MANAGE = "hasAuthority('MANAGE_REFERENCE_DATA')";
+    private static final String MANAGE = "@access.can('MANAGE_REFERENCE_DATA')";
 
     private final AcademicStructureService service;
 
