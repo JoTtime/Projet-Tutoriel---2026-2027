@@ -4,6 +4,8 @@ import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -11,6 +13,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
@@ -34,11 +37,44 @@ public class Role {
     @Column(name = "permission", nullable = false, length = 40)
     private Set<String> permissions = new HashSet<>();
 
+    /** Application this role works on (NFR-11). */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private ClientType client;
+
+    /** Page of that application opened after sign-in. */
+    @Column(name = "page_accueil", nullable = false, length = 100)
+    private String pageAccueil;
+
+    /** Menu entries in display order, separated by commas. */
+    @Column(nullable = false, length = 255)
+    private String menu;
+
+    /** The smallest number comes first when an account has several roles. */
+    @Column(nullable = false)
+    private int priorite;
+
     protected Role() {
     }
 
     public Set<String> getPermissions() {
         return permissions;
+    }
+
+    public ClientType getClient() {
+        return client;
+    }
+
+    public String getPageAccueil() {
+        return pageAccueil;
+    }
+
+    public List<String> getMenu() {
+        return menu == null || menu.isBlank() ? List.of() : List.of(menu.split(","));
+    }
+
+    public int getPriorite() {
+        return priorite;
     }
 
     public Long getId() {
