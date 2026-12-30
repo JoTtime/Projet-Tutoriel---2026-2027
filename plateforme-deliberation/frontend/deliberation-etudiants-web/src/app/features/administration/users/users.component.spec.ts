@@ -5,8 +5,11 @@ import { provideRouter } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
 import { ProfileApi } from '../../../core/api/profile.api';
+import { RoleApi } from '../../../core/api/role.api';
 import { UserAdminApi, UserFigures, UserPage, UserQuery } from '../../../core/api/user-admin.api';
-import { ROLES, Role } from '../../../core/models/role.model';
+import { Permission } from '../../../core/models/permission.model';
+import { RoleInfo } from '../../../core/models/role-info.model';
+import { Role } from '../../../core/models/role.model';
 import { SchoolCode } from '../../../core/models/school.model';
 import {
   CreatedAccount,
@@ -16,9 +19,25 @@ import {
   UserImportPreview,
   UserImportResult
 } from '../../../core/models/user-account.model';
+import { AuthService } from '../../../core/services/auth.service';
 import { UsersComponent } from './users.component';
 
 const hoursAgo = (h: number): string => new Date(Date.now() - h * 3_600_000).toISOString();
+
+let nextRoleId = 1;
+const role = (code: string, label: string, permissions: Permission[], more: Partial<RoleInfo> = {}): RoleInfo => ({
+  id: nextRoleId++, code, label, client: 'WEB', active: true, school: null, permissions, users: 0, editable: true, ...more
+});
+/** The roles in the database: the five default ones, one that SJI created and one that is deactivated. */
+const ROLES: RoleInfo[] = [
+  role('ADMIN', 'Administrateur', ['MANAGE_USERS', 'MANAGE_ROLES']),
+  role('GESTIONNAIRE', 'Gestionnaire académique', ['IMPORT_MARKS', 'CORRECT_MARK', 'ENTER_RESIT']),
+  role('JURY', 'Membre du jury', ['DECIDE'], { client: 'MOBILE' }),
+  role('PRESIDENT', 'Président du jury', ['DECIDE', 'CLOSE'], { client: 'MOBILE' }),
+  role('AUDITEUR', 'Auditeur', ['VIEW_AUDIT']),
+  role('SECRETARY_SJI', 'Secretary', ['IMPORT_MARKS'], { school: 'SJI' }),
+  role('OLD_ROLE', 'Old role', ['IMPORT_MARKS'], { active: false })
+];
 
 function account(id: number, first: string, last: string, roles: Role[], active = true, signedIn: string | null = hoursAgo(5)): UserAccount {
   const email = `${first[0]}.${last}@test.local`.toLowerCase();
@@ -58,7 +77,7 @@ class FakeUserAdminApi extends UserAdminApi {
   }
 
   figures(): Observable<UserFigures> {
-    const byRole = Object.fromEntries(ROLES.map((r) => [r, this.users.filter((u) => u.roles.includes(r)).length])) as Record<Role, number>;
+    const byRole = Object.fromEntries(ROLES.map((r) => [r.code, this.users.filter((u) => u.roles.includes(r.code)).length]));
     return of({
       total: this.users.length,
       active: this.users.filter((u) => u.active).length,
@@ -132,6 +151,8 @@ describe('UsersComponent', () => {
       providers: [
         provideRouter([]),
         { provide: UserAdminApi, useClass: FakeUserAdminApi },
+        { provide: RoleApi, useValue: { list: () => of(ROLES) } },
+        { provide: AuthService, useValue: { can: () => true } },
         // the signed-in administrator belongs to SJI and SJM
         { provide: ProfileApi, useValue: { me: () => of({ firstName: 'Dan', lastName: 'Admin', email: 'd.admin@test.local', schools: ['SJI', 'SJM'] }) } }
       ]
@@ -295,14 +316,56 @@ describe('UsersComponent', () => {
     expect(component.stats().total).toBe(8);
   }));
 
+  it('shows the names of the roles as they are in the database, and what each one allows', fakeAsync(() => {
+    api.users = [...api.users, account(9, 'Nina', 'Sec', ['SECRETARY_SJI'])];
+    load();
+    const page = fixture.nativeElement as HTMLElement;
+    const row = [...page.querySelectorAll('.tb .tr')].find((r) => r.textContent?.includes('Nina'))!;
+    expect(row.querySelector('.rl')?.textContent).toBe('Secretary');
+    expect(component.accessKey(component.users().find((u) => u.firstName === 'Nina')!)).toBe('users.access.web');
+
+    const rights = page.querySelector('.card.roles')!.textContent!;
+    expect(rights).toContain('Academic Officer');
+    expect(rights).toContain('Import marks, Correct a mark, Enter resit marks');
+    expect(rights).toContain('Secretary');
+    expect(rights).not.toContain('Old role');
+    expect(page.querySelector('.card.roles a')?.getAttribute('href')).toBe('/administration/roles');
+  }));
+
+  it('offers the role of a school only in that school, and never a deactivated role', fakeAsync(() => {
+    load();
+    const offered = () => component.formRoles().map((r) => r.code);
+    component.openDialog();
+    expect(offered()).toContain('SECRETARY_SJI');
+    expect(offered()).not.toContain('OLD_ROLE');
+
+    component.form.patchValue({ school: 'SJI', role: 'SECRETARY_SJI' });
+    expect(component.form.controls.role.value).toBe('SECRETARY_SJI');
+    component.form.patchValue({ school: 'SJM' });
+    expect(offered()).not.toContain('SECRETARY_SJI');
+    expect(component.form.controls.role.value).withContext('it is a role of the other school').toBe('');
+    flush();
+  }));
+
+  it('keeps the deactivated role that an account already has', fakeAsync(() => {
+    api.users = [account(9, 'Nina', 'Sec', ['OLD_ROLE'])];
+    load();
+    component.openDialog(component.users()[0]);
+    expect(component.form.controls.role.value).toBe('OLD_ROLE');
+    component.save();
+    expect(api.users[0].roles).toEqual(['OLD_ROLE']);
+    flush();
+  }));
+
   it('never offers the Administrator role for another account, only on the administrator itself', fakeAsync(() => {
     load();
+    const offered = () => component.formRoles().map((r) => r.code);
     component.openDialog();
-    expect(component.formRoles()).not.toContain('ADMIN');
+    expect(offered()).not.toContain('ADMIN');
     component.openDialog(component.users().find((u) => u.firstName === 'Rita')!);
-    expect(component.formRoles()).not.toContain('ADMIN');
+    expect(offered()).not.toContain('ADMIN');
     component.openDialog(component.users().find((u) => u.firstName === 'Dan')!);
-    expect(component.formRoles()).toContain('ADMIN');
+    expect(offered()).toContain('ADMIN');
     // the single Administrator account keeps its role and serves both schools: both dropdowns are locked
     expect(component.form.controls.role.disabled).toBeTrue();
     expect(component.form.controls.role.value).toBe('ADMIN');
@@ -316,7 +379,7 @@ describe('UsersComponent', () => {
   it('offers one role and one school in two dropdowns and requires both', fakeAsync(() => {
     load();
     component.openDialog();
-    expect(component.roleOptions().map((o) => o.value)).toEqual(['GESTIONNAIRE', 'JURY', 'PRESIDENT', 'AUDITEUR']);
+    expect(component.roleOptions().map((o) => o.value)).toEqual(['GESTIONNAIRE', 'JURY', 'PRESIDENT', 'AUDITEUR', 'SECRETARY_SJI']);
     expect(component.roleOptions().find((o) => o.value === 'JURY')?.badge).toBe('Mobile');
     expect(component.roleOptions().find((o) => o.value === 'AUDITEUR')?.badge).toBe('Web');
     expect(component.schoolOptions().map((o) => o.value)).toEqual(['SJI', 'SJM']);

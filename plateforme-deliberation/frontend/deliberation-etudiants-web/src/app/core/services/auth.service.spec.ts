@@ -58,6 +58,15 @@ describe('AuthService: what a person sees', () => {
     expect(pages()).toEqual(['/', '/administration/passing-rules']);
   });
 
+  it('shows the deliberation dashboard only to who may open the deliberations: its buttons lead there', () => {
+    signedInWith('IMPORT_MARKS', 'GENERATE_PV');
+    expect(auth.getHome()).toBe('basic');
+    signedInWith('IMPORT_MARKS', 'VIEW_AUDIT');
+    expect(auth.getHome()).toBe('audit');
+    signedInWith('IMPORT_MARKS', 'RUN_PRE_DELIBERATION');
+    expect(auth.getHome()).toBe('academic');
+  });
+
   it('asks to sign in again when the session was saved before the permissions existed', () => {
     signedInWith('MANAGE_USERS');
     sessionStorage.removeItem('deliberation.permissions');

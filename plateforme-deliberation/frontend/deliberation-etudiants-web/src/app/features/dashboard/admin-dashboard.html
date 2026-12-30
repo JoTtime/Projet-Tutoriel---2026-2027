@@ -160,7 +160,7 @@
           @for (r of roles(); track r.role) {
             <div class="rt" [style.--c]="r.color">
               <b [countUp]="r.count"></b>
-              <span>{{ r.key | t }}</span>
+              <span>{{ r.name }}</span>
             </div>
           }
         </div>

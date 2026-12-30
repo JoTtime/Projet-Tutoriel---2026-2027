@@ -7,10 +7,14 @@ import { RouterLink } from '@angular/router';
 import { EMPTY, Observable, Subject, catchError, map, switchMap } from 'rxjs';
 
 import { ProfileApi } from '../../../core/api/profile.api';
+import { RoleApi } from '../../../core/api/role.api';
 import { UserAdminApi, UserFigures, UserStatusFilter } from '../../../core/api/user-admin.api';
+import { ACCESS } from '../../../core/config/access.config';
 import { I18nService, TranslateParams } from '../../../core/i18n/i18n.service';
+import { roleName } from '../../../core/i18n/role-name.pipe';
 import { TranslatePipe } from '../../../core/i18n/t.pipe';
-import { ROLE_ACCESS, ROLE_KEYS, ROLES, Role, accessOf } from '../../../core/models/role.model';
+import { RoleInfo } from '../../../core/models/role-info.model';
+import { Role } from '../../../core/models/role.model';
 import { SCHOOLS, SchoolCode } from '../../../core/models/school.model';
 import {
   CreatedAccount,
@@ -18,17 +22,18 @@ import {
   UserAccountDraft,
   UserImportPreview
 } from '../../../core/models/user-account.model';
+import { AuthService } from '../../../core/services/auth.service';
 import { PortalDirective } from '../../../shared/directives/portal.directive';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { SelectComponent, SelectOption } from '../../../shared/components/select/select.component';
 
-/** Colour class of a role chip, as in the mock-up. */
-const ROLE_CHIP: Record<Role, string> = {
-  ADMIN: 'n',
-  GESTIONNAIRE: 'b',
-  JURY: 'b',
-  PRESIDENT: 'a',
-  AUDITEUR: ''
+/** Look of the default roles, as in the mock-up: chip colour, icon and colour of the "Roles and rights" card. Any other role is plain. */
+const ROLE_LOOK: Record<string, { chip: string; icon: string; card: string } | undefined> = {
+  ADMIN: { chip: 'n', icon: 'sl', card: 'n' },
+  GESTIONNAIRE: { chip: 'b', icon: 'fchk', card: '' },
+  JURY: { chip: 'b', icon: 'gavel', card: '' },
+  PRESIDENT: { chip: 'a', icon: 'shield', card: 'c' },
+  AUDITEUR: { chip: '', icon: 'eye', card: 's' }
 };
 
 /** Templates of the import (UC-03): first name, last name, e-mail, roles, schools. */
@@ -59,6 +64,7 @@ export interface PendingAction {
 })
 export class UsersComponent {
   private readonly api = inject(UserAdminApi);
+  private readonly roleApi = inject(RoleApi);
   private readonly profileApi = inject(ProfileApi);
   private readonly fb = inject(FormBuilder);
   private readonly document = inject(DOCUMENT);
@@ -66,9 +72,11 @@ export class UsersComponent {
   private readonly table = viewChild<ElementRef<HTMLElement>>('table');
   private readonly firstField = viewChild<ElementRef<HTMLInputElement>>('firstField');
 
-  readonly roles = ROLES;
-  readonly roleKeys = ROLE_KEYS;
-  readonly roleChip = ROLE_CHIP;
+  /** The roles as they are in the database: the default ones and those of the administrator's schools. */
+  readonly roles = signal<RoleInfo[]>([]);
+  readonly activeRoles = computed(() => this.roles().filter((r) => r.active));
+  /** The link to the Roles page, for who may open it. */
+  readonly managesRoles = inject(AuthService).can(ACCESS.roles);
   /** Schools of the signed-in administrator: the only ones he or she can give to an account (A3). */
   private readonly mySchools = signal<SchoolCode[] | null>(null);
   readonly schools = computed(() =>
@@ -105,16 +113,14 @@ export class UsersComponent {
     return {
       total: f?.total ?? 0,
       active: f?.active ?? 0,
-      jury: (f?.byRole['JURY'] ?? 0) + (f?.byRole['PRESIDENT'] ?? 0),
+      jury: this.roles().reduce((sum, r) => sum + (r.client === 'MOBILE' ? (f?.byRole[r.code] ?? 0) : 0), 0),
       deactivated: f?.deactivated ?? 0,
       neverSignedIn: f?.neverSignedIn ?? 0
     };
   });
   readonly byRole = computed(() => {
     const f = this.figures();
-    const counts = ROLES.map((r) => ({ role: r, count: f?.byRole[r] ?? 0 }));
-    const max = Math.max(1, ...counts.map((c) => c.count));
-    return counts.map((c) => ({ ...c, width: (c.count / max) * 100 }));
+    return this.activeRoles().map((r) => ({ role: r.code, count: f?.byRole[r.code] ?? 0 }));
   });
 
   readonly dialogOpen = signal(false);
@@ -122,16 +128,27 @@ export class UsersComponent {
   private readonly editingAdmin = signal(false);
   /** Schools of the edited administrator account: it serves both and is sent back unchanged. */
   private editedAdminSchools: SchoolCode[] = [];
-  /** Roles offered in the form: there is a single administrator, so ADMIN is never offered for others. */
-  readonly formRoles = computed(() => ROLES.filter((r) => r !== 'ADMIN' || this.editingAdmin()));
+  /** Roles that the edited account already has: it may keep one even when it is deactivated. */
+  private readonly heldRoles = signal<Role[]>([]);
+  /** School chosen in the form: the roles of the other schools are not offered. */
+  private readonly formSchool = signal<string>('');
+  /** Roles offered in the form. There is a single administrator (until PB-04): a role that manages the accounts is never offered for others. */
+  readonly formRoles = computed(() =>
+    this.roles().filter(
+      (r) =>
+        (r.active || this.heldRoles().includes(r.code)) &&
+        (this.editingAdmin() || !managesUsers(r)) &&
+        (r.school === null || !this.formSchool() || this.editingAdmin() || r.school === this.formSchool())
+    )
+  );
   /** Choices of the role dropdown, with where each role works (web or mobile) and what it does. */
   readonly roleOptions = computed<SelectOption[]>(() =>
     this.formRoles().map((r) => ({
-      value: r,
-      label: this.i18n.t(ROLE_KEYS[r]),
-      hint: this.i18n.t('users.roleHint.' + r),
-      badge: ROLE_ACCESS[r] === 'web' ? 'Web' : 'Mobile',
-      badgeTone: ROLE_ACCESS[r] === 'web' ? ('blue' as const) : ('amber' as const)
+      value: r.code,
+      label: this.nameOf(r),
+      hint: this.summary(r),
+      badge: r.client === 'WEB' ? 'Web' : 'Mobile',
+      badgeTone: r.client === 'WEB' ? ('blue' as const) : ('amber' as const)
     }))
   );
   /** Choices of the school dropdown: the schools of the signed-in administrator. */
@@ -214,6 +231,16 @@ export class UsersComponent {
       });
     this.reload();
 
+    this.roleApi.list().subscribe({ next: (roles) => this.roles.set(roles), error: (err: unknown) => this.toastError(err) });
+    // a role of one school does not follow the person to another school
+    this.form.controls.school.valueChanges.pipe(takeUntilDestroyed()).subscribe((school) => {
+      this.formSchool.set(school === 'ALL' ? '' : school);
+      const role = this.form.controls.role.value;
+      if (role && !this.formRoles().some((r) => r.code === role)) {
+        this.form.controls.role.setValue('');
+      }
+    });
+
     this.profileApi.me().subscribe({
       next: (me) => this.mySchools.set(me.schools as SchoolCode[]),
       error: () => this.mySchools.set(null)
@@ -222,7 +249,34 @@ export class UsersComponent {
 
   /** "users.access.web", "users.access.mobile" or "users.access.both" (D10). */
   accessKey(u: UserAccount): string {
-    return `users.access.${accessOf(u.roles)}`;
+    const clients = new Set(u.roles.map((code) => this.roles().find((r) => r.code === code)?.client ?? 'WEB'));
+    return `users.access.${clients.size > 1 ? 'both' : clients.has('MOBILE') ? 'mobile' : 'web'}`;
+  }
+
+  /** Name of a role from its code. */
+  roleLabel(code: Role): string {
+    const role = this.roles().find((r) => r.code === code);
+    return role ? this.nameOf(role) : code;
+  }
+
+  nameOf(role: RoleInfo): string {
+    return roleName(this.i18n, role.label);
+  }
+
+  look(code: Role): { chip: string; icon: string; card: string } {
+    return ROLE_LOOK[code] ?? { chip: '', icon: 'key', card: '' };
+  }
+
+  /** What the role allows today, as ticked on the Roles page. */
+  permissionNames(role: RoleInfo): string {
+    return role.permissions.map((p) => this.i18n.t(`perm.${p}`)).join(', ');
+  }
+
+  /** The first permissions of a role, for the dropdown. */
+  private summary(role: RoleInfo): string {
+    const names = role.permissions.slice(0, 2).map((p) => this.i18n.t(`perm.${p}`));
+    const more = role.permissions.length - names.length;
+    return names.join(', ') + (more > 0 ? ` +${more}` : '');
   }
 
   initials(u: UserAccount): string {
@@ -308,8 +362,9 @@ export class UsersComponent {
 
   openDialog(u?: UserAccount): void {
     this.editingId.set(u?.id ?? null);
-    const admin = u?.roles.includes('ADMIN') ?? false;
+    const admin = u?.roles.some((code) => this.roles().some((r) => r.code === code && managesUsers(r))) ?? false;
     this.editingAdmin.set(admin);
+    this.heldRoles.set(u?.roles ?? []);
     this.editedAdminSchools = admin ? [...u!.schools] : [];
     this.form.controls.role.enable();
     this.form.controls.school.enable();
@@ -336,7 +391,7 @@ export class UsersComponent {
 
   /** Role preselected: the one of the edited account (the main one if an older account has several), none for a new one. */
   private initialRole(u?: UserAccount): Role | '' {
-    return u ? (ROLES.find((r) => u.roles.includes(r)) ?? '') : '';
+    return u ? (this.roles().find((r) => u.roles.includes(r.code))?.code ?? '') : '';
   }
 
   /** School preselected: the one of the edited account that the administrator manages; the only school offered, if there is one. */
@@ -539,6 +594,11 @@ export class UsersComponent {
     clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => this.toast.set(''), 4200);
   }
+}
+
+/** The administrator is whoever may manage the accounts, whatever the name of the role. */
+function managesUsers(role: RoleInfo): boolean {
+  return role.permissions.includes('MANAGE_USERS');
 }
 
 /** The `message` of the backend error body ({ status, error, message, details }). */

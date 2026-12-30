@@ -5,7 +5,7 @@
 <div class="hrow">
   <section class="hero users">
     <div>
-      <h1>{{ 'users.title' | t }} <span>{{ 'users.titleAccent' | t }}</span></h1>
+      <h1>{{ 'users.title' | t }}</h1>
       <p>{{ 'users.lead' | t }}</p>
       <div class="acts">
         <button class="btn w" type="button" (click)="openDialog()"><app-icon name="uplus" />{{ 'users.add' | t }}</button>
@@ -17,7 +17,7 @@
     <div class="ph"><b>{{ 'users.byRole' | t }}</b><span>{{ i18n.plural('users.count', stats().total) }}</span></div>
     @for (r of byRole(); track r.role) {
       <div class="rb" [class.n]="r.role === 'ADMIN'">
-        <span>{{ roleKeys[r.role] | t }}</span><b>{{ r.count }}</b>
+        <span>{{ roleLabel(r.role) }}</span><b>{{ r.count }}</b>
       </div>
     }
   </aside>
@@ -78,8 +78,8 @@
       </div>
       <select [attr.aria-label]="'users.col.role' | t" [value]="roleFilter()" (change)="setRole($any($event.target).value)">
         <option value="">{{ 'users.filter.allRoles' | t }}</option>
-        @for (r of roles; track r) {
-          <option [value]="r">{{ roleKeys[r] | t }}</option>
+        @for (r of roles(); track r.id) {
+          <option [value]="r.code">{{ nameOf(r) }}</option>
         }
       </select>
       <select [attr.aria-label]="'users.form.schools' | t" [value]="schoolFilter()" (change)="setSchool($any($event.target).value)">
@@ -109,7 +109,7 @@
           </div>
           <div class="rls">
             @for (r of u.roles; track r) {
-              <span [class]="'rl ' + roleChip[r]" [title]="roleKeys[r] | t">{{ roleKeys[r] | t }}</span>
+              <span [class]="'rl ' + look(r).chip" [title]="roleLabel(r)">{{ roleLabel(r) }}</span>
             }
           </div>
           <div>{{ accessKey(u) | t }}</div>
@@ -161,26 +161,18 @@
   <div class="card roles">
     <h3>{{ 'users.rights.title' | t }}</h3>
     <p class="sub">{{ 'users.rights.sub' | t }}</p>
-    <div class="rr n">
-      <div class="ri"><app-icon name="sl" /></div>
-      <div><b>{{ 'role.ADMIN' | t }} <span class="rl">Web</span></b><p>{{ 'users.rights.ADMIN' | t }}</p></div>
-    </div>
-    <div class="rr">
-      <div class="ri"><app-icon name="fchk" /></div>
-      <div><b>{{ 'role.GESTIONNAIRE' | t }} <span class="rl">Web</span></b><p>{{ 'users.rights.GESTIONNAIRE' | t }}</p></div>
-    </div>
-    <div class="rr">
-      <div class="ri"><app-icon name="gavel" /></div>
-      <div><b>{{ 'role.JURY' | t }} <span class="rl a">Mobile</span></b><p>{{ 'users.rights.JURY' | t }}</p></div>
-    </div>
-    <div class="rr c">
-      <div class="ri"><app-icon name="shield" /></div>
-      <div><b>{{ 'role.PRESIDENT' | t }} <span class="rl a">Mobile</span></b><p>{{ 'users.rights.PRESIDENT' | t }}</p></div>
-    </div>
-    <div class="rr s">
-      <div class="ri"><app-icon name="eye" /></div>
-      <div><b>{{ 'role.AUDITEUR' | t }} <span class="rl">Web</span></b><p>{{ 'users.rights.AUDITEUR' | t }}</p></div>
-    </div>
+    @for (r of activeRoles(); track r.id) {
+      <div [class]="'rr ' + look(r.code).card">
+        <div class="ri"><app-icon [name]="look(r.code).icon" /></div>
+        <div>
+          <b>{{ nameOf(r) }} <span class="rl" [class.a]="r.client === 'MOBILE'">{{ r.client === 'WEB' ? 'Web' : 'Mobile' }}</span></b>
+          <p>{{ permissionNames(r) }}</p>
+        </div>
+      </div>
+    }
+    @if (managesRoles) {
+      <a class="lk" routerLink="/administration/roles">{{ 'users.rights.manage' | t }} <app-icon name="arr" /></a>
+    }
     <div class="ft"><app-icon name="lock" />{{ 'users.rights.footer' | t }}</div>
   </div>
 </div>
@@ -302,7 +294,7 @@
   </div>
 }
 
-<div class="toast-zone" role="status">
+<div class="toast-zone" role="status" appPortal>
   @if (toast()) {
     <div class="toast" animate.enter="toast-in" animate.leave="toast-out"><app-icon name="ok" />{{ toast() }}</div>
   }

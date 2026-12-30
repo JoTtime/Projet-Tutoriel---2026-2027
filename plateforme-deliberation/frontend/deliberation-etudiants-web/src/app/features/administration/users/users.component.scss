@@ -109,6 +109,11 @@
   gap: 14px;
   margin-top: 14px;
   align-items: start;
+
+  /* the table scrolls inside its card instead of widening the page */
+  > * {
+    min-width: 0;
+  }
 }
 
 .sec + .g2 {
@@ -389,6 +394,15 @@
     line-height: 1.5;
     color: var(--muted);
   }
+}
+
+.rr > div:last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.roles .lk {
+  margin: 2px 0 14px;
 }
 
 .roles .ft {

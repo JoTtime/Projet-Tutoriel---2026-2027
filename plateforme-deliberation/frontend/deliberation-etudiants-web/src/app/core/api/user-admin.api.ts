@@ -41,6 +41,7 @@ export interface UserFigures {
   active: number;
   deactivated: number;
   neverSignedIn: number;
+  /** Accounts by role code. */
   byRole: Record<Role, number>;
 }
 
@@ -163,7 +164,7 @@ export class HttpUserAdminApi extends UserAdminApi {
         active: stats.activeUsers ?? 0,
         deactivated: stats.inactiveUsers ?? 0,
         neverSignedIn: stats.neverSignedIn ?? 0,
-        byRole: { ADMIN: 0, GESTIONNAIRE: 0, JURY: 0, PRESIDENT: 0, AUDITEUR: 0, ...stats.usersPerRole } as Record<Role, number>
+        byRole: stats.usersPerRole ?? {}
       }))
     );
   }

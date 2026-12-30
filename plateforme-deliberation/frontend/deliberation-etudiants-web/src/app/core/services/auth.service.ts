@@ -128,12 +128,12 @@ export class AuthService {
     return this.storage.getRoleLabel();
   }
 
-  /** The dashboard: accounts first, then the academic work, then the audit log. Any other role gets its list of pages. */
+  /** The dashboard: accounts first, then the deliberations, then the audit log. Any other role gets its list of pages. */
   getHome(): HomeKind {
     if (this.can(ACCESS.users)) {
       return 'administration';
     }
-    if (this.can([...ACCESS.academic, ...ACCESS.resits, ...ACCESS.deliberation, ...ACCESS.pv])) {
+    if (this.can(ACCESS.deliberation)) {
       return 'academic';
     }
     return this.can(ACCESS.audit) ? 'audit' : 'basic';

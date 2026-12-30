@@ -6,9 +6,9 @@ import { RouterLink } from '@angular/router';
 import { RoleDashboardApi } from '../../core/api/role-dashboard.api';
 import { ACCESS } from '../../core/config/access.config';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { roleName } from '../../core/i18n/role-name.pipe';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
 import { AuditEvent } from '../../core/models/role-dashboard.model';
-import { ROLE_KEYS, Role } from '../../core/models/role.model';
 import { AuthService } from '../../core/services/auth.service';
 import { SelectedYearService } from '../../core/services/selected-year.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
@@ -17,7 +17,8 @@ import { smoothPath } from '../../shared/utils/smooth-path';
 import { BasicHomeComponent } from './basic-home.component';
 import { DashboardComponent } from './dashboard.component';
 
-const ROLE_COLORS: Record<Role, string> = {
+/** Colour of the default roles; the roles created by the schools share one colour. */
+const ROLE_COLORS: Record<string, string | undefined> = {
   ADMIN: 'var(--navy)',
   GESTIONNAIRE: 'var(--blue)',
   JURY: 'var(--teal)',
@@ -162,7 +163,7 @@ export class AdminDashboardComponent {
     let offset = 0;
     return d.usersByRole.map((r, i) => {
       const len = (r.count / total) * RING;
-      const seg = { ...r, key: ROLE_KEYS[r.role], color: ROLE_COLORS[r.role], dash: `${len.toFixed(1)} ${RING.toFixed(1)}`, offset: (-offset).toFixed(1), i };
+      const seg = { ...r, name: roleName(this.i18n, r.label), color: ROLE_COLORS[r.role] ?? 'var(--muted)', dash: `${len.toFixed(1)} ${RING.toFixed(1)}`, offset: (-offset).toFixed(1), i };
       offset += len;
       return seg;
     });
