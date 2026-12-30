@@ -27,13 +27,13 @@ describe('AuthService: what a person sees', () => {
 
   const pages = () => NAV_ITEMS.filter((item) => !item.permissions || auth.can(item.permissions)).map((item) => item.path);
 
-  // The permissions the server gives to the default web roles: each keeps the pages it had before PB-63.
+  // The permissions the server gives to the default web roles: each keeps the pages it had before, plus the Roles page for the administrator.
   const defaults: { name: string; permissions: Permission[]; home: HomeKind; pages: string[] }[] = [
     {
       name: 'administrator',
       permissions: ['EXECUTE_REOPENING', 'MANAGE_REFERENCE_DATA', 'MANAGE_ROLES', 'MANAGE_RULES', 'MANAGE_USERS', 'VIEW_STATISTICS'],
       home: 'administration',
-      pages: ['/', '/administration/users', '/administration/academic-years', '/administration/programmes', '/administration/passing-rules', '/reports']
+      pages: ['/', '/administration/users', '/administration/roles', '/administration/academic-years', '/administration/programmes', '/administration/passing-rules', '/reports']
     },
     {
       name: 'academic officer',
@@ -45,7 +45,7 @@ describe('AuthService: what a person sees', () => {
   ];
 
   for (const role of defaults) {
-    it(`gives the ${role.name} the same dashboard and pages as before`, () => {
+    it(`gives the ${role.name} the dashboard and pages of its permissions`, () => {
       signedInWith(...role.permissions);
       expect(auth.getHome()).toBe(role.home);
       expect(pages()).toEqual(role.pages);

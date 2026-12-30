@@ -22,6 +22,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'nav.import', path: '/academic/grade-import', icon: 'up', permissions: ACCESS.import, section: 'nav.sec.work' },
   { label: 'nav.resits', path: '/resits', icon: 'undo', permissions: ACCESS.resits, section: 'nav.sec.work' },
   { label: 'nav.users', path: '/administration/users', icon: 'users', permissions: ACCESS.users, section: 'nav.sec.admin' },
+  { label: 'nav.roles', path: '/administration/roles', icon: 'key', permissions: ACCESS.roles, section: 'nav.sec.admin' },
   { label: 'nav.years', path: '/administration/academic-years', icon: 'clock', permissions: ACCESS.referenceData, section: 'nav.sec.admin' },
   { label: 'nav.programmes', path: '/administration/programmes', icon: 'layers', permissions: ACCESS.referenceData, section: 'nav.sec.admin' },
   { label: 'nav.rules', path: '/administration/passing-rules', icon: 'sliders', permissions: ACCESS.rules, section: 'nav.sec.admin' },

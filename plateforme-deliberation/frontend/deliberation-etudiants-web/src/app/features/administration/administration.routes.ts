@@ -16,6 +16,12 @@ export const ADMINISTRATION_ROUTES: Routes = [
       import('./users/users.component').then((m) => m.UsersComponent)
   },
   {
+    path: 'roles',
+    canActivate: [permissionGuard(ACCESS.roles)],
+    loadComponent: () =>
+      import('./roles/roles.component').then((m) => m.RolesComponent)
+  },
+  {
     path: 'academic-years',
     canActivate: [permissionGuard(ACCESS.referenceData)],
     loadComponent: () =>

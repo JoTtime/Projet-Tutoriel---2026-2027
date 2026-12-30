@@ -1,0 +1,113 @@
+/* The table and the dialogs come from the Users page; only what differs is here. */
+.tr {
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 2.4fr) 78px 96px 104px;
+  min-width: 640px;
+
+  .n {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    padding-right: 16px;
+  }
+
+  &.off .who,
+  &.off .allows {
+    opacity: 0.62;
+  }
+}
+
+.who,
+.allows {
+  min-width: 0;
+
+  b {
+    display: block;
+    font-weight: 600;
+  }
+
+  small {
+    display: block;
+    margin-top: 2px;
+    color: var(--muted);
+  }
+}
+
+.allows small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ib:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Create or change a role: the permissions side by side, by area */
+.dg.rp {
+  max-width: 760px;
+}
+
+.count {
+  margin: 4px 0 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.areas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 24px;
+  align-items: start;
+  margin-bottom: 18px;
+
+  fieldset {
+    margin: 0;
+  }
+
+  /* the longest area takes the second column, beside the three others */
+  .side {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+  }
+
+  .fh {
+    margin: 0 0 6px;
+  }
+}
+
+.dg .ck {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 0;
+  padding: 6px 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  cursor: pointer;
+
+  input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    padding: 0;
+    flex: none;
+    accent-color: var(--blue);
+    cursor: inherit;
+  }
+}
+
+fieldset:disabled .ck {
+  cursor: default;
+}
+
+@media (max-width: 720px) {
+  .areas,
+  .rp .r2 {
+    grid-template-columns: 1fr;
+  }
+
+  .areas .side {
+    grid-area: auto;
+  }
+}

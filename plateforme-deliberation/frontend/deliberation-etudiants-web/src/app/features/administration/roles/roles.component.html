@@ -1,0 +1,140 @@
+<nav class="bc" [attr.aria-label]="'common.breadcrumb' | t">
+  <a routerLink="/administration">{{ 'nav.administration' | t }}</a><app-icon name="cr" /><b>{{ 'nav.roles' | t }}</b>
+</nav>
+
+<app-page-header title="nav.roles" subtitle="roles.lead">
+  <button class="btn p" type="button" [disabled]="roles() === null" (click)="openDialog()"><app-icon name="plus" />{{ 'roles.new' | t }}</button>
+</app-page-header>
+
+@if (loadFailed()) {
+  <p class="err" role="alert">{{ 'roles.err.load' | t }}</p>
+}
+
+@if (roles(); as list) {
+  <div class="tb">
+    <div class="tr h">
+      <span>{{ 'users.col.role' | t }}</span><span>{{ 'roles.col.allows' | t }}</span><span class="n">{{ 'roles.col.accounts' | t }}</span>
+      <span>{{ 'users.col.status' | t }}</span><span></span>
+    </div>
+    @for (role of list; track role.id) {
+      <div class="tr" [class.off]="!role.active">
+        <div class="who"><b>{{ role.label | roleName }}</b><small>{{ schoolLabel(role) }} · {{ (role.client === 'WEB' ? 'users.access.web' : 'users.access.mobile') | t }}</small></div>
+        <div class="allows">
+          <b>{{ i18n.plural('roles.permissions', role.permissions.length) }}</b>
+          <small [title]="permissionNames(role)">{{ permissionNames(role) }}</small>
+        </div>
+        <div class="n">{{ role.users }}</div>
+        <div class="stt" [class.off]="!role.active"><i></i>{{ (role.active ? 'users.status.active' : 'users.status.deactivated') | t }}</div>
+        <div class="act">
+          @if (role.editable) {
+            <button class="ib" type="button" [title]="'roles.edit' | t" [attr.aria-label]="('roles.edit' | t) + ': ' + (role.label | roleName)" (click)="openDialog(role)">
+              <app-icon name="edit" />
+            </button>
+            <button
+              class="ib"
+              type="button"
+              [class.dz]="role.active"
+              [title]="(role.active ? 'users.deactivate' : 'users.reactivate') | t"
+              [attr.aria-label]="((role.active ? 'users.deactivate' : 'users.reactivate') | t) + ': ' + (role.label | roleName)"
+              (click)="toggleActive(role)"
+            >
+              <app-icon name="pwr" />
+            </button>
+            <button
+              class="ib dz"
+              type="button"
+              [disabled]="role.users > 0"
+              [title]="(role.users > 0 ? 'roles.err.inUse' : 'roles.delete') | t"
+              [attr.aria-label]="('roles.delete' | t) + ': ' + (role.label | roleName)"
+              (click)="pending.set({ action: 'delete', role })"
+            >
+              <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
+              </svg>
+            </button>
+          } @else {
+            <button class="ib" type="button" [title]="'roles.view' | t" [attr.aria-label]="('roles.view' | t) + ': ' + (role.label | roleName)" (click)="openDialog(role)">
+              <app-icon name="eye" />
+            </button>
+          }
+        </div>
+      </div>
+    }
+  </div>
+}
+
+@if (dialogOpen()) {
+  <div class="mo" appPortal (mousedown)="$event.target === $event.currentTarget ? closeDialog() : null">
+    <form class="dg rp" role="dialog" aria-modal="true" aria-labelledby="role-title" (ngSubmit)="save()" novalidate>
+      <h2 id="role-title">{{ (editing() ? (readOnly() ? 'roles.view' : 'roles.edit') : 'roles.new') | t }}</h2>
+      <p class="hint">{{ (editing() ? (readOnly() ? 'roles.readOnlyHint' : 'roles.editHint') : 'roles.newHint') | t }}</p>
+      @if (formError()) {
+        <p class="err" role="alert">{{ formError() }}</p>
+      }
+      <div class="r2">
+        <div class="f">
+          <label for="role-name">{{ 'roles.name' | t }}</label>
+          <input id="role-name" #nameField name="name" maxlength="100" autocomplete="off" [disabled]="readOnly()" [ngModel]="name()" (ngModelChange)="name.set($event)" />
+        </div>
+        <div class="f">
+          <label id="role-school-label" for="role-school">{{ 'roles.school' | t }}</label>
+          @if (editing(); as role) {
+            <input id="role-school" disabled [value]="schoolLabel(role)" />
+          } @else {
+            <app-select
+              inputId="role-school"
+              labelledBy="role-school-label"
+              name="school"
+              [options]="schoolOptions()"
+              [placeholder]="'users.form.schoolPlaceholder' | t"
+              [ngModel]="school()"
+              (ngModelChange)="school.set($event)"
+            />
+          }
+        </div>
+      </div>
+      <p class="count" aria-live="polite">{{ i18n.plural('roles.permissions', ticked().size) }}</p>
+      <div class="areas">
+        @for (group of groups(); track group.area) {
+          <fieldset [disabled]="readOnly()" [class.side]="group.area === 'DELIBERATION'">
+            <legend>{{ 'perm.area.' + group.area | t }}</legend>
+            @if (group.area === 'DELIBERATION') {
+              <small class="fh">{{ 'roles.juryHint' | t }}</small>
+            }
+            @for (permission of group.permissions; track permission) {
+              <label class="ck">
+                <input type="checkbox" [checked]="ticked().has(permission)" (change)="toggle(permission)" />
+                <span>{{ 'perm.' + permission | t }}</span>
+              </label>
+            }
+          </fieldset>
+        }
+      </div>
+      <div class="bs">
+        <button class="btn" type="button" (click)="closeDialog()">{{ (readOnly() ? 'roles.close' : 'common.cancel') | t }}</button>
+        @if (!readOnly()) {
+          <button class="btn p" type="submit" [disabled]="saving()">{{ (editing() ? 'users.form.save' : 'roles.create') | t }}</button>
+        }
+      </div>
+    </form>
+  </div>
+}
+
+@if (pending(); as p) {
+  <div class="mo" appPortal (mousedown)="$event.target === $event.currentTarget ? pending.set(null) : null">
+    <div class="dg" role="alertdialog" aria-modal="true" aria-labelledby="pending-title">
+      <h2 id="pending-title">{{ 'roles.' + p.action + '.title' | t }}</h2>
+      <p class="hint">{{ i18n.plural('roles.' + p.action + '.text', p.role.users, { name: p.role.label | roleName }) }}</p>
+      <div class="bs">
+        <button class="btn" type="button" (click)="pending.set(null)">{{ 'common.cancel' | t }}</button>
+        <button class="btn p" type="button" (click)="confirmPending()">{{ 'roles.' + p.action + '.confirm' | t }}</button>
+      </div>
+    </div>
+  </div>
+}
+
+<div class="toast-zone" role="status" appPortal>
+  @if (toast(); as message) {
+    <div class="toast" animate.enter="toast-in" animate.leave="toast-out"><app-icon [name]="message.refused ? 'warn' : 'ok'" />{{ message.text }}</div>
+  }
+</div>
