@@ -2,6 +2,7 @@ package cm.saintjean.deliberation.identity.repository;
 
 import cm.saintjean.deliberation.identity.entity.Utilisateur;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -51,4 +52,12 @@ public interface UtilisateurRepository
     @Query("select count(distinct u.id) from Utilisateur u join u.ecoles e join u.roles r "
         + "where e.id in :schools and r.code = :role")
     long countByRoleInSchools(@Param("role") String role, @Param("schools") Collection<Long> schools);
+
+    /** Active users affiliated with the given schools who hold a role granting the given permission. */
+    @EntityGraph(attributePaths = {"roles", "roles.permissions", "ecoles"})
+    @Query("select distinct u from Utilisateur u join u.ecoles e join u.roles r join r.permissions p "
+        + "where e.id in :schools and u.actif = true and p = :permission "
+        + "order by u.nom, u.prenom")
+    List<Utilisateur> findActiveInSchoolsWithPermission(@Param("schools") Collection<Long> schools,
+                                                        @Param("permission") String permission);
 }

@@ -1,0 +1,503 @@
+:host {
+  display: block;
+}
+
+.year-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--card-border);
+  font-size: 13.5px;
+  color: var(--muted);
+
+  .i {
+    width: 16px;
+    height: 16px;
+    color: var(--amber-ink);
+  }
+}
+
+.state {
+  padding: 32px 24px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+
+  p {
+    margin: 0 0 12px;
+  }
+}
+
+.sec-foot {
+  margin: 0;
+  padding: 12px 20px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.aud {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  .i {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.tbl tbody tr.clk {
+  cursor: pointer;
+
+  &.sel {
+    background: var(--blue-soft);
+  }
+}
+
+.row-acts {
+  display: inline-flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.meta-line {
+  margin-top: 10px;
+  font-size: 12.5px;
+}
+
+/* ---------- Modal & side pane (matches academic-years) ---------- */
+.mo {
+  position: fixed;
+  inset: 0;
+  background: rgba(27, 42, 92, 0.5);
+  display: grid;
+  place-items: center;
+  z-index: 30;
+  padding: 16px;
+
+  &.side {
+    place-items: stretch end;
+    padding: 12px;
+    z-index: 25;
+  }
+}
+
+.pane {
+  width: min(480px, 100%);
+  height: 100%;
+  overflow: auto;
+  padding: 22px 24px 28px;
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-float);
+  animation: pane-in 0.25s var(--ease, ease-out);
+
+  h3 {
+    margin: 24px 0 10px;
+    font-size: 15px;
+    font-weight: 700;
+  }
+}
+
+@keyframes pane-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+
+.pane-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+
+  h2 {
+    margin: 10px 0 2px;
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  p {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+}
+
+.pane-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.close {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--surface-2);
+  }
+}
+
+.rule-box {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
+  font-size: 13.5px;
+
+  &.ok {
+    margin-bottom: 14px;
+    border-color: var(--blue);
+    background: var(--blue-soft);
+  }
+
+  strong {
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  p {
+    margin: 0;
+    color: var(--muted);
+  }
+}
+
+.jury-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--line-soft);
+    border-radius: var(--radius-sm);
+
+    b {
+      display: block;
+      font-size: 13.5px;
+    }
+
+    small {
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+  }
+}
+
+.hist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: 10px 0 10px 14px;
+    border-left: 2px solid var(--line);
+  }
+
+  .h-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 8px;
+    font-size: 13.5px;
+
+    time {
+      margin-left: auto;
+      font-size: 12.5px;
+    }
+  }
+
+  .chg {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 4px 0 0;
+    font-size: 13px;
+
+    span:first-child,
+    s {
+      color: var(--muted);
+    }
+
+    .i {
+      width: 13px;
+      height: 13px;
+      color: var(--muted);
+    }
+  }
+
+  .why {
+    margin: 6px 0 0;
+    padding-left: 10px;
+    border-left: 2px solid var(--blue);
+    font-size: 13px;
+  }
+}
+
+.dg {
+  width: 100%;
+  max-width: 480px;
+  max-height: 100%;
+  overflow: auto;
+  padding: 24px;
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-float);
+
+  &.wide {
+    max-width: 620px;
+  }
+
+  h2 {
+    margin: 0 0 4px;
+    font-size: 20px;
+  }
+
+  .hint {
+    margin: 0 0 16px;
+    font-size: 13.5px;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+}
+
+.r2 {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 12px;
+
+  @media (max-width: 560px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.f {
+  margin-bottom: 14px;
+
+  > label {
+    display: block;
+    margin: 0 0 6px;
+    font-size: 13px;
+    font-weight: 600;
+
+    em {
+      margin-left: 6px;
+      font-style: normal;
+      font-weight: 500;
+      color: var(--muted);
+    }
+  }
+
+  input[type='text'],
+  select,
+  textarea {
+    width: 100%;
+    border: 1px solid var(--field-line);
+    border-radius: var(--radius-sm);
+    padding: 8px 12px;
+    font: inherit;
+    font-size: 14px;
+    background: var(--surface);
+    color: var(--text);
+
+    &:disabled {
+      opacity: 0.7;
+      background: var(--surface-2);
+    }
+  }
+}
+
+.ms-wrap {
+  position: relative;
+}
+
+.ms-trigger {
+  width: 100%;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+
+  &.open {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 22%, transparent);
+  }
+}
+
+.ms-placeholder {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.ms-caret {
+  flex: none;
+  color: var(--muted);
+  transition: transform 0.15s ease;
+
+  .ms-trigger.open & {
+    transform: rotate(180deg);
+  }
+}
+
+.ms-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 1;
+}
+
+.ms-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--blue-soft);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.ms-chip-x {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  color: var(--muted);
+  cursor: pointer;
+
+  .i {
+    width: 11px;
+    height: 11px;
+  }
+
+  &:hover {
+    color: var(--text);
+    background: color-mix(in srgb, var(--text) 12%, transparent);
+  }
+}
+
+.ms-panel {
+  margin-top: 6px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  overflow: hidden;
+}
+
+.ms-search {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  padding: 9px 12px;
+  font: inherit;
+  font-size: 13.5px;
+  background: var(--surface-2);
+  color: var(--text);
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.ms-list {
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 4px;
+  display: grid;
+  gap: 2px;
+}
+
+.ms-empty {
+  margin: 0;
+  padding: 12px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.ms-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: calc(var(--radius-sm) - 2px);
+  cursor: pointer;
+  font-weight: 400;
+
+  &:hover {
+    background: var(--surface-2);
+  }
+
+  &.on {
+    background: var(--blue-soft);
+  }
+
+  input {
+    width: auto;
+    margin: 0;
+  }
+
+  b {
+    display: block;
+    font-size: 13.5px;
+  }
+
+  small {
+    color: var(--muted);
+    font-size: 12px;
+  }
+}
+
+.err {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--red-soft, #fdecec);
+  color: var(--red-ink, #9f1239);
+  font-size: 13.5px;
+}
+
+.bs {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}

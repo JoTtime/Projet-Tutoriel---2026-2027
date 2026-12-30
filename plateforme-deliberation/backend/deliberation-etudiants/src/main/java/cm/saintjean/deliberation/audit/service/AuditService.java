@@ -27,7 +27,16 @@ public class AuditService {
     @Transactional
     public void log(String entite, Long entiteId, String action,
                     Map<String, Object> avant, Map<String, Object> apres, String motif) {
-        logAs(CurrentUser.idOrNull(), entite, entiteId, action, avant, apres, motif);
+        logInSchool(null, entite, entiteId, action, avant, apres, motif);
+    }
+
+    /** Logs a school-scoped action done by the currently authenticated user (strict multi-tenant audit). */
+    @Transactional
+    public void logInSchool(Long ecoleId, String entite, Long entiteId, String action,
+                            Map<String, Object> avant, Map<String, Object> apres, String motif) {
+        String motifCourt = motif != null && motif.length() > 1000 ? motif.substring(0, 1000) : motif;
+        repository.save(new AuditLog(entite, entiteId, action, avant, apres, motifCourt,
+            CurrentUser.idOrNull(), clientIp(), ecoleId));
     }
 
     /** Logs an action done by a given user (used at login, when nobody is authenticated yet). */

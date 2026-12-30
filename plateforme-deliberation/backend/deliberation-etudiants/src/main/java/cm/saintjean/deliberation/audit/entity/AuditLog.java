@@ -9,11 +9,13 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.Map;
+import org.hibernate.annotations.Immutable;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /** One line of the append-only audit journal (UPDATE and DELETE are blocked by a database trigger). */
 @Entity
+@Immutable
 @Table(name = "audit_log")
 public class AuditLog {
 
@@ -50,11 +52,21 @@ public class AuditLog {
     @Column(name = "cree_le", nullable = false, updatable = false)
     private Instant creeLe;
 
+    /** School scope of the audited action (null for platform-wide events). */
+    @Column(name = "ecole_id")
+    private Long ecoleId;
+
     protected AuditLog() {
     }
 
     public AuditLog(String entite, Long entiteId, String action, Map<String, Object> ancienneValeur,
                     Map<String, Object> nouvelleValeur, String motif, Long utilisateurId, String adresseIp) {
+        this(entite, entiteId, action, ancienneValeur, nouvelleValeur, motif, utilisateurId, adresseIp, null);
+    }
+
+    public AuditLog(String entite, Long entiteId, String action, Map<String, Object> ancienneValeur,
+                    Map<String, Object> nouvelleValeur, String motif, Long utilisateurId, String adresseIp,
+                    Long ecoleId) {
         this.entite = entite;
         this.entiteId = entiteId;
         this.action = action;
@@ -63,6 +75,7 @@ public class AuditLog {
         this.motif = motif;
         this.utilisateurId = utilisateurId;
         this.adresseIp = adresseIp;
+        this.ecoleId = ecoleId;
     }
 
     @PrePersist
@@ -110,5 +123,9 @@ public class AuditLog {
 
     public Instant getCreeLe() {
         return creeLe;
+    }
+
+    public Long getEcoleId() {
+        return ecoleId;
     }
 }

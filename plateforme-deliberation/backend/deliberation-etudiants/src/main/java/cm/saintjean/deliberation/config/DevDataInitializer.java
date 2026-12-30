@@ -14,6 +14,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -68,13 +69,15 @@ public class DevDataInitializer implements ApplicationRunner {
     private final RoleRepository roles;
     private final EcoleRepository ecoles;
     private final PasswordEncoder passwordEncoder;
+    private final JdbcTemplate jdbc;
 
     public DevDataInitializer(UtilisateurRepository users, RoleRepository roles, EcoleRepository ecoles,
-                              PasswordEncoder passwordEncoder) {
+                              PasswordEncoder passwordEncoder, JdbcTemplate jdbc) {
         this.users = users;
         this.roles = roles;
         this.ecoles = ecoles;
         this.passwordEncoder = passwordEncoder;
+        this.jdbc = jdbc;
     }
 
     @Override
@@ -113,5 +116,55 @@ public class DevDataInitializer implements ApplicationRunner {
             log.warn("DEV: {} demo account(s) created (admin, gestionnaire.sji, jury.sjm..., password '{}'). "
                 + "Never use this in production.", created, PASSWORD);
         }
+        seedDemoCohorts();
+    }
+
+    /** Seeds sample programmes, specialisations and cohorts for SJI/SJM so PB-28 can be tested end-to-end. */
+    private void seedDemoCohorts() {
+        Long existing = jdbc.queryForObject("SELECT count(*) FROM classe", Long.class);
+        if (existing != null && existing > 0) {
+            return;
+        }
+        // Programmes (filières)
+        jdbc.update("""
+            INSERT INTO filiere (ecole_id, libelle)
+            SELECT e.id, f.libelle FROM ecole e
+            JOIN (VALUES ('SJI', 'Génie Logiciel'),
+                         ('SJI', 'Réseaux et Télécoms'),
+                         ('SJM', 'Management et Finance')) AS f(ecole, libelle) ON f.ecole = e.code
+            ON CONFLICT (ecole_id, libelle) DO NOTHING
+            """);
+        // Specialisations
+        jdbc.update("""
+            INSERT INTO specialite (filiere_id, libelle)
+            SELECT f.id, s.specialite FROM filiere f
+            JOIN ecole e ON e.id = f.ecole_id
+            JOIN (VALUES ('SJI', 'Génie Logiciel', 'Systèmes d''Information'),
+                         ('SJM', 'Management et Finance', 'Audit et Contrôle')) AS s(ecole, filiere, specialite)
+              ON s.ecole = e.code AND s.filiere = f.libelle
+            ON CONFLICT (filiere_id, libelle) DO NOTHING
+            """);
+        // Cohorts (classes) matching rules seeded in V2 and V4
+        jdbc.update("""
+            INSERT INTO classe (libelle, cycle_id, filiere_id, specialite_id, niveau)
+            SELECT c.libelle, cy.id, f.id, sp.id, c.niveau
+            FROM (VALUES
+                ('ING1-GL', 'SJI', 'INGENIEUR', 'Génie Logiciel',        NULL,                      1),
+                ('ING2-GL', 'SJI', 'INGENIEUR', 'Génie Logiciel',        NULL,                      2),
+                ('ING3-SI', 'SJI', 'INGENIEUR', 'Génie Logiciel',        'Systèmes d''Information', 3),
+                ('ING4-SI', 'SJI', 'INGENIEUR', 'Génie Logiciel',        'Systèmes d''Information', 4),
+                ('LIC3-RT', 'SJI', 'LICENCE',   'Réseaux et Télécoms',   NULL,                      3),
+                ('LIC1-MF', 'SJM', 'LICENCE',   'Management et Finance', NULL,                      1),
+                ('LIC2-MF', 'SJM', 'LICENCE',   'Management et Finance', NULL,                      2),
+                ('MAS4-AC', 'SJM', 'MASTER',    'Management et Finance', 'Audit et Contrôle',       4),
+                ('MAS5-AC', 'SJM', 'MASTER',    'Management et Finance', 'Audit et Contrôle',       5)
+            ) AS c(libelle, ecole, cycle, filiere, specialite, niveau)
+            JOIN ecole e ON e.code = c.ecole
+            JOIN cycle cy ON cy.ecole_id = e.id AND cy.code = c.cycle
+            JOIN filiere f ON f.ecole_id = e.id AND f.libelle = c.filiere
+            LEFT JOIN specialite sp ON sp.filiere_id = f.id AND sp.libelle = c.specialite
+            ON CONFLICT (libelle) DO NOTHING
+            """);
+        log.warn("DEV: Sample cohorts seeded for SJI and SJM. Never use this in production.");
     }
 }
