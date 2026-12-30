@@ -7,7 +7,7 @@ import cm.saintjean.deliberation.identity.dto.LoginResponse;
 import cm.saintjean.deliberation.identity.dto.LogoutRequest;
 import cm.saintjean.deliberation.identity.dto.SessionResponse;
 import cm.saintjean.deliberation.identity.entity.ClientType;
-import cm.saintjean.deliberation.identity.entity.RoleCode;
+import cm.saintjean.deliberation.identity.entity.Role;
 import cm.saintjean.deliberation.identity.entity.SessionUtilisateur;
 import cm.saintjean.deliberation.identity.entity.SessionUtilisateur.MotifFin;
 import cm.saintjean.deliberation.identity.entity.Utilisateur;
@@ -84,7 +84,7 @@ public class AuthService {
             attempts.recordDisabledAttempt(user.getId());
             throw new AuthException(HttpStatus.FORBIDDEN, "Account disabled. Contact administrator", AuthException.ACCOUNT_DISABLED);
         }
-        if (!RoleCode.allowedClients(user.roleCodes()).contains(client)) {
+        if (!WorkspaceResolver.allowedClients(user.getRoles()).contains(client)) {
             attempts.recordWrongClient(user.getId(), client);
             throw new AuthException(HttpStatus.FORBIDDEN, WRONG_CLIENT_MESSAGE, AuthException.WRONG_CLIENT);
         }
@@ -99,17 +99,16 @@ public class AuthService {
         attempts.recordSuccess(user.getId());
 
         UserPrincipal principal = UserPrincipal.from(user);
-        List<String> roleCodes = principal.getRoleCodes();
-        RoleCode primary = RoleCode.primary(roleCodes, client).orElse(null);
+        Role primary = WorkspaceResolver.primary(user.getRoles(), client).orElse(null);
         return new LoginResponse(
             jwtService.generate(principal, client, session.getId()),
             "Bearer",
             jwtService.getExpiresInSeconds(client),
             mapper.toResponse(user),
-            primary != null ? primary.getDashboardPath() : "/profile",
+            primary != null ? primary.getPageAccueil() : WorkspaceResolver.DEFAULT_PAGE,
             primary != null ? primary.getMenu() : List.of(),
             user.isDoitChangerMdp(),
-            WorkspaceResolver.of(roleCodes, client),
+            WorkspaceResolver.of(user.getRoles(), client),
             sessions.getIdleTimeoutSeconds(client));
     }
 

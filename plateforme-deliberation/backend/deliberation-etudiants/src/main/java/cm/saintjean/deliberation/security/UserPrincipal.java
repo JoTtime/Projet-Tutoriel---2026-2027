@@ -1,10 +1,8 @@
 package cm.saintjean.deliberation.security;
 
 import cm.saintjean.deliberation.identity.entity.Role;
-import cm.saintjean.deliberation.identity.entity.RoleCode;
 import cm.saintjean.deliberation.identity.entity.Utilisateur;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
@@ -14,9 +12,9 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 /**
- * The authenticated user as seen by Spring Security. Role code ADMIN becomes authority ROLE_ADMIN
- * (the Jury Chair also gets ROLE_JURY), and every permission of the roles (Table 7, data of the
- * table role_permission) becomes an authority of the same name, for hasAuthority('MANAGE_USERS').
+ * The authenticated user as seen by Spring Security. Every permission of the roles (Table 7, data of the
+ * table role_permission) becomes an authority of the same name. The roles themselves give no authority:
+ * access is decided on permissions only (see AccessControlService).
  */
 public class UserPrincipal implements UserDetails {
 
@@ -43,14 +41,9 @@ public class UserPrincipal implements UserDetails {
         this.permissions = new TreeSet<>(permissions);
         this.tokenVersion = tokenVersion;
         this.mustChangePassword = mustChangePassword;
-        List<GrantedAuthority> granted = new ArrayList<>();
-        for (String code : RoleCode.withImplied(roleCodes)) {
-            granted.add(new SimpleGrantedAuthority("ROLE_" + code));
-        }
-        for (String permission : this.permissions) {
-            granted.add(new SimpleGrantedAuthority(permission));
-        }
-        this.authorities = List.copyOf(granted);
+        this.authorities = this.permissions.stream()
+            .<GrantedAuthority>map(SimpleGrantedAuthority::new)
+            .toList();
     }
 
     public static UserPrincipal from(Utilisateur user) {
