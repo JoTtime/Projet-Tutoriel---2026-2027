@@ -9,6 +9,7 @@ package cm.saintjean.deliberation.security;
 public enum Permission {
     MANAGE_USERS(Area.ADMINISTRATION),
     MANAGE_ROLES(Area.ADMINISTRATION),
+    MANAGE_SCHOOLS(Area.ADMINISTRATION),
     MANAGE_REFERENCE_DATA(Area.ADMINISTRATION),
     MANAGE_RULES(Area.ADMINISTRATION),
     IMPORT_MARKS(Area.MARKS),
