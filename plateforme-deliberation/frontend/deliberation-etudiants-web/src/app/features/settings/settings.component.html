@@ -1,5 +1,5 @@
 <app-page-header title="settings.title" subtitle="settings.sub">
-  @if (isAdmin) {
+  @if (managesSchools) {
     <div class="seg" role="tablist">
       <button type="button" role="tab" [class.on]="tab() === 'account'" [attr.aria-selected]="tab() === 'account'" (click)="tab.set('account')">{{ 'settings.tab.account' | t }}</button>
       <button type="button" role="tab" [class.on]="tab() === 'schools'" [attr.aria-selected]="tab() === 'schools'" (click)="tab.set('schools')">{{ 'settings.tab.schools' | t }}</button>
@@ -20,8 +20,8 @@
         <div class="row">
           <app-icon name="shield" />
           <span class="tx"><strong>{{ 'settings.roles' | t }}</strong><small>{{ 'settings.rolesHint' | t }}</small></span>
-          @for (r of roles; track r) {
-            <span class="chip blue">{{ roleKeys[r] | t }}</span>
+          @if (roleLabel) {
+            <span class="chip blue">{{ roleLabel | roleName }}</span>
           }
         </div>
         <div class="row">

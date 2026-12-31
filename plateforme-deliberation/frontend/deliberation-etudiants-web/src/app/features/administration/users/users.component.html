@@ -5,7 +5,7 @@
 <div class="hrow">
   <section class="hero users">
     <div>
-      <h1>{{ 'users.title' | t }} <span>{{ 'users.titleAccent' | t }}</span></h1>
+      <h1>{{ 'users.title' | t }}</h1>
       <p>{{ 'users.lead' | t }}</p>
       <div class="acts">
         <button class="btn w" type="button" (click)="openDialog()"><app-icon name="uplus" />{{ 'users.add' | t }}</button>
@@ -17,7 +17,7 @@
     <div class="ph"><b>{{ 'users.byRole' | t }}</b><span>{{ i18n.plural('users.count', stats().total) }}</span></div>
     @for (r of byRole(); track r.role) {
       <div class="rb" [class.n]="r.role === 'ADMIN'">
-        <span>{{ roleKeys[r.role] | t }}</span><b>{{ r.count }}</b>
+        <span>{{ roleLabel(r.role) }}</span><b>{{ r.count }}</b>
       </div>
     }
   </aside>
@@ -78,8 +78,8 @@
       </div>
       <select [attr.aria-label]="'users.col.role' | t" [value]="roleFilter()" (change)="setRole($any($event.target).value)">
         <option value="">{{ 'users.filter.allRoles' | t }}</option>
-        @for (r of roles; track r) {
-          <option [value]="r">{{ roleKeys[r] | t }}</option>
+        @for (r of roles(); track r.id) {
+          <option [value]="r.code">{{ nameOf(r) }}</option>
         }
       </select>
       <select [attr.aria-label]="'users.form.schools' | t" [value]="schoolFilter()" (change)="setSchool($any($event.target).value)">
@@ -109,7 +109,7 @@
           </div>
           <div class="rls">
             @for (r of u.roles; track r) {
-              <span [class]="'rl ' + roleChip[r]" [title]="roleKeys[r] | t">{{ roleKeys[r] | t }}</span>
+              <span [class]="'rl ' + look(r).chip" [title]="roleLabel(r)">{{ roleLabel(r) }}</span>
             }
           </div>
           <div>{{ accessKey(u) | t }}</div>
@@ -161,26 +161,18 @@
   <div class="card roles">
     <h3>{{ 'users.rights.title' | t }}</h3>
     <p class="sub">{{ 'users.rights.sub' | t }}</p>
-    <div class="rr n">
-      <div class="ri"><app-icon name="sl" /></div>
-      <div><b>{{ 'role.ADMIN' | t }} <span class="rl">Web</span></b><p>{{ 'users.rights.ADMIN' | t }}</p></div>
-    </div>
-    <div class="rr">
-      <div class="ri"><app-icon name="fchk" /></div>
-      <div><b>{{ 'role.GESTIONNAIRE' | t }} <span class="rl">Web</span></b><p>{{ 'users.rights.GESTIONNAIRE' | t }}</p></div>
-    </div>
-    <div class="rr">
-      <div class="ri"><app-icon name="gavel" /></div>
-      <div><b>{{ 'role.JURY' | t }} <span class="rl a">Mobile</span></b><p>{{ 'users.rights.JURY' | t }}</p></div>
-    </div>
-    <div class="rr c">
-      <div class="ri"><app-icon name="shield" /></div>
-      <div><b>{{ 'role.PRESIDENT' | t }} <span class="rl a">Mobile</span></b><p>{{ 'users.rights.PRESIDENT' | t }}</p></div>
-    </div>
-    <div class="rr s">
-      <div class="ri"><app-icon name="eye" /></div>
-      <div><b>{{ 'role.AUDITEUR' | t }} <span class="rl">Web</span></b><p>{{ 'users.rights.AUDITEUR' | t }}</p></div>
-    </div>
+    @for (r of activeRoles(); track r.id) {
+      <div [class]="'rr ' + look(r.code).card">
+        <div class="ri"><app-icon [name]="look(r.code).icon" /></div>
+        <div>
+          <b>{{ nameOf(r) }} <span class="rl" [class.a]="r.client === 'MOBILE'">{{ r.client === 'WEB' ? 'Web' : 'Mobile' }}</span></b>
+          <p>{{ permissionNames(r) }}</p>
+        </div>
+      </div>
+    }
+    @if (managesRoles) {
+      <a class="lk" routerLink="/administration/roles">{{ 'users.rights.manage' | t }} <app-icon name="arr" /></a>
+    }
     <div class="ft"><app-icon name="lock" />{{ 'users.rights.footer' | t }}</div>
   </div>
 </div>
@@ -191,28 +183,52 @@
       <div class="mk"><app-icon name="uplus" /></div>
       <h2 id="mt">{{ (editingId() === null ? 'users.form.addTitle' : 'users.form.editTitle') | t }}</h2>
       <p class="hint">{{ (editingId() === null ? 'users.form.addHint' : 'users.form.editHint') | t }}</p>
-      @if (formError()) {
-        <p class="err" role="alert">{{ formError() }}</p>
-      }
       <div class="r2">
-        <div class="f"><label for="fn">{{ 'users.form.firstName' | t }}</label><input id="fn" #firstField formControlName="firstName" autocomplete="off" /></div>
-        <div class="f"><label for="ln">{{ 'users.form.lastName' | t }}</label><input id="ln" formControlName="lastName" autocomplete="off" /></div>
+        <div class="f">
+          <label for="fn">{{ 'users.form.firstName' | t }}</label>
+          <input id="fn" #firstField formControlName="firstName" autocomplete="off" [attr.aria-invalid]="errors().firstName ? true : null" [attr.aria-describedby]="errors().firstName ? 'err-firstName' : null" />
+          @if (errors().firstName) {
+            <p class="fe" id="err-firstName" role="alert">{{ errors().firstName }}</p>
+          }
+        </div>
+        <div class="f">
+          <label for="ln">{{ 'users.form.lastName' | t }}</label>
+          <input id="ln" formControlName="lastName" autocomplete="off" [attr.aria-invalid]="errors().lastName ? true : null" [attr.aria-describedby]="errors().lastName ? 'err-lastName' : null" />
+          @if (errors().lastName) {
+            <p class="fe" id="err-lastName" role="alert">{{ errors().lastName }}</p>
+          }
+        </div>
       </div>
       <div class="f">
         <label for="em">{{ 'users.form.email' | t }}</label>
-        <input id="em" type="email" formControlName="email" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="name@saintjean.cm" />
-        <small class="fh">{{ 'users.form.emailHint' | t }}</small>
+        <input id="em" type="email" formControlName="email" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="name@saintjean.cm" [attr.aria-invalid]="errors().email ? true : null" [attr.aria-describedby]="errors().email ? 'err-email' : null" />
+        @if (errors().email) {
+          <p class="fe" id="err-email" role="alert">{{ errors().email }}</p>
+        } @else {
+          <small class="fh">{{ 'users.form.emailHint' | t }}</small>
+        }
       </div>
       <div class="f">
         <label id="rl-label" for="rl">{{ 'users.form.role' | t }}</label>
-        <app-select inputId="rl" labelledBy="rl-label" formControlName="role" [options]="roleOptions()" [placeholder]="'users.form.rolePlaceholder' | t" />
-        <small class="fh">{{ 'users.form.roleHint' | t }}</small>
+        <app-select inputId="rl" labelledBy="rl-label" formControlName="role" [searchable]="true" [options]="roleOptions()" [placeholder]="'users.form.rolePlaceholder' | t" [invalid]="!!errors().role" [describedBy]="errors().role ? 'err-role' : ''" />
+        @if (errors().role) {
+          <p class="fe" id="err-role" role="alert">{{ errors().role }}</p>
+        } @else {
+          <small class="fh">{{ 'users.form.roleHint' | t }}</small>
+        }
       </div>
       <div class="f">
         <label id="sc-label" for="sc">{{ 'users.form.school' | t }}</label>
-        <app-select inputId="sc" labelledBy="sc-label" formControlName="school" [options]="schoolOptions()" [placeholder]="'users.form.schoolPlaceholder' | t" />
-        <small class="fh">{{ (editingAdminAccount() ? 'users.form.adminSchoolHint' : 'users.form.schoolHint') | t }}</small>
+        <app-select inputId="sc" labelledBy="sc-label" formControlName="school" [options]="schoolOptions()" [placeholder]="'users.form.schoolPlaceholder' | t" [invalid]="!!errors().school" [describedBy]="errors().school ? 'err-school' : ''" />
+        @if (errors().school) {
+          <p class="fe" id="err-school" role="alert">{{ errors().school }}</p>
+        } @else {
+          <small class="fh">{{ (editingAdminAccount() ? 'users.form.adminSchoolHint' : 'users.form.schoolHint') | t }}</small>
+        }
       </div>
+      @if (formError()) {
+        <p class="fe" role="alert">{{ formError() }}</p>
+      }
       <div class="bs">
         <button class="btn" type="button" (click)="closeDialog()">{{ 'common.cancel' | t }}</button>
         <button class="btn p" type="submit" [disabled]="saving()">{{ (editingId() === null ? 'users.form.create' : 'users.form.save') | t }}</button>
@@ -249,7 +265,7 @@
         <p class="fh" role="status">{{ 'users.import.checking' | t }}</p>
       }
       @if (importError()) {
-        <p class="err" role="alert">{{ importError() }}</p>
+        <p class="fe" role="alert">{{ importError() }}</p>
       }
       @if (preview(); as p) {
         <p class="sum">
@@ -302,8 +318,8 @@
   </div>
 }
 
-<div class="toast-zone" role="status">
+<div class="toast-zone" role="status" appPortal>
   @if (toast()) {
-    <div class="toast" animate.enter="toast-in" animate.leave="toast-out"><app-icon name="ok" />{{ toast() }}</div>
+    <div class="toast" [class.no]="refused()" animate.enter="toast-in" animate.leave="toast-out"><app-icon [name]="refused() ? 'warn' : 'ok'" />{{ toast() }}</div>
   }
 </div>

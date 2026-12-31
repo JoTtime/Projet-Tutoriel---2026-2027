@@ -26,6 +26,7 @@ import cm.saintjean.deliberation.identity.repository.UtilisateurRepository;
 import cm.saintjean.deliberation.security.JwtService;
 import java.time.Instant;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
@@ -108,6 +109,16 @@ class AuthServiceTest {
     void signsInWithTheEmailAddressIgnoringCase() {
         LoginResponse response = service.login(new LoginRequest("  Admin@Demo.local ", PASSWORD, ClientType.WEB));
         assertEquals("admin", response.user().login());
+    }
+
+    @Test
+    void theSignInCarriesThePermissionsAndTheNameOfTheRole() {
+        Role role = admin.getRoles().iterator().next();
+        when(role.getLibelle()).thenReturn("Registrar");
+        when(role.getPermissions()).thenReturn(Set.of("VIEW_ARCHIVES", "GENERATE_PV"));
+        LoginResponse response = service.login(new LoginRequest("admin", PASSWORD, ClientType.WEB));
+        assertEquals("Registrar", response.roleLabel());
+        assertEquals(List.of("GENERATE_PV", "VIEW_ARCHIVES"), response.permissions());
     }
 
     @Test

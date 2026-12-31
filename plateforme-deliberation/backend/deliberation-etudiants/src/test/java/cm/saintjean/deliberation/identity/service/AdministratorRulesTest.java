@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -40,6 +41,7 @@ class AdministratorRulesTest {
         when(users.save(any(Utilisateur.class))).thenAnswer(call -> call.getArgument(0));
         RoleRepository roles = mock(RoleRepository.class);
         when(roles.findByCode("DIRECTION")).thenReturn(Optional.of(direction));
+        when(roles.findByCode("ENSEIGNANT")).thenReturn(Optional.of(teacher));
         Ecole school = mock(Ecole.class);
         when(school.getCode()).thenReturn("SJI");
         EcoleRepository schools = mock(EcoleRepository.class);
@@ -51,7 +53,7 @@ class AdministratorRulesTest {
     @Test
     void theLastActiveAdministratorCannotBeDeactivated() {
         account(1L, direction);
-        when(users.countActiveWithPermission("MANAGE_USERS")).thenReturn(1L);
+        when(users.countOthersOfEverySchoolWith(eq("MANAGE_USERS"), any())).thenReturn(0L);
         assertThrows(BusinessException.class, () -> service.setActive(1L, false));
         verify(users, never()).save(any());
     }
@@ -59,7 +61,7 @@ class AdministratorRulesTest {
     @Test
     void anotherActiveAdministratorIsEnoughToDeactivateOne() {
         account(1L, direction);
-        when(users.countActiveWithPermission("MANAGE_USERS")).thenReturn(2L);
+        when(users.countOthersOfEverySchoolWith(eq("MANAGE_USERS"), any())).thenReturn(1L);
         assertFalse(service.setActive(1L, false).actif());
     }
 
@@ -77,6 +79,39 @@ class AdministratorRulesTest {
         assertTrue(refused.getMessage().contains("single administrator"));
     }
 
+    @Test
+    void aDeactivatedRoleIsNoLongerGivenButWhoeverHasItKeepsIt() {
+        when(teacher.isActif()).thenReturn(false);
+        account(2L, role("LECTEUR", "VIEW_ARCHIVES"));
+        UpdateUserRequest request = new UpdateUserRequest("Nom", "Prenom", "person@demo.local", Set.of("ENSEIGNANT"), Set.of("SJI"));
+        assertTrue(assertThrows(BusinessException.class, () -> service.update(2L, request)).getMessage().contains("deactivated"));
+        account(3L, teacher);
+        assertTrue(service.update(3L, request).roles().contains("ENSEIGNANT"));
+    }
+
+    @Test
+    void theRoleOfASchoolIsNotGivenInAnotherSchool() {
+        Ecole other = mock(Ecole.class);
+        when(other.getCode()).thenReturn("OTHER");
+        when(teacher.getEcole()).thenReturn(other);
+        account(2L, role("LECTEUR", "VIEW_ARCHIVES"));
+        assertTrue(assertThrows(BusinessException.class, () -> service.update(2L,
+            new UpdateUserRequest("Nom", "Prenom", "person@demo.local", Set.of("ENSEIGNANT"), Set.of("SJI"))))
+            .getMessage().contains("another school"));
+    }
+
+    @Test
+    void theLastAccountThatManagesTheRolesIsKept() {
+        account(4L, role("RESPONSABLE", "MANAGE_ROLES"));
+        when(users.countOthersOfEverySchoolWith(eq("MANAGE_ROLES"), any())).thenReturn(0L);
+        assertThrows(BusinessException.class, () -> service.setActive(4L, false));
+        assertThrows(BusinessException.class, () -> service.delete(4L));
+        assertThrows(BusinessException.class, () -> service.update(4L,
+            new UpdateUserRequest("Nom", "Prenom", "person@demo.local", Set.of("ENSEIGNANT"), Set.of("SJI"))));
+        when(users.countOthersOfEverySchoolWith(eq("MANAGE_ROLES"), any())).thenReturn(1L);
+        assertFalse(service.setActive(4L, false).actif());
+    }
+
     private void account(long id, Role role) {
         Utilisateur user = new Utilisateur();
         ReflectionTestUtils.setField(user, "id", id);
@@ -90,6 +125,7 @@ class AdministratorRulesTest {
         Role role = mock(Role.class);
         when(role.getCode()).thenReturn(code);
         when(role.getPermissions()).thenReturn(Set.of(permission));
+        when(role.isActif()).thenReturn(true);
         return role;
     }
 }

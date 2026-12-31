@@ -4,18 +4,21 @@ import { map, of, switchMap } from 'rxjs';
 import { RouterLink } from '@angular/router';
 
 import { RoleDashboardApi } from '../../core/api/role-dashboard.api';
+import { ACCESS } from '../../core/config/access.config';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { roleName } from '../../core/i18n/role-name.pipe';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
 import { AuditEvent } from '../../core/models/role-dashboard.model';
-import { ROLE_KEYS, Role } from '../../core/models/role.model';
 import { AuthService } from '../../core/services/auth.service';
 import { SelectedYearService } from '../../core/services/selected-year.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { CountUpDirective } from '../../shared/directives/count-up.directive';
 import { smoothPath } from '../../shared/utils/smooth-path';
+import { BasicHomeComponent } from './basic-home.component';
 import { DashboardComponent } from './dashboard.component';
 
-const ROLE_COLORS: Record<Role, string> = {
+/** Colour of the default roles; the roles created by the schools share one colour. */
+const ROLE_COLORS: Record<string, string | undefined> = {
   ADMIN: 'var(--navy)',
   GESTIONNAIRE: 'var(--blue)',
   JURY: 'var(--teal)',
@@ -59,6 +62,8 @@ export class AdminDashboardComponent {
   private readonly i18n = inject(I18nService);
   readonly data = toSignal(inject(RoleDashboardApi).admin());
   readonly icons = ACTION_ICONS;
+  /** The academic years page, or no link for who may not open it. */
+  readonly yearsLink = inject(AuthService).can(ACCESS.referenceData) ? '/administration/academic-years' : null;
   private readonly yearContext = inject(SelectedYearService);
   /** The academic years (PB-10), the most recent first; null until read. */
   readonly years = this.yearContext.years;
@@ -158,7 +163,7 @@ export class AdminDashboardComponent {
     let offset = 0;
     return d.usersByRole.map((r, i) => {
       const len = (r.count / total) * RING;
-      const seg = { ...r, key: ROLE_KEYS[r.role], color: ROLE_COLORS[r.role], dash: `${len.toFixed(1)} ${RING.toFixed(1)}`, offset: (-offset).toFixed(1), i };
+      const seg = { ...r, name: roleName(this.i18n, r.label), color: ROLE_COLORS[r.role] ?? 'var(--muted)', dash: `${len.toFixed(1)} ${RING.toFixed(1)}`, offset: (-offset).toFixed(1), i };
       offset += len;
       return seg;
     });
@@ -220,25 +225,28 @@ export class AuditDashboardComponent {
   }
 }
 
-/** Home of the web app: each role gets its own dashboard. */
+/** Home of the web app: the dashboard follows what the person may do (AuthService.getHome). */
 @Component({
   selector: 'app-home',
-  imports: [DashboardComponent, AdminDashboardComponent, AuditDashboardComponent],
+  imports: [DashboardComponent, AdminDashboardComponent, AuditDashboardComponent, BasicHomeComponent],
   template: `
-    @switch (role) {
-      @case ('ADMIN') {
+    @switch (home) {
+      @case ('administration') {
         <app-admin-dashboard />
       }
-      @case ('AUDITEUR') {
+      @case ('audit') {
         <app-audit-dashboard />
       }
-      @default {
+      @case ('academic') {
         <app-dashboard />
+      }
+      @default {
+        <app-basic-home />
       }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class HomeComponent {
-  readonly role = inject(AuthService).getMainRole();
+  readonly home = inject(AuthService).getHome();
 }

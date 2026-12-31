@@ -1,21 +1,23 @@
-import { Role } from '../models/role.model';
+import { Permission } from '../models/permission.model';
 
 /**
- * Roles allowed in each business area of the web platform, following the permission matrix of the
- * design (Table 7). The jury works on the mobile app (D10). The server enforces the same matrix
- * (permissions loaded from the role_permission table); this list only hides what a role cannot use.
- *  - administration: MANAGE_USERS, MANAGE_REFERENCE_DATA, MANAGE_RULES            -> Administrator
- *  - academic, deliberation, resits: IMPORT_MARKS, CORRECT_MARK, ENTER_RESIT,
- *    OPEN_DELIBERATION, RUN_PRE_DELIBERATION                                       -> Academic Officer
- *  - reports: VIEW_STATISTICS (everybody); pv: GENERATE_PV                         -> Academic Officer
- *  - audit: VIEW_AUDIT                                                              -> Auditor
+ * Permissions that open each area of the web platform: holding ONE of them is enough. Which role gives which
+ * permission is data (Roles page, PB-63), so no role name appears here. The server checks the same permissions on
+ * every operation; this list only hides what a person cannot use.
  */
 export const ACCESS = {
-  administration: ['ADMIN'],
-  academic: ['GESTIONNAIRE'],
-  deliberation: ['GESTIONNAIRE'],
-  resits: ['GESTIONNAIRE'],
-  reports: ['ADMIN', 'GESTIONNAIRE', 'AUDITEUR'],
-  pv: ['GESTIONNAIRE'],
-  audit: ['AUDITEUR']
-} satisfies Record<string, Role[]>;
+  administration: ['MANAGE_USERS', 'MANAGE_ROLES', 'MANAGE_REFERENCE_DATA', 'MANAGE_RULES'],
+  users: ['MANAGE_USERS'],
+  roles: ['MANAGE_ROLES'],
+  referenceData: ['MANAGE_REFERENCE_DATA'],
+  rules: ['MANAGE_RULES'],
+  academic: ['IMPORT_MARKS', 'CORRECT_MARK'],
+  import: ['IMPORT_MARKS'],
+  resits: ['ENTER_RESIT'],
+  deliberation: ['OPEN_DELIBERATION', 'RUN_PRE_DELIBERATION'],
+  openDeliberation: ['OPEN_DELIBERATION'],
+  years: ['VIEW_STATISTICS'],
+  reports: ['VIEW_STATISTICS'],
+  pv: ['GENERATE_PV'],
+  audit: ['VIEW_AUDIT']
+} satisfies Record<string, Permission[]>;

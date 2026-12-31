@@ -72,7 +72,7 @@ public class DashboardService {
         stats.put("inactiveUsers", users.countActiveInSchools(schoolIds, false));
         stats.put("neverSignedIn", users.countNeverSignedInInSchools(schoolIds));
         Map<String, Long> perRole = new LinkedHashMap<>();
-        for (Role role : allRoles) {
+        for (Role role : allRoles.stream().filter(role -> RoleService.visible(role, schoolIds)).toList()) {
             perRole.put(role.getCode(), users.countByRoleInSchools(role.getCode(), schoolIds));
         }
         stats.put("usersPerRole", perRole);

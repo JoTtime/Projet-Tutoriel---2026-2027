@@ -1,0 +1,247 @@
+<nav class="bc" [attr.aria-label]="'common.breadcrumb' | t">
+  <a routerLink="/administration">{{ 'nav.administration' | t }}</a><app-icon name="cr" /><b>{{ 'nav.roles' | t }}</b>
+</nav>
+
+<app-page-header title="nav.roles" subtitle="roles.lead">
+  <button class="btn p" type="button" [disabled]="roles() === null" (click)="edit(null)"><app-icon name="plus" />{{ 'roles.new' | t }}</button>
+</app-page-header>
+
+@if (loadFailed()) {
+  <div class="tb fail" role="alert">
+    <p>{{ 'roles.err.load' | t }}</p>
+    <button class="btn" type="button" (click)="reload()">{{ 'roles.retry' | t }}</button>
+  </div>
+} @else if (roles(); as list) {
+  <div class="tools">
+    <div class="sbox">
+      <app-icon name="search" />
+      <input type="search" [placeholder]="'roles.search' | t" [attr.aria-label]="'roles.search' | t" [value]="search()" (input)="search.set($any($event.target).value)" />
+    </div>
+  </div>
+
+  <div class="tb">
+    <div class="tr h">
+      <span>{{ 'users.col.role' | t }}</span>
+      <span>{{ 'roles.col.can' | t }}</span>
+      <span>{{ 'roles.col.people' | t }}</span><span></span>
+    </div>
+    @for (row of rows(); track row.role.id) {
+      @let role = row.role;
+      <div class="tr" [class.off]="!role.active">
+        <div class="who">
+          <b>{{ role.label | roleName }}</b>
+          <div class="tags">
+            @if (role.school === null) {
+              <span class="tg df" [title]="'roles.default.hint' | t">{{ 'roles.default' | t }}</span>
+            } @else {
+              <span class="tg" [title]="schoolOf(role)">{{ role.school }}</span>
+            }
+            @if (!role.active) {
+              <span class="tg no">{{ 'users.status.deactivated' | t }}</span>
+            }
+          </div>
+        </div>
+        <p class="can">
+          {{ row.can }}
+          @if (row.more > 0) {
+            <button type="button" (click)="view(role)">{{ i18n.plural('roles.more', row.more) }}</button>
+          }
+        </p>
+        <div class="ppl">
+          {{ role.users === 0 ? ('roles.nobody' | t) : i18n.plural('roles.people', role.users) }}
+          <small>{{ (role.client === 'WEB' ? 'roles.app.web' : 'roles.app.mobile') | t }}</small>
+        </div>
+        <div class="act">
+          <button class="btn vw" type="button" [attr.aria-label]="('roles.view' | t) + ': ' + (role.label | roleName)" (click)="view(role)">
+            <app-icon name="eye" />{{ 'roles.view' | t }}
+          </button>
+          @if (role.editable) {
+            <button class="ib" type="button" [title]="'roles.edit' | t" [attr.aria-label]="('roles.edit' | t) + ': ' + (role.label | roleName)" (click)="edit(role)">
+              <app-icon name="edit" />
+            </button>
+            <button
+              class="ib"
+              type="button"
+              [class.dz]="role.active"
+              [title]="(role.active ? 'users.deactivate' : 'users.reactivate') | t"
+              [attr.aria-label]="((role.active ? 'users.deactivate' : 'users.reactivate') | t) + ': ' + (role.label | roleName)"
+              (click)="toggleActive(role)"
+            >
+              <app-icon name="pwr" />
+            </button>
+            <button class="ib dz" type="button" [title]="'roles.delete' | t" [attr.aria-label]="('roles.delete' | t) + ': ' + (role.label | roleName)" (click)="ask('delete', role)">
+              <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
+              </svg>
+            </button>
+          }
+        </div>
+      </div>
+    } @empty {
+      <p class="nothing">{{ (list.length === 0 ? 'roles.none' : 'roles.noMatch') | t: { text: search().trim() } }}</p>
+    }
+  </div>
+}
+
+<!-- Side panel: read a role, create one, change one -->
+<div appPortal>
+  @if (panel(); as mode) {
+    <div class="veil" animate.leave="veil-out" (mousedown)="$event.target === $event.currentTarget ? close() : null">
+      @if (mode === 'view') {
+        @let role = current()!;
+        <section class="pn" role="dialog" aria-modal="true" aria-labelledby="role-title">
+          <header>
+            <div>
+              <h2 id="role-title" tabindex="-1" #panelTitle>{{ role.label | roleName }}</h2>
+              <div class="tags">
+                @if (role.school === null) {
+                  <span class="tg df">{{ 'roles.default' | t }}</span>
+                } @else {
+                  <span class="tg">{{ role.school }}</span>
+                }
+                @if (!role.active) {
+                  <span class="tg no">{{ 'users.status.deactivated' | t }}</span>
+                }
+              </div>
+            </div>
+            <button class="ib" type="button" [title]="'roles.close' | t" [attr.aria-label]="'roles.close' | t" (click)="close()"><app-icon name="x" /></button>
+          </header>
+          <div class="bd">
+            <p class="fact">
+              {{ role.school === null ? ('roles.default.hint' | t) : ('roles.owned' | t: { school: schoolOf(role) }) }}
+              {{ role.users === 0 ? ('roles.nobodyHas' | t) : i18n.plural('roles.have', role.users) }}
+              {{ (role.client === 'WEB' ? 'roles.on.web' : 'roles.on.mobile') | t }}
+            </p>
+            @for (area of areas(); track area.area) {
+              @if (area.held.length > 0) {
+                <h3>{{ 'perm.area.' + area.area | t }}<span>{{ 'roles.of' | t: { count: area.held.length, total: area.total } }}</span></h3>
+                <ul class="held">
+                  @for (permission of area.held; track permission) {
+                    <li><app-icon name="ok" />{{ permissionName(permission) }}</li>
+                  }
+                </ul>
+              }
+            }
+            @for (area of areas(); track area.area) {
+              @if (area.held.length === 0) {
+                <h3 class="none">{{ 'perm.area.' + area.area | t }}<span>{{ 'roles.nothing' | t }}</span></h3>
+              }
+            }
+          </div>
+          <footer>
+            @if (role.editable) {
+              <button class="btn" type="button" (click)="close()">{{ 'roles.close' | t }}</button>
+              <button class="btn p" type="button" (click)="edit(role)"><app-icon name="edit" />{{ 'roles.edit' | t }}</button>
+            } @else {
+              <p class="fact">{{ (role.school === null ? 'roles.readOnly.default' : 'roles.readOnly.own') | t }}</p>
+            }
+          </footer>
+        </section>
+      } @else {
+        <form class="pn" role="dialog" aria-modal="true" aria-labelledby="role-title" (ngSubmit)="save()" novalidate>
+          <header>
+            <div>
+              <h2 id="role-title">{{ (current() ? 'roles.editTitle' : 'roles.new') | t }}</h2>
+              <p class="fact">{{ current() ? ('roles.editHint' | t) : ownerNote() }}</p>
+            </div>
+            <button class="ib" type="button" [title]="'roles.close' | t" [attr.aria-label]="'roles.close' | t" (click)="close()"><app-icon name="x" /></button>
+          </header>
+          <div class="bd">
+            <div class="fl">
+              <label for="role-name">{{ 'roles.name' | t }}</label>
+              <input
+                id="role-name"
+                #nameField
+                name="name"
+                maxlength="100"
+                autocomplete="off"
+                [placeholder]="'roles.namePlaceholder' | t"
+                [attr.aria-invalid]="nameError() ? true : null"
+                [attr.aria-describedby]="nameError() ? 'role-name-error' : null"
+                [ngModel]="name()"
+                (ngModelChange)="name.set($event); nameError.set('')"
+                (blur)="name().trim() ? checkName() : null"
+              />
+              @if (nameError()) {
+                <p class="fe" id="role-name-error" role="alert">{{ nameError() }}</p>
+              }
+            </div>
+
+            <fieldset class="ars" [attr.aria-describedby]="permissionError() ? 'role-permission-error' : null">
+              <legend>{{ 'roles.what' | t }}</legend>
+              @if (permissionError()) {
+                <p class="fe" id="role-permission-error" role="alert">{{ permissionError() }}</p>
+              }
+              @for (choice of choices(); track choice.area) {
+                <div class="ar" [class.open]="choice.open">
+                  <button class="ah" type="button" [attr.aria-expanded]="choice.open" [attr.aria-controls]="'area-' + choice.area" (click)="toggleArea(choice.area)">
+                    <span class="an">
+                      <b>{{ 'perm.area.' + choice.area | t }}</b>
+                      <small>{{ choice.contains }}</small>
+                    </span>
+                    @if (choice.chosen > 0) {
+                      <span class="nb">{{ 'roles.of' | t: { count: choice.chosen, total: choice.offered.length } }}</span>
+                    }
+                    <app-icon name="cd" />
+                  </button>
+                  <div class="ab" [id]="'area-' + choice.area" [attr.inert]="choice.open ? null : ''">
+                    <div>
+                      @if (choice.area === 'DELIBERATION') {
+                        <p class="fact">{{ 'roles.juryHint' | t }}</p>
+                      }
+                      @for (permission of choice.offered; track permission) {
+                        <label class="ck">
+                          <input type="checkbox" [checked]="ticked().has(permission)" (change)="toggle(permission)" />
+                          <span>{{ permissionName(permission) }}</span>
+                        </label>
+                      }
+                      <button class="all" type="button" (click)="toggleAll(choice.offered)">
+                        {{ (choice.chosen === choice.offered.length ? 'roles.noneOf' : 'roles.allOf') | t }}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              }
+            </fieldset>
+          </div>
+          <footer>
+            @if (leaving()) {
+              <p class="fact" role="alert">{{ 'roles.leave.text' | t }}</p>
+              <button class="btn" type="button" (click)="leave()">{{ 'roles.leave.confirm' | t }}</button>
+              <button class="btn p" type="button" (click)="stay()">{{ 'roles.leave.stay' | t }}</button>
+            } @else {
+              @if (saveError()) {
+                <p class="fe" role="alert">{{ saveError() }}</p>
+              }
+              <button class="btn" type="button" (click)="close()">{{ 'common.cancel' | t }}</button>
+              <button class="btn p" type="submit" [disabled]="saving()">{{ (current() ? 'users.form.save' : 'roles.create') | t }}</button>
+            }
+          </footer>
+        </form>
+      }
+    </div>
+  }
+</div>
+
+@if (pending(); as p) {
+  <div class="mo" appPortal (mousedown)="$event.target === $event.currentTarget ? cancelPending() : null">
+    <div class="dg ask" role="alertdialog" aria-modal="true" aria-labelledby="pending-title" aria-describedby="pending-text">
+      <h2 id="pending-title">{{ refusal()?.title ?? ('roles.' + p.action + '.title' | t: { name: p.role.label | roleName }) }}</h2>
+      <p id="pending-text" aria-live="polite">{{ refusal()?.text ?? i18n.plural('roles.' + p.action + '.text', p.role.users) }}</p>
+      <div class="bs">
+        @if (refusal()) {
+          <button class="btn p" type="button" (click)="cancelPending()">{{ 'roles.close' | t }}</button>
+        } @else {
+          <button class="btn" type="button" (click)="cancelPending()">{{ 'common.cancel' | t }}</button>
+          <button class="btn p" type="button" [disabled]="saving()" (click)="confirmPending()">{{ 'roles.' + p.action + '.confirm' | t }}</button>
+        }
+      </div>
+    </div>
+  </div>
+}
+
+<div class="toast-zone" role="status" appPortal>
+  @if (toast()) {
+    <div class="toast" animate.enter="toast-in" animate.leave="toast-out"><app-icon name="ok" />{{ toast() }}</div>
+  }
+</div>

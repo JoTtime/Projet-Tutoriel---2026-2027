@@ -76,7 +76,7 @@ describe('DeliberationHomeComponent', () => {
     api.history.and.returnValue(of([]));
 
     const auth = {
-      hasAnyRole: () => true
+      can: () => true
     };
     const yearContext = {
       years: signal([OPEN_YEAR]),

@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } 
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 
+import { ACCESS } from '../../../core/config/access.config';
 import { DeliberationApi } from '../../../core/api/deliberation.api';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../core/i18n/t.pipe';
@@ -37,8 +38,8 @@ export class DeliberationHomeComponent {
   private readonly yearContext = inject(SelectedYearService);
   readonly i18n = inject(I18nService);
 
-  /** Only users holding OPEN_DELIBERATION (the Academic Officer) can open sessions or update juries. */
-  readonly readOnly = signal(!this.auth.hasAnyRole(['GESTIONNAIRE']));
+  /** Only users holding OPEN_DELIBERATION can open sessions or update juries. */
+  readonly readOnly = signal(!this.auth.can(ACCESS.openDeliberation));
 
   readonly selectedYear = this.yearContext.selected;
   readonly canOpenForSelectedYear = computed(

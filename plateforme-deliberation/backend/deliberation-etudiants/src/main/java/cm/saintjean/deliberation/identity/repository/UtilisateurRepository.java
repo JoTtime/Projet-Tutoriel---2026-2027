@@ -35,10 +35,14 @@ public interface UtilisateurRepository
 
     long countByRoles_Code(String code);
 
-    /** Active users who hold a role granting the given permission. */
+    /**
+     * Active users of every school, other than this one, who hold an active role granting the given permission.
+     * Someone in charge of a single school does not count: he or she cannot repair what every school shares.
+     */
     @Query("select count(distinct u.id) from Utilisateur u join u.roles r join r.permissions p "
-        + "where u.actif = true and p = :permission")
-    long countActiveWithPermission(@Param("permission") String permission);
+        + "where u.actif = true and r.actif = true and p = :permission and u.id <> :exceptId "
+        + "and size(u.ecoles) = (select count(e) from Ecole e)")
+    long countOthersOfEverySchoolWith(@Param("permission") String permission, @Param("exceptId") Long exceptId);
 
     // ---- dashboard figures, limited to the schools of the administrator (A3)
 
@@ -59,7 +63,7 @@ public interface UtilisateurRepository
     /** Active users affiliated with the given schools who hold a role granting the given permission. */
     @EntityGraph(attributePaths = {"roles", "roles.permissions", "ecoles"})
     @Query("select distinct u from Utilisateur u join u.ecoles e join u.roles r join r.permissions p "
-        + "where e.id in :schools and u.actif = true and p = :permission "
+        + "where e.id in :schools and u.actif = true and r.actif = true and p = :permission "
         + "order by u.nom, u.prenom")
     List<Utilisateur> findActiveInSchoolsWithPermission(@Param("schools") Collection<Long> schools,
                                                         @Param("permission") String permission);

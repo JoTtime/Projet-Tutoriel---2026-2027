@@ -67,9 +67,9 @@ public class UserImportService {
     @Transactional
     public ImportReport importUsers(MultipartFile file, boolean dryRun) {
         ParsedFile parsed = UserFileReader.read(file);
-        Map<String, Role> roleLookup = buildRoleLookup();
         Map<String, Ecole> ecoleLookup = buildEcoleLookup();
         Set<Ecole> adminSchools = scope.schools();
+        Map<String, List<Role>> roleLookup = buildRoleLookup(adminSchools);
 
         Map<String, Integer> loginsInFile = new HashMap<>();
         Map<String, Integer> emailsInFile = new HashMap<>();
@@ -110,8 +110,10 @@ public class UserImportService {
                 problems.add("prenom is too long (100 maximum)");
             }
             checkEmail(email, row.number(), emailsInFile, problems);
-            Set<Role> userRoles = resolveRoles(values.getOrDefault("roles", ""), roleLookup, problems);
-            Set<Ecole> userEcoles = resolveEcoles(values.getOrDefault("ecoles", ""), ecoleLookup, adminSchools, problems);
+            List<String> schoolProblems = new ArrayList<>();
+            Set<Ecole> userEcoles = resolveEcoles(values.getOrDefault("ecoles", ""), ecoleLookup, adminSchools, schoolProblems);
+            Set<Role> userRoles = resolveRoles(values.getOrDefault("roles", ""), roleLookup, userEcoles, problems);
+            problems.addAll(schoolProblems);
             SchoolEmailDomain.mismatch(email, userEcoles).ifPresent(problems::add);
 
             if (!problems.isEmpty()) {
@@ -159,7 +161,7 @@ public class UserImportService {
     @Transactional(readOnly = true)
     public String template() {
         List<Role> importable = roles.findAll().stream()
-            .filter(role -> !UserService.isAdministrator(Set.of(role)))
+            .filter(role -> role.isActif() && role.getEcole() == null && !UserService.isAdministrator(Set.of(role)))
             .sorted(WorkspaceResolver.BY_PRIORITY)
             .toList();
         List<String> schools = scope.schools().stream().map(Ecole::getCode).sorted().toList();
@@ -205,7 +207,7 @@ public class UserImportService {
         }
     }
 
-    private Set<Role> resolveRoles(String cell, Map<String, Role> lookup, List<String> problems) {
+    private Set<Role> resolveRoles(String cell, Map<String, List<Role>> lookup, Set<Ecole> schools, List<String> problems) {
         Set<Role> resolved = new LinkedHashSet<>();
         Set<String> unknown = new LinkedHashSet<>();
         boolean adminRefused = false;
@@ -213,7 +215,10 @@ public class UserImportService {
             if (part.isBlank()) {
                 continue;
             }
-            Role role = lookup.get(UserFileReader.normalize(part));
+            // two schools can each have a role with this name: the one of the person's school is meant
+            List<Role> named = lookup.getOrDefault(UserFileReader.normalize(part), List.of());
+            Role role = named.stream().filter(found -> schools.isEmpty() || RoleService.usableIn(found, schools))
+                .findFirst().orElse(null);
             if (role == null) {
                 unknown.add(part.trim());
             } else if (UserService.isAdministrator(Set.of(role))) {
@@ -282,19 +287,22 @@ public class UserImportService {
         return lookup;
     }
 
-    /** Roles can be written as a code or a label, in any case, with or without accents. */
-    private Map<String, Role> buildRoleLookup() {
-        Map<String, Role> lookup = new HashMap<>();
+    /** The active roles of these schools, by code and by label, in any case, with or without accents. */
+    private Map<String, List<Role>> buildRoleLookup(Set<Ecole> schools) {
+        Map<String, List<Role>> lookup = new HashMap<>();
         for (Role role : roles.findAll()) {
-            lookup.put(UserFileReader.normalize(role.getCode()), role);
-            lookup.put(UserFileReader.normalize(role.getLibelle()), role);
+            if (role.isActif() && RoleService.usableIn(role, schools)) {
+                for (String name : Set.of(UserFileReader.normalize(role.getCode()), UserFileReader.normalize(role.getLibelle()))) {
+                    lookup.computeIfAbsent(name, key -> new ArrayList<>()).add(role);
+                }
+            }
         }
         return lookup;
     }
 
-    private static List<String> allowedCodes(Map<String, Role> lookup) {
+    private static List<String> allowedCodes(Map<String, List<Role>> lookup) {
         Set<String> codes = new HashSet<>();
-        lookup.values().forEach(role -> codes.add(role.getCode()));
+        lookup.values().forEach(named -> named.forEach(role -> codes.add(role.getCode())));
         return codes.stream().sorted().toList();
     }
 }

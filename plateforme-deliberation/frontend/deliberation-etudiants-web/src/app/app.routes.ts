@@ -2,7 +2,7 @@ import { Routes } from '@angular/router';
 
 import { ACCESS } from './core/config/access.config';
 import { authGuard } from './core/guards/auth.guard';
-import { roleGuard } from './core/guards/role.guard';
+import { permissionGuard } from './core/guards/permission.guard';
 import { MainLayoutComponent } from './layout/main-layout/main-layout.component';
 
 export const routes: Routes = [
@@ -36,14 +36,14 @@ export const routes: Routes = [
       },
       {
         path: 'administration',
-        canActivate: [roleGuard(ACCESS.administration)],
+        canActivate: [permissionGuard(ACCESS.administration)],
         data: { workspace: { tag: 'ADM', label: 'nav.administration' } },
         loadChildren: () =>
           import('./features/administration/administration.routes').then((m) => m.ADMINISTRATION_ROUTES)
       },
       {
         path: 'academic',
-        canActivate: [roleGuard(ACCESS.academic)],
+        canActivate: [permissionGuard(ACCESS.academic)],
         loadChildren: () =>
           import('./features/gestion-academique/gestion-academique.routes').then(
             (m) => m.GESTION_ACADEMIQUE_ROUTES
@@ -51,24 +51,24 @@ export const routes: Routes = [
       },
       {
         path: 'deliberation',
-        canActivate: [roleGuard(ACCESS.deliberation)],
+        canActivate: [permissionGuard(ACCESS.deliberation)],
         loadChildren: () =>
           import('./features/deliberation/deliberation.routes').then((m) => m.DELIBERATION_ROUTES)
       },
       {
         path: 'resits',
-        canActivate: [roleGuard(ACCESS.resits)],
+        canActivate: [permissionGuard(ACCESS.resits)],
         loadChildren: () =>
           import('./features/rattrapage/rattrapage.routes').then((m) => m.RATTRAPAGE_ROUTES)
       },
       {
         path: 'reports',
-        canActivate: [roleGuard(ACCESS.reports)],
+        canActivate: [permissionGuard(ACCESS.reports)],
         loadChildren: () => import('./features/rapports/rapports.routes').then((m) => m.RAPPORTS_ROUTES)
       },
       {
         path: 'audit',
-        canActivate: [roleGuard(ACCESS.audit)],
+        canActivate: [permissionGuard(ACCESS.audit)],
         loadChildren: () => import('./features/audit/audit.routes').then((m) => m.AUDIT_ROUTES)
       }
     ]

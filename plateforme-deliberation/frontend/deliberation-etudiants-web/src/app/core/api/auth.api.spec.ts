@@ -11,6 +11,8 @@ const BACKEND_ANSWER = {
   user: { id: 1, login: 'admin', nom: 'Administrateur', prenom: 'Démo', email: 'admin@demo.local', roles: ['ADMIN'] },
   dashboardPath: '/admin/dashboard',
   menu: ['users'],
+  roleLabel: 'Administrateur',
+  permissions: ['MANAGE_USERS'],
   mustChangePassword: false,
   idleTimeoutSeconds: 1800
 };
@@ -41,6 +43,8 @@ describe('HttpAuthApi (real backend contract)', () => {
       email: 'admin@demo.local',
       fullName: 'Démo Administrateur',
       roles: ['ADMIN'],
+      roleLabel: 'Administrateur',
+      permissions: ['MANAGE_USERS'],
       mustChangePassword: false,
       dashboardPath: '/admin/dashboard',
       expiresInSeconds: 7200,

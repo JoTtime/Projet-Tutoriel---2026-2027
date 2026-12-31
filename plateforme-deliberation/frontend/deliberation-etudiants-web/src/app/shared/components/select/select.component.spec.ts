@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 
@@ -12,11 +12,14 @@ const OPTIONS: SelectOption[] = [
 
 @Component({
   imports: [ReactiveFormsModule, SelectComponent],
-  template: `<div (keydown.escape)="escaped = true"><app-select inputId="r" [formControl]="control" [options]="options" placeholder="Choose a role" /></div>`
+  template: `<div (keydown.escape)="escaped = true">
+    <app-select inputId="r" [formControl]="control" [options]="options" [searchable]="searchable()" placeholder="Choose a role" />
+  </div>`
 })
 class HostComponent {
   control = new FormControl<string>('', { nonNullable: true });
   options = OPTIONS;
+  readonly searchable = signal(false);
   escaped = false;
 }
 
@@ -92,5 +95,57 @@ describe('SelectComponent', () => {
     fixture.detectChanges();
     expect(items().length).toBe(0);
     expect(trigger().disabled).toBeTrue();
+  });
+
+  describe('where one types to search', () => {
+    const field = (): HTMLInputElement => fixture.nativeElement.querySelector('input');
+    const type = (text: string): void => {
+      field().value = text;
+      field().dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    const press = (k: string): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
+      field().dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    };
+
+    beforeEach(() => {
+      host.searchable.set(true);
+      fixture.detectChanges();
+    });
+
+    it('shows everything when it opens, then only what matches, whatever the capitals and accents', () => {
+      field().click();
+      fixture.detectChanges();
+      expect(items().length).toBe(3);
+
+      type('ÀUD');
+      expect(items().map((li) => li.querySelector('b')!.textContent)).toEqual(['Auditor']);
+      press('Enter');
+      expect(host.control.value).toBe('AUDITEUR');
+      expect(items().length).toBe(0);
+      expect(field().value).toBe('Auditor');
+    });
+
+    it('says when nothing matches, and Enter then chooses nothing', () => {
+      type('zzz');
+      expect(items().length).toBe(0);
+      expect(fixture.nativeElement.querySelector('.nores').textContent).toContain('zzz');
+      press('ArrowDown');
+      press('Enter');
+      expect(host.control.value).toBe('');
+    });
+
+    it('lets the person type a space, and gives the chosen name back when the search is left', () => {
+      host.control.setValue('JURY');
+      type('acad');
+      expect(press(' ').defaultPrevented).toBeFalse();
+      press('Escape');
+      expect(host.escaped).withContext('closes the list, not the form around it').toBeFalse();
+      expect(field().value).toBe('Jury Member');
+      expect(host.control.value).toBe('JURY');
+    });
   });
 });

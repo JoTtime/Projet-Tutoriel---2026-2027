@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { ACCESS } from '../../../core/config/access.config';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../core/i18n/t.pipe';
 import { MOCK_DOCUMENTS } from '../../../core/mocks/mock-workspace.data';
@@ -19,10 +20,10 @@ import { PageHeaderComponent } from '../../../shared/components/page-header/page
 })
 export class RapportsHomeComponent {
   readonly i18n = inject(I18nService);
-  /** The Academic Officer produces the documents; the other roles read them. */
-  readonly readOnly = !inject(AuthService).hasAnyRole(['GESTIONNAIRE']);
+  /** Who generates the PV produces the documents; the others read them. */
+  readonly readOnly = !inject(AuthService).can(ACCESS.pv);
   /** The documents of the school of the account; the single Administrator serves both schools and sees them all. */
-  readonly rows = inject(AuthService).hasAnyRole(['ADMIN'])
+  readonly rows = inject(AuthService).can(ACCESS.referenceData)
     ? MOCK_DOCUMENTS
     : MOCK_DOCUMENTS.filter((row) => row.school === inject(ThemeService).schoolTag());
   readonly toast = signal('');

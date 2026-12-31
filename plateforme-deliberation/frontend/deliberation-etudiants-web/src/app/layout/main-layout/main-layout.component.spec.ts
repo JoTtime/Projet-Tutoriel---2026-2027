@@ -11,7 +11,14 @@ describe('MainLayoutComponent', () => {
 
   beforeEach(async () => {
     localStorage.removeItem('delibero.lang');
-    new TokenStorageService().save('t', 'd.essomba@saintjean.cm', ['ADMIN'], 'Daniel Essomba');
+    new TokenStorageService().save({
+      token: 't',
+      email: 'd.essomba@saintjean.cm',
+      fullName: 'Daniel Essomba',
+      roles: ['ADMIN'],
+      roleLabel: 'Administrateur',
+      permissions: ['MANAGE_USERS', 'MANAGE_ROLES', 'MANAGE_REFERENCE_DATA', 'MANAGE_RULES', 'VIEW_STATISTICS']
+    });
     await TestBed.configureTestingModule({
       imports: [MainLayoutComponent],
       providers: [provideRouter([]), provideHttpClient()]

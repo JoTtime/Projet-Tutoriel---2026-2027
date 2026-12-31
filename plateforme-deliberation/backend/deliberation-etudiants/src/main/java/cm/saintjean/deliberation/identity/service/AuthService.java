@@ -107,6 +107,8 @@ public class AuthService {
             mapper.toResponse(user),
             primary != null ? primary.getPageAccueil() : WorkspaceResolver.DEFAULT_PAGE,
             primary != null ? primary.getMenu() : List.of(),
+            primary != null ? primary.getLibelle() : null,
+            principal.getPermissions().stream().sorted().toList(),
             user.isDoitChangerMdp(),
             WorkspaceResolver.of(user.getRoles(), client),
             sessions.getIdleTimeoutSeconds(client));

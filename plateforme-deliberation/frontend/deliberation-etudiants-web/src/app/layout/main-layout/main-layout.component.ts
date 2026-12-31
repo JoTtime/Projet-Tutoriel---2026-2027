@@ -7,6 +7,8 @@ import { filter, map, startWith } from 'rxjs';
 import { DashboardApi } from '../../core/api/dashboard.api';
 import { ProfileApi } from '../../core/api/profile.api';
 import { I18nService, Lang } from '../../core/i18n/i18n.service';
+import { ACCESS } from '../../core/config/access.config';
+import { RoleNamePipe, roleName } from '../../core/i18n/role-name.pipe';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
 import { AuthService } from '../../core/services/auth.service';
 import { SelectedYearService } from '../../core/services/selected-year.service';
@@ -25,7 +27,7 @@ export interface WorkspaceData {
 
 @Component({
   selector: 'app-main-layout',
-  imports: [NgTemplateOutlet, RouterOutlet, RouterLink, RouterLinkActive, IconComponent, NotificationBellComponent, TranslatePipe],
+  imports: [NgTemplateOutlet, RouterOutlet, RouterLink, RouterLinkActive, IconComponent, NotificationBellComponent, TranslatePipe, RoleNamePipe],
   templateUrl: './main-layout.component.html',
   styleUrl: './main-layout.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,8 +44,8 @@ export class MainLayoutComponent {
   readonly theme = inject(ThemeService);
   readonly i18n = inject(I18nService);
 
-  readonly items: NavItem[] = NAV_ITEMS.filter((item) => this.auth.hasAnyRole(item.roles));
-  readonly bottomItems: NavItem[] = NAV_BOTTOM.filter((item) => this.auth.hasAnyRole(item.roles));
+  readonly items: NavItem[] = NAV_ITEMS.filter((item) => !item.permissions || this.auth.can(item.permissions));
+  readonly bottomItems: NavItem[] = NAV_BOTTOM.filter((item) => !item.permissions || this.auth.can(item.permissions));
   /** Sidebar entries grouped by section, in the order of NAV_ITEMS. */
   readonly groups = this.items.reduce<{ section: string; items: NavItem[] }[]>((acc, item) => {
     const section = item.section ?? 'nav.sec.work';
@@ -65,12 +67,11 @@ export class MainLayoutComponent {
   readonly sideGlass = signal('blur(18px) saturate(160%)');
   readonly fullName = computed(() => (this.auth.identityVersion(), this.auth.getFullName()));
   readonly email = computed(() => (this.auth.identityVersion(), this.auth.getEmail()));
-  readonly roleKey = this.auth.getRoleKey();
+  readonly roleLabel = this.auth.getRoleLabel();
+  readonly canManageYears = this.auth.can(ACCESS.referenceData);
   readonly initials = computed(() => (this.auth.identityVersion(), this.auth.getInitials()));
-  /** The Administrator and the Auditor do not work inside one deliberation: their own workspace is shown. */
-  readonly roleSpace: WorkspaceData | null = (
-    { ADMIN: { tag: 'ADM', label: 'nav.administration' }, AUDITEUR: { tag: 'AUD', label: 'nav.audit' } } as Partial<Record<string, WorkspaceData>>
-  )[this.auth.getMainRole()] ?? null;
+  /** Only the academic work happens inside one deliberation: the others see their own workspace. */
+  readonly roleSpace = this.findRoleSpace();
 
   readonly session = toSignal(inject(DashboardApi).getCurrentSession());
   private readonly yearContext = inject(SelectedYearService);
@@ -257,6 +258,22 @@ export class MainLayoutComponent {
   logout(): void {
     this.auth.logout();
     void this.router.navigateByUrl('/login');
+  }
+
+  private findRoleSpace(): WorkspaceData | null {
+    switch (this.auth.getHome()) {
+      case 'administration':
+        return { tag: 'ADM', label: 'nav.administration' };
+      case 'audit':
+        return { tag: 'AUD', label: 'nav.audit' };
+      case 'academic':
+        return null;
+      default: {
+        // a role without a dashboard of its own: its name (a label that is not a key is shown as it is)
+        const name = roleName(this.i18n, this.roleLabel);
+        return { tag: name.slice(0, 3).toUpperCase(), label: name };
+      }
+    }
   }
 
   private findWorkspace(route: ActivatedRouteSnapshot): WorkspaceData | null {

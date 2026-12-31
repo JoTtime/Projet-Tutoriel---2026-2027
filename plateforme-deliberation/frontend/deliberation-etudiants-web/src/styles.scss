@@ -515,6 +515,17 @@ a:focus-visible {
     height: 16px;
     color: #9fe3bd;
   }
+
+  /* a refusal does not look like a success */
+  &.no {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--field-line);
+
+    .i {
+      color: var(--danger);
+    }
+  }
 }
 
 /* Drops in from the top with a small bounce, goes back up when it leaves (animate.enter / animate.leave) */
@@ -600,6 +611,11 @@ a:focus-visible {
       margin: 0;
     }
   }
+}
+
+/* the red of the light theme cannot be read on a dark background */
+html[data-theme='dark'] {
+  --danger: #ff8a8a;
 }
 
 [data-theme='dark'] {

@@ -28,6 +28,7 @@ export class MockAuthApi {
       email: user.email,
       fullName: `${user.firstName} ${user.lastName}`,
       roles: user.roles,
+      permissions: [],
       mustChangePassword: user.lastSignInAt === null && !this.changed.has(user.email)
     }).pipe(delay(700));
   }
@@ -47,6 +48,7 @@ export class MockAuthApi {
       email: user.email,
       fullName: `${user.firstName} ${user.lastName}`,
       roles: user.roles,
+      permissions: [],
       mustChangePassword: false
     }).pipe(delay(700));
   }

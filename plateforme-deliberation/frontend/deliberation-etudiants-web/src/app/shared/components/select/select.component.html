@@ -1,36 +1,68 @@
-<button
-  type="button"
-  class="trg"
-  role="combobox"
-  aria-haspopup="listbox"
-  [id]="inputId() ?? null"
-  [class.open]="open()"
-  [class.empty]="!selected()"
-  [disabled]="disabled()"
-  [attr.aria-expanded]="open()"
-  [attr.aria-controls]="open() ? listId : null"
-  [attr.aria-labelledby]="labelledBy() ?? null"
-  [attr.aria-activedescendant]="open() ? optionId(active()) : null"
-  (click)="toggle()"
-  (keydown)="onKey($event)"
-  (blur)="onBlur()"
->
-  @if (selected(); as s) {
-    <span class="val">
-      <span class="lbl">{{ s.label }}</span>
-      @if (s.badge) {
-        <span class="bd" [class.am]="s.badgeTone === 'amber'">{{ s.badge }}</span>
-      }
-    </span>
-  } @else {
-    <span class="ph">{{ placeholder() }}</span>
-  }
-  <span class="car"><app-icon name="cd" /></span>
-</button>
+@if (searchable()) {
+  <div class="trg" [class.open]="open()" [class.off]="disabled()">
+    <input
+      type="text"
+      role="combobox"
+      aria-autocomplete="list"
+      autocomplete="off"
+      spellcheck="false"
+      [id]="inputId() ?? null"
+      [disabled]="disabled()"
+      [value]="open() ? query() : (selected()?.label ?? '')"
+      [placeholder]="open() ? (selected()?.label ?? ('select.type' | t)) : placeholder()"
+      [attr.aria-expanded]="open()"
+      [attr.aria-controls]="open() ? listId : null"
+      [attr.aria-labelledby]="labelledBy() ?? null"
+      [attr.aria-describedby]="describedBy() || null"
+      [attr.aria-invalid]="invalid() || null"
+      [attr.aria-activedescendant]="open() && shown().length > 0 ? optionId(active()) : null"
+      (click)="openList()"
+      (input)="onType($any($event.target).value)"
+      (keydown)="onKey($event)"
+      (blur)="onBlur()"
+    />
+    @if (!open() && selected()?.badge; as badge) {
+      <span class="bd" [class.am]="selected()?.badgeTone === 'amber'">{{ badge }}</span>
+    }
+    <span class="car" (mousedown)="$event.preventDefault()" (click)="toggle()"><app-icon name="cd" /></span>
+  </div>
+} @else {
+  <button
+    type="button"
+    class="trg"
+    role="combobox"
+    aria-haspopup="listbox"
+    [id]="inputId() ?? null"
+    [class.open]="open()"
+    [class.empty]="!selected()"
+    [disabled]="disabled()"
+    [attr.aria-expanded]="open()"
+    [attr.aria-controls]="open() ? listId : null"
+    [attr.aria-labelledby]="labelledBy() ?? null"
+    [attr.aria-describedby]="describedBy() || null"
+    [attr.aria-invalid]="invalid() || null"
+    [attr.aria-activedescendant]="open() ? optionId(active()) : null"
+    (click)="toggle()"
+    (keydown)="onKey($event)"
+    (blur)="onBlur()"
+  >
+    @if (selected(); as s) {
+      <span class="val">
+        <span class="lbl">{{ s.label }}</span>
+        @if (s.badge) {
+          <span class="bd" [class.am]="s.badgeTone === 'amber'">{{ s.badge }}</span>
+        }
+      </span>
+    } @else {
+      <span class="none">{{ placeholder() }}</span>
+    }
+    <span class="car"><app-icon name="cd" /></span>
+  </button>
+}
 
 @if (open()) {
   <ul class="pnl" role="listbox" [id]="listId" [style]="panelStyle()">
-    @for (o of options(); track o.value; let i = $index) {
+    @for (o of shown(); track o.value; let i = $index) {
       <li
         role="option"
         [id]="optionId(i)"
@@ -56,6 +88,8 @@
           <span class="ck"><app-icon name="ok" /></span>
         }
       </li>
+    } @empty {
+      <li class="nores" role="presentation" (mousedown)="$event.preventDefault()">{{ 'select.none' | t: { text: query().trim() } }}</li>
     }
   </ul>
 }

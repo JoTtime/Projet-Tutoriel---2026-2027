@@ -128,6 +128,7 @@ public class UserService {
         scope.assertWithin(schools);
         Set<Role> newRoles = resolveRoles(request.roles());
         assertOneRoleOneSchool(newRoles, schools);
+        assertRolesUsable(newRoles, schools, Set.of());
         assertEmailMatchesSchool(email, schools);
 
         // A3: random temporary password, stored only as a hash, sent by e-mail, never shown to the administrator.
@@ -164,12 +165,16 @@ public class UserService {
         Set<Ecole> requestedSchools = resolveEcoles(request.ecoles());
         scope.assertWithin(requestedSchools);
         assertOneRoleOneSchool(newRoles, requestedSchools);
+        assertRolesUsable(newRoles, requestedSchools, user.getRoles());
         assertEmailMatchesSchool(email, requestedSchools);
         assertAdminRoleNotGranted(newRoles, user);
         boolean losesAdmin = isAdministrator(user.getRoles()) && !isAdministrator(newRoles);
         if (losesAdmin) {
             assertNotSelf(id, "You cannot remove your own administrator role");
             assertAnotherActiveAdmin(user);
+        }
+        if (!AccessControlService.anyGives(newRoles, Permission.MANAGE_ROLES)) {
+            assertAnotherRoleManager(user);
         }
 
         user.setNom(request.nom().trim());
@@ -202,6 +207,7 @@ public class UserService {
         if (!actif) {
             assertNotSelf(id, "You cannot deactivate your own account");
             assertAnotherActiveAdmin(user);
+            assertAnotherRoleManager(user);
         } else {
             user.setTentativesEchouees(0);
             user.setVerrouilleJusqua(null);
@@ -243,6 +249,7 @@ public class UserService {
         Utilisateur user = findManaged(id);
         assertNotSelf(id, "You cannot delete your own account");
         assertAnotherActiveAdmin(user);
+        assertAnotherRoleManager(user);
         Map<String, Object> before = mapper.snapshot(user);
         try {
             users.delete(user);
@@ -278,6 +285,18 @@ public class UserService {
         }
         if (!isAdministrator(roles) && schools.size() != 1) {
             throw new BusinessException("A user belongs to exactly one school");
+        }
+    }
+
+    /** A deactivated role is no longer given (an account that has it keeps it); a school's role stays in that school. */
+    private static void assertRolesUsable(Set<Role> newRoles, Set<Ecole> schools, Set<Role> alreadyHeld) {
+        for (Role role : newRoles) {
+            if (!role.isActif() && !alreadyHeld.contains(role)) {
+                throw new BusinessException("The role '" + role.getLibelle() + "' is deactivated: choose another one");
+            }
+            if (!RoleService.usableIn(role, schools)) {
+                throw new BusinessException("The role '" + role.getLibelle() + "' belongs to another school");
+            }
         }
     }
 
@@ -382,7 +401,10 @@ public class UserService {
     }
 
     private String allowedRoles() {
-        return String.join(", ", roles.findAll().stream().map(Role::getCode).sorted().toList());
+        Set<Long> schoolIds = scope.schoolIds();
+        return String.join(", ", roles.findAll().stream()
+            .filter(role -> role.isActif() && RoleService.visible(role, schoolIds))
+            .map(Role::getCode).sorted().toList());
     }
 
     private void assertNotSelf(Long id, String message) {
@@ -394,8 +416,16 @@ public class UserService {
     /** The platform must always keep at least one active administrator. */
     private void assertAnotherActiveAdmin(Utilisateur user) {
         if (user.isActif() && isAdministrator(user.getRoles())
-            && users.countActiveWithPermission(Permission.MANAGE_USERS.name()) <= 1) {
+            && users.countOthersOfEverySchoolWith(Permission.MANAGE_USERS.name(), user.getId()) == 0) {
             throw new BusinessException("This is the last active administrator: create or keep another one first");
+        }
+    }
+
+    /** At least one active account of every school can always manage the roles (PB-63), whatever its role. */
+    private void assertAnotherRoleManager(Utilisateur user) {
+        if (user.isActif() && AccessControlService.anyGives(user.getRoles(), Permission.MANAGE_ROLES)
+            && users.countOthersOfEverySchoolWith(Permission.MANAGE_ROLES.name(), user.getId()) == 0) {
+            throw new BusinessException("This is the last active account that can manage the roles: keep another one first");
         }
     }
 

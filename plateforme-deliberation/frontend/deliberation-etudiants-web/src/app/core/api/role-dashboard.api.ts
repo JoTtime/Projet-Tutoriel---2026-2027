@@ -4,7 +4,7 @@ import { Observable, catchError, delay, forkJoin, map, of } from 'rxjs';
 
 import { API_BASE_URL } from '../config/api.config';
 import { AdminDashboard, AuditDashboard, AuditEvent } from '../models/role-dashboard.model';
-import { ROLES } from '../models/role.model';
+import { RoleApi } from './role.api';
 
 /**
  * Dashboards of the Administrator and of the Auditor (the Academic Officer uses DashboardApi).
@@ -32,19 +32,21 @@ interface BackendDashboard {
 @Injectable({ providedIn: 'root' })
 export class HttpRoleDashboardApi extends RoleDashboardApi {
   private readonly http = inject(HttpClient);
+  private readonly roles = inject(RoleApi);
   private readonly sample = inject(MockRoleDashboardApi);
 
   /** Real figures of the accounts of the administrator's schools, and the open academic year. Setup steps, rules and recent changes have no backend yet. */
   admin(): Observable<AdminDashboard> {
     return forkJoin({
       d: this.http.get<BackendDashboard>(`${API_BASE_URL}/dashboard`),
+      roles: this.roles.list(),
       // The open academic year (204 without body when none is open).
       year: this.http.get<{ libelle: string } | null>(`${API_BASE_URL}/academic-years/current`).pipe(catchError(() => of(null)))
     }).pipe(
-      map(({ d, year }) => {
+      map(({ d, roles, year }) => {
         const s = d.stats ?? {};
         return {
-          usersByRole: ROLES.map((role) => ({ role, count: s.usersPerRole?.[role] ?? 0 })),
+          usersByRole: roles.filter((r) => r.active).map((r) => ({ role: r.code, label: r.label, count: s.usersPerRole?.[r.code] ?? 0 })),
           usersTotal: s.totalUsers ?? 0,
           neverSignedIn: s.neverSignedIn ?? 0,
           deactivated: s.inactiveUsers ?? 0,
@@ -81,8 +83,13 @@ export const AUDIT_EVENTS: AuditEvent[] = [
 export class MockRoleDashboardApi extends RoleDashboardApi {
   /** Sample figures for tests and previews only: the app itself uses HttpRoleDashboardApi (real figures). */
   admin(): Observable<AdminDashboard> {
-    const counts: Record<string, number> = { ADMIN: 1, GESTIONNAIRE: 3, JURY: 8, PRESIDENT: 2, AUDITEUR: 1 };
-    const usersByRole = ROLES.map((role) => ({ role, count: counts[role] ?? 0 }));
+    const usersByRole = [
+      { role: 'ADMIN', label: 'Administrateur', count: 1 },
+      { role: 'GESTIONNAIRE', label: 'Gestionnaire académique', count: 3 },
+      { role: 'JURY', label: 'Membre du jury', count: 8 },
+      { role: 'PRESIDENT', label: 'Président du jury', count: 2 },
+      { role: 'AUDITEUR', label: 'Auditeur', count: 1 }
+    ];
     return this.sample({ usersByRole, usersTotal: 15, neverSignedIn: 2, deactivated: 1 });
   }
 

@@ -5,14 +5,14 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 
 import { ProfileApi } from '../../core/api/profile.api';
+import { ACCESS } from '../../core/config/access.config';
 
 import { I18nService, Lang } from '../../core/i18n/i18n.service';
+import { RoleNamePipe } from '../../core/i18n/role-name.pipe';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
-import { ROLE_KEYS, Role, WEB_ROLES } from '../../core/models/role.model';
 import { SCHOOLS } from '../../core/models/school.model';
 import { AuthService } from '../../core/services/auth.service';
 import { ThemeChoice, ThemeService } from '../../core/services/theme.service';
-import { TokenStorageService } from '../../core/services/token-storage.service';
 import { PortalDirective } from '../../shared/directives/portal.directive';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
@@ -23,11 +23,11 @@ const NOTIF_KEY = 'delibero.notif.';
 
 /**
  * Settings (user's photo of 8 Dec 2026): the account of the person (profile, security, notifications,
- * appearance, language, sign out) and, for the Administrator, the settings of each school. Divided sections.
+ * appearance, language, sign out) and, for who manages the reference data, the settings of each school. Divided sections.
  */
 @Component({
   selector: 'app-settings',
-  imports: [PageHeaderComponent, IconComponent, TranslatePipe, ReactiveFormsModule, PortalDirective],
+  imports: [PageHeaderComponent, IconComponent, TranslatePipe, RoleNamePipe, ReactiveFormsModule, PortalDirective],
   templateUrl: './settings.component.html',
   styleUrl: './settings.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -38,7 +38,7 @@ export class SettingsComponent {
   readonly i18n = inject(I18nService);
   readonly theme = inject(ThemeService);
 
-  readonly isAdmin = this.auth.hasAnyRole(['ADMIN']);
+  readonly managesSchools = this.auth.can(ACCESS.referenceData);
   readonly tab = signal<Tab>('account');
 
   private readonly profileApi = inject(ProfileApi);
@@ -56,8 +56,7 @@ export class SettingsComponent {
       .map((part) => part[0]!.toUpperCase())
       .join('')
   );
-  readonly roles: Role[] = WEB_ROLES.filter((r) => inject(TokenStorageService).getRoles().includes(r));
-  readonly roleKeys = ROLE_KEYS;
+  readonly roleLabel = this.auth.getRoleLabel();
 
   readonly notifications = ['jury', 'parameters', 'resits', 'closed'].map((key) => ({ key, on: signal(this.readNotif(key)) }));
 
@@ -97,7 +96,7 @@ export class SettingsComponent {
     });
     // A page transition would trap the fixed pop-up (see styles.scss).
     effect(() => this.document.documentElement.classList.toggle('modal-open', this.dialog() !== null));
-    if (this.isAdmin) {
+    if (this.managesSchools) {
       this.profileApi.me().subscribe({
         next: (p) => this.schools.set(p.schools.map((code) => ({ code, name: (SCHOOLS as Record<string, string>)[code] ?? code }))),
         error: () => this.schools.set([])

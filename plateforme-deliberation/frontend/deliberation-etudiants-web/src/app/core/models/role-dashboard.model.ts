@@ -13,7 +13,8 @@ export interface AuditEvent {
 
 /** Administrator dashboard: accounts, configuration of the schools, recent changes. */
 export interface AdminDashboard {
-  usersByRole: { role: Role; count: number }[];
+  /** Active roles, with the name written by the school. */
+  usersByRole: { role: Role; label: string; count: number }[];
   usersTotal: number;
   neverSignedIn: number;
   deactivated: number;
