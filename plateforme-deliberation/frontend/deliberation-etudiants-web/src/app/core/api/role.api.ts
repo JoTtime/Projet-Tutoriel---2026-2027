@@ -30,17 +30,19 @@ export class RoleApi {
     return this.http.get<BackendRole[]>(this.url).pipe(map((roles) => roles.map(toRole)));
   }
 
-  /** The permissions that can be ticked, grouped by area in the order of the server. */
+  /** The permissions of the platform, grouped by area in the order of the server. */
   permissions(): Observable<PermissionGroup[]> {
-    return this.http.get<{ code: Permission; domaine: string }[]>(`${this.url}/permissions`).pipe(
+    return this.http.get<{ code: Permission; domaine: string; accordable: boolean }[]>(`${this.url}/permissions`).pipe(
       map((list) => {
         const groups: PermissionGroup[] = [];
-        for (const { code, domaine } of list) {
-          const group = groups.find((g) => g.area === domaine);
-          if (group) {
-            group.permissions.push(code);
-          } else {
-            groups.push({ area: domaine, permissions: [code] });
+        for (const { code, domaine, accordable } of list) {
+          let group = groups.find((g) => g.area === domaine);
+          if (!group) {
+            groups.push((group = { area: domaine, permissions: [], grantable: [] }));
+          }
+          group.permissions.push(code);
+          if (accordable) {
+            group.grantable.push(code);
           }
         }
         return groups;
@@ -48,9 +50,9 @@ export class RoleApi {
     );
   }
 
-  /** school null: a role shared by every school. */
-  create(draft: RoleDraft, school: string | null): Observable<RoleInfo> {
-    return this.http.post<BackendRole>(this.url, { libelle: draft.label, ecole: school, permissions: draft.permissions }).pipe(map(toRole));
+  /** The school is not sent: the server takes it from the account of the person. */
+  create(draft: RoleDraft): Observable<RoleInfo> {
+    return this.http.post<BackendRole>(this.url, { libelle: draft.label, permissions: draft.permissions }).pipe(map(toRole));
   }
 
   update(id: number, draft: RoleDraft): Observable<RoleInfo> {

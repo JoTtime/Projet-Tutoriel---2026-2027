@@ -15,7 +15,7 @@ export interface RoleInfo {
   permissions: Permission[];
   /** Accounts that hold the role. */
   users: number;
-  /** False for a shared role when the person does not manage every school. */
+  /** False, for someone who does not manage every school, on the shared roles and on his or her own role. */
   editable: boolean;
 }
 
@@ -28,4 +28,6 @@ export interface RoleDraft {
 export interface PermissionGroup {
   area: string;
   permissions: Permission[];
+  /** Those the signed-in person may give to a role. */
+  grantable: Permission[];
 }

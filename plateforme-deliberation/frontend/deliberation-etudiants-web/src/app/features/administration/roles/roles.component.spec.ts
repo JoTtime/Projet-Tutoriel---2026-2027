@@ -21,21 +21,26 @@ describe('RolesComponent', () => {
   let page: RolesComponent;
   let http: HttpTestingController;
 
-  /** Opens the page with these roles. */
-  function open(...roles: object[]): void {
+  /** Opens the page with these roles. notMine: permissions the signed-in person may not give. */
+  function open(roles: object[], notMine: string[] = []): void {
     fixture = TestBed.createComponent(RolesComponent);
     page = fixture.componentInstance;
     http.expectOne(URL).flush(roles);
-    http.expectOne(`${URL}/permissions`).flush([
-      { code: 'MANAGE_USERS', domaine: 'ADMINISTRATION' },
-      { code: 'MANAGE_ROLES', domaine: 'ADMINISTRATION' },
-      { code: 'IMPORT_MARKS', domaine: 'MARKS' }
-    ]);
+    http.expectOne(`${URL}/permissions`).flush(
+      [
+        ['MANAGE_USERS', 'ADMINISTRATION'],
+        ['MANAGE_ROLES', 'ADMINISTRATION'],
+        ['IMPORT_MARKS', 'MARKS'],
+        ['CORRECT_MARK', 'MARKS']
+      ].map(([code, domaine]) => ({ code, domaine, accordable: !notMine.includes(code) }))
+    );
     fixture.detectChanges();
   }
 
   const rows = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.tb .tr:not(.h)')];
   const button = (row: HTMLElement, name: string) => row.querySelector<HTMLButtonElement>(`button[aria-label^="${name}"]`);
+  const panel = () => document.querySelector<HTMLElement>('.pn');
+  const dialog = () => document.querySelector<HTMLElement>('.dg')!;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -44,7 +49,7 @@ describe('RolesComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        { provide: ProfileApi, useValue: { me: () => of({ schools: ['SJI', 'SJM'] }) } }
+        { provide: ProfileApi, useValue: { me: () => of({ schools: ['SJI'] }) } }
       ]
     });
     http = TestBed.inject(HttpTestingController);
@@ -55,124 +60,220 @@ describe('RolesComponent', () => {
     http.verify();
   });
 
-  it('lists each role with its school, its permissions and its accounts', () => {
-    open(ADMIN, SECRETARY);
+  it('marks the default roles, and the others with their school', () => {
+    open([ADMIN, SECRETARY]);
 
-    expect(rows().length).toBe(2);
-    expect(rows()[0].textContent).toContain('Administrator');
-    expect(rows()[0].textContent).toContain('Every school');
-    expect(rows()[0].textContent).toContain('2 permissions');
-    expect(rows()[1].textContent).toContain('Secretary');
-    expect(rows()[1].textContent).toContain('Saint Jean Ingénieur');
-    expect(rows()[1].textContent).toContain('Import marks');
+    expect(rows()[0].querySelector('.tg')!.textContent).toBe('Default');
+    expect(rows()[1].querySelector('.tg')!.textContent).toBe('SJI');
   });
 
-  it('groups the permissions to tick by area', () => {
-    open(ADMIN);
+  it('says in words what each role can do, and how many permissions are not written out', () => {
+    open([ADMIN, SECRETARY, role(7, 'ALL', 'Everything', { permissions: ['MANAGE_USERS', 'MANAGE_ROLES', 'IMPORT_MARKS', 'CORRECT_MARK'] })]);
 
-    expect(page.groups()).toEqual([
-      { area: 'ADMINISTRATION', permissions: ['MANAGE_USERS', 'MANAGE_ROLES'] },
-      { area: 'MARKS', permissions: ['IMPORT_MARKS'] }
+    const can = (row: HTMLElement) => row.querySelector('.can')!.textContent!.replace(/\s+/g, ' ').trim();
+    expect(can(rows()[0])).toBe('Manage user accounts, manage roles and permissions');
+    expect(can(rows()[1])).toBe('Import marks');
+    expect(can(rows()[2])).toBe('Manage user accounts, manage roles and permissions, import marks and 1 more');
+    expect(rows()[0].querySelector('.ppl')!.textContent).toContain('1 person');
+    expect(rows()[1].querySelector('.ppl')!.textContent).toContain('Nobody');
+  });
+
+  it('finds a role by its name or by what it can do', () => {
+    open([ADMIN, SECRETARY]);
+
+    page.search.set('ADMIN');
+    expect(page.rows().map((row) => row.role.code)).toEqual(['ADMIN']);
+    page.search.set('márks');
+    expect(page.rows().map((row) => row.role.code)).toEqual(['SECRETAIRE']);
+    page.search.set('nothing like this');
+    fixture.detectChanges();
+    expect(rows().length).toBe(0);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('nothing like this');
+  });
+
+  it('opens a role to read it, then to edit it', () => {
+    open([ADMIN, SECRETARY]);
+    button(rows()[1], 'View')!.click();
+    fixture.detectChanges();
+
+    expect(panel()!.textContent).toContain('Secretary');
+    expect([...panel()!.querySelectorAll('.held li')].map((li) => li.textContent)).toEqual(['Import marks']);
+    panel()!.querySelector<HTMLButtonElement>('footer .p')!.click();
+    expect(page.panel()).toBe('form');
+    expect(page.name()).toBe('Secretary');
+  });
+
+  it('creates a role without ever asking for a school', () => {
+    open([ADMIN]);
+    page.edit(null);
+    fixture.detectChanges();
+    expect(panel()!.textContent).not.toContain('School');
+    expect(page.ownerNote()).toContain('default role');
+
+    page.name.set('  Secretary ');
+    page.toggle('IMPORT_MARKS');
+    page.save();
+    const call = http.expectOne({ method: 'POST', url: URL });
+    expect(call.request.body).toEqual({ libelle: 'Secretary', permissions: ['IMPORT_MARKS'] });
+    call.flush(SECRETARY);
+    http.expectOne(URL).flush([ADMIN, SECRETARY]);
+    expect(page.panel()).toBeNull();
+    expect(page.toast()).toBe('Role Secretary created');
+  });
+
+  it('tells someone of one school that the role will belong to it, and offers only what he or she may give', () => {
+    open([{ ...ADMIN, modifiable: false }, SECRETARY], ['MANAGE_USERS', 'MANAGE_ROLES']);
+
+    page.edit(null);
+    expect(page.ownerNote()).toBe('It will belong to Saint Jean Ingénieur.');
+    expect(page.choices().map((choice) => choice.area)).toEqual(['MARKS']);
+  });
+
+  it('shows what each area contains before anything is typed or opened', () => {
+    open([ADMIN]);
+    page.edit(null);
+    fixture.detectChanges();
+
+    const areas = [...panel()!.querySelectorAll('.ah')].map((area) => [area.querySelector('b')!.textContent, area.querySelector('small')!.textContent]);
+    expect(areas).toEqual([
+      ['Administration', 'Manage user accounts, manage roles and permissions'],
+      ['Marks', 'Import marks, correct a mark']
+    ]);
+    expect(page.choices().map((choice) => choice.open)).toEqual([false, false]);
+    page.toggleArea('MARKS');
+    expect(page.choices().map((choice) => choice.open)).toEqual([false, true]);
+  });
+
+  it('opens at once the areas where the role already has something', () => {
+    open([ADMIN, SECRETARY]);
+    page.edit(page.roles()![1]);
+    expect(page.choices().map((choice) => [choice.area, choice.open, choice.chosen])).toEqual([
+      ['ADMINISTRATION', false, 0],
+      ['MARKS', true, 1]
     ]);
   });
 
-  it('creates a role for one school, or for every school', () => {
-    open(ADMIN);
-    expect(page.schoolOptions().map((o) => o.value)).toEqual(['ALL', 'SJI', 'SJM']);
-
-    page.openDialog();
-    page.name.set('  Secretary ');
-    page.school.set('SJI');
-    page.toggle('IMPORT_MARKS');
-    page.save();
-    const one = http.expectOne({ method: 'POST', url: URL });
-    expect(one.request.body).toEqual({ libelle: 'Secretary', ecole: 'SJI', permissions: ['IMPORT_MARKS'] });
-    one.flush(SECRETARY);
-    http.expectOne(URL).flush([ADMIN, SECRETARY]);
-    expect(page.dialogOpen()).toBeFalse();
-    expect(page.toast()?.text).toBe('Role Secretary created');
-
-    page.openDialog();
-    page.name.set('Dean');
-    page.school.set('ALL');
-    page.toggle('IMPORT_MARKS');
-    page.save();
-    const shared = http.expectOne({ method: 'POST', url: URL });
-    expect(shared.request.body.ecole).toBeNull();
-    shared.flush(role(7, 'DEAN', 'Dean'));
-    http.expectOne(URL).flush([ADMIN]);
+  it('ticks a whole area at once, then unticks it', () => {
+    open([ADMIN]);
+    page.edit(null);
+    page.toggle('MANAGE_USERS');
+    page.toggleAll(['IMPORT_MARKS', 'CORRECT_MARK']);
+    expect([...page.ticked()]).toEqual(['MANAGE_USERS', 'IMPORT_MARKS', 'CORRECT_MARK']);
+    page.toggleAll(['IMPORT_MARKS', 'CORRECT_MARK']);
+    expect([...page.ticked()]).toEqual(['MANAGE_USERS']);
   });
 
-  it('asks for a name, a school and one permission before calling the server', () => {
-    open(ADMIN);
-    page.openDialog();
+  it('says under each field what is missing, before calling the server', () => {
+    open([ADMIN, SECRETARY]);
+    page.edit(null);
+    page.save();
+    expect(page.nameError()).toBe('Give the role a name.');
+    expect(page.permissionError()).toBe('Tick at least one permission.');
 
-    page.save();
-    expect(page.formError()).toBe('Give the role a name.');
-    page.name.set('Secretary');
-    page.save();
-    expect(page.formError()).toBe('Choose a school.');
-    page.school.set('SJI');
-    page.save();
-    expect(page.formError()).toBe('Tick at least one permission.');
+    page.name.set('sécretary');
+    page.checkName();
+    expect(page.nameError()).toContain('already has this name');
+    page.name.set('Administrator');
+    page.checkName();
+    expect(page.nameError()).withContext('the translated name of a default role').toContain('already has this name');
   });
 
-  it('renames a role and changes its permissions, starting from the ones it has', () => {
-    open(ADMIN, SECRETARY);
-    button(rows()[1], 'Change the role')!.click();
-    expect(page.name()).toBe('Secretary');
-    expect([...page.ticked()]).toEqual(['IMPORT_MARKS']);
-
+  it('changes a role, starting from the permissions it has', () => {
+    open([ADMIN, SECRETARY]);
+    button(rows()[1], 'Edit')!.click();
     page.name.set('Registrar');
     page.toggle('IMPORT_MARKS');
-    page.toggle('MANAGE_USERS');
+    page.toggle('CORRECT_MARK');
     page.save();
 
     const call = http.expectOne({ method: 'PUT', url: `${URL}/6` });
-    expect(call.request.body).toEqual({ libelle: 'Registrar', permissions: ['MANAGE_USERS'] });
+    expect(call.request.body).toEqual({ libelle: 'Registrar', permissions: ['CORRECT_MARK'] });
     call.flush(SECRETARY);
     http.expectOne(URL).flush([ADMIN, SECRETARY]);
   });
 
-  it('keeps the form open and says why when the name is taken or nobody could manage the roles any more', () => {
-    open(ADMIN);
-    page.openDialog(page.roles()![0]);
-    expect(page.name()).toBe('Administrator');
+  it('does not call the server when nothing changed', () => {
+    open([ADMIN]);
+    page.edit(page.roles()![0]);
+    page.save();
+    http.expectNone({ method: 'PUT', url: `${URL}/1` });
+    expect(page.panel()).toBeNull();
+  });
 
+  it('asks before leaving a form with changes', () => {
+    open([ADMIN]);
+    page.edit(null);
+    page.close();
+    expect(page.panel()).withContext('nothing typed: it closes at once').toBeNull();
+
+    page.edit(null);
+    page.name.set('Dean');
+    page.onEscape();
+    expect(page.panel()).toBe('form');
+    expect(page.leaving()).toBeTrue();
+    page.stay();
+    expect(page.panel()).toBe('form');
+    expect(page.name()).toBe('Dean');
+    page.close();
+    page.leave();
+    expect(page.panel()).toBeNull();
+  });
+
+  it('keeps the form open and says why, under the right field, when the server refuses', () => {
+    open([ADMIN]);
+    page.edit(page.roles()![0]);
+    expect(page.name()).toBe('Administrator');
+    page.toggle('MANAGE_ROLES');
     page.save();
     const call = http.expectOne({ method: 'PUT', url: `${URL}/1` });
     expect(call.request.body.libelle).withContext('the name was not changed: the stored one stays').toBe('Administrateur');
-    call.flush({}, { status: 409, statusText: 'Conflict' });
-    expect(page.formError()).toContain('already exists');
+    call.flush({}, { status: 422, statusText: 'Unprocessable' });
+    expect(page.permissionError()).toContain('nobody else could manage the roles');
 
     page.save();
-    http.expectOne({ method: 'PUT', url: `${URL}/1` }).flush({}, { status: 422, statusText: 'Unprocessable' });
-    expect(page.formError()).toContain('at least one person');
-    expect(page.dialogOpen()).toBeTrue();
+    http.expectOne({ method: 'PUT', url: `${URL}/1` }).flush({}, { status: 409, statusText: 'Conflict' });
+    expect(page.nameError()).toContain('already has this name');
+
+    page.save();
+    http.expectNone({ method: 'POST', url: URL });
+    http.expectOne({ method: 'PUT', url: `${URL}/1` }).flush({}, { status: 403, statusText: 'Forbidden' });
+    expect(page.saveError()).toContain('no longer manage the roles');
+    expect(page.panel()).toBe('form');
   });
 
-  it('deletes only a role that nobody has, after a confirmation', () => {
-    open(ADMIN, SECRETARY);
-    expect(button(rows()[0], 'Delete the role')!.disabled).toBeTrue();
+  it('explains why a role that someone has cannot be deleted, without calling the server', () => {
+    open([ADMIN, SECRETARY]);
+    button(rows()[0], 'Delete')!.click();
+    fixture.detectChanges();
 
-    button(rows()[1], 'Delete the role')!.click();
+    expect(dialog().textContent).toContain('Administrator is still in use');
+    expect(dialog().textContent).toContain('1 person has this role');
+    expect(dialog().querySelectorAll('button').length).toBe(1);
+    page.cancelPending();
+  });
+
+  it('deletes a role that nobody has, after a confirmation', () => {
+    open([ADMIN, SECRETARY]);
+    button(rows()[1], 'Delete')!.click();
     http.expectNone({ method: 'DELETE', url: `${URL}/6` });
     page.confirmPending();
 
     http.expectOne({ method: 'DELETE', url: `${URL}/6` }).flush(null);
     http.expectOne(URL).flush([ADMIN]);
+    expect(page.pending()).toBeNull();
   });
 
   it('asks before deactivating a role, and activates it again at once', () => {
-    open(SECRETARY, { ...SECRETARY, id: 8, actif: false });
+    const off = { ...SECRETARY, id: 8, actif: false };
+    open([SECRETARY, off]);
 
     button(rows()[0], 'Deactivate')!.click();
     expect(page.pending()?.action).toBe('deactivate');
     page.confirmPending();
-    const off = http.expectOne({ method: 'PATCH', url: `${URL}/6/status` });
-    expect(off.request.body).toEqual({ actif: false });
-    off.flush(SECRETARY);
-    http.expectOne(URL).flush([SECRETARY, { ...SECRETARY, id: 8, actif: false }]);
+    const call = http.expectOne({ method: 'PATCH', url: `${URL}/6/status` });
+    expect(call.request.body).toEqual({ actif: false });
+    call.flush(SECRETARY);
+    http.expectOne(URL).flush([SECRETARY, off]);
     fixture.detectChanges();
 
     button(rows()[1], 'Reactivate')!.click();
@@ -182,15 +283,27 @@ describe('RolesComponent', () => {
     http.expectOne(URL).flush([SECRETARY]);
   });
 
-  it('only shows a shared role to someone who does not manage every school', () => {
-    open({ ...ADMIN, modifiable: false }, SECRETARY);
+  it('says in the same dialog why the last role that manages the roles stays active', () => {
+    open([ADMIN]);
+    button(rows()[0], 'Deactivate')!.click();
+    page.confirmPending();
+    http.expectOne({ method: 'PATCH', url: `${URL}/1/status` }).flush({}, { status: 422, statusText: 'Unprocessable' });
+    http.expectOne(URL).flush([ADMIN]);
+    fixture.detectChanges();
 
-    expect(button(rows()[0], 'Change the role')).toBeNull();
+    expect(dialog().textContent).toContain('Administrator must stay active');
+    expect(page.toast()).toBe('');
+  });
+
+  it('only lets a person read a role that he or she may not change', () => {
+    open([{ ...ADMIN, modifiable: false }, SECRETARY]);
+
+    expect(button(rows()[0], 'Edit')).toBeNull();
     expect(button(rows()[0], 'Deactivate')).toBeNull();
-    button(rows()[0], 'See the role')!.click();
-    expect(page.readOnly()).toBeTrue();
-    page.save();
-    http.expectNone({ method: 'PUT', url: `${URL}/1` });
-    expect(page.schoolOptions().map((o) => o.value)).toEqual(['SJI', 'SJM']);
+    expect(button(rows()[0], 'Delete')).toBeNull();
+    button(rows()[0], 'View')!.click();
+    fixture.detectChanges();
+    expect(panel()!.querySelector('footer .p')).toBeNull();
+    expect(panel()!.textContent).toContain('Only someone who manages every school');
   });
 });
