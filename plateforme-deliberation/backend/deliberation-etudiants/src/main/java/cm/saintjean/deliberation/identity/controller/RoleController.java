@@ -44,13 +44,15 @@ public class RoleController {
         return roleService.list();
     }
 
-    @Operation(summary = "List the permissions that can be ticked for a role")
+    @Operation(summary = "List the permissions", description = "With the ones the signed-in person may give to a role.")
     @GetMapping("/permissions")
     public List<PermissionResponse> permissions() {
         return roleService.permissions();
     }
 
-    @Operation(summary = "Create a role", description = "For one school, or shared by every school when no school is given.")
+    @Operation(summary = "Create a role",
+        description = "A default role, shared by every school, when the signed-in person manages them all; otherwise a role of "
+            + "his or her school. The school comes from the account, never from the request.")
     @PostMapping
     public ResponseEntity<RoleResponse> create(@Valid @RequestBody CreateRoleRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(roleService.create(request));

@@ -416,15 +416,15 @@ public class UserService {
     /** The platform must always keep at least one active administrator. */
     private void assertAnotherActiveAdmin(Utilisateur user) {
         if (user.isActif() && isAdministrator(user.getRoles())
-            && users.countActiveWithPermission(Permission.MANAGE_USERS.name()) <= 1) {
+            && users.countOthersOfEverySchoolWith(Permission.MANAGE_USERS.name(), user.getId()) == 0) {
             throw new BusinessException("This is the last active administrator: create or keep another one first");
         }
     }
 
-    /** At least one active account can always manage the roles (PB-63), whatever the name of its role. */
+    /** At least one active account of every school can always manage the roles (PB-63), whatever its role. */
     private void assertAnotherRoleManager(Utilisateur user) {
         if (user.isActif() && AccessControlService.anyGives(user.getRoles(), Permission.MANAGE_ROLES)
-            && users.countActiveWithPermission(Permission.MANAGE_ROLES.name()) <= 1) {
+            && users.countOthersOfEverySchoolWith(Permission.MANAGE_ROLES.name(), user.getId()) == 0) {
             throw new BusinessException("This is the last active account that can manage the roles: keep another one first");
         }
     }

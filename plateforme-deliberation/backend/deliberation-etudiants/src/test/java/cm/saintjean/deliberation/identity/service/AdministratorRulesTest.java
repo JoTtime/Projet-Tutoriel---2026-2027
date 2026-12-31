@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -52,7 +53,7 @@ class AdministratorRulesTest {
     @Test
     void theLastActiveAdministratorCannotBeDeactivated() {
         account(1L, direction);
-        when(users.countActiveWithPermission("MANAGE_USERS")).thenReturn(1L);
+        when(users.countOthersOfEverySchoolWith(eq("MANAGE_USERS"), any())).thenReturn(0L);
         assertThrows(BusinessException.class, () -> service.setActive(1L, false));
         verify(users, never()).save(any());
     }
@@ -60,7 +61,7 @@ class AdministratorRulesTest {
     @Test
     void anotherActiveAdministratorIsEnoughToDeactivateOne() {
         account(1L, direction);
-        when(users.countActiveWithPermission("MANAGE_USERS")).thenReturn(2L);
+        when(users.countOthersOfEverySchoolWith(eq("MANAGE_USERS"), any())).thenReturn(1L);
         assertFalse(service.setActive(1L, false).actif());
     }
 
@@ -102,12 +103,12 @@ class AdministratorRulesTest {
     @Test
     void theLastAccountThatManagesTheRolesIsKept() {
         account(4L, role("RESPONSABLE", "MANAGE_ROLES"));
-        when(users.countActiveWithPermission("MANAGE_ROLES")).thenReturn(1L);
+        when(users.countOthersOfEverySchoolWith(eq("MANAGE_ROLES"), any())).thenReturn(0L);
         assertThrows(BusinessException.class, () -> service.setActive(4L, false));
         assertThrows(BusinessException.class, () -> service.delete(4L));
         assertThrows(BusinessException.class, () -> service.update(4L,
             new UpdateUserRequest("Nom", "Prenom", "person@demo.local", Set.of("ENSEIGNANT"), Set.of("SJI"))));
-        when(users.countActiveWithPermission("MANAGE_ROLES")).thenReturn(2L);
+        when(users.countOthersOfEverySchoolWith(eq("MANAGE_ROLES"), any())).thenReturn(1L);
         assertFalse(service.setActive(4L, false).actif());
     }
 

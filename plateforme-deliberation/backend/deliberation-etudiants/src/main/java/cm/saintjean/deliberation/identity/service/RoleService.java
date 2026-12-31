@@ -15,11 +15,13 @@ import cm.saintjean.deliberation.identity.entity.Role;
 import cm.saintjean.deliberation.identity.repository.RoleRepository;
 import cm.saintjean.deliberation.identity.repository.UtilisateurRepository;
 import cm.saintjean.deliberation.security.AccessControlService;
+import cm.saintjean.deliberation.security.CurrentUser;
 import cm.saintjean.deliberation.security.Permission;
 import java.text.Normalizer;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -32,6 +34,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Roles managed from the application (PB-63). A role is shared by every school, or belongs to one school and is
  * invisible to the others. A shared role is only changed by someone who manages every school: the change reaches
  * them all.
+ * Someone who manages a single school cannot give himself or herself more power: his or her own role is read-only,
+ * and the administration permissions he or she does not hold cannot be given.
  */
 @Service
 public class RoleService {
@@ -40,6 +44,9 @@ public class RoleService {
 
     /** A role created here works on the web app, which builds its menu from the permissions. */
     private static final String WEB_HOME = "/";
+
+    /** Not the id of anyone: every account is counted. */
+    private static final Long NOBODY = 0L;
 
     private final RoleRepository roles;
     private final UtilisateurRepository users;
@@ -69,18 +76,21 @@ public class RoleService {
             .toList();
     }
 
+    @Transactional(readOnly = true)
     public List<PermissionResponse> permissions() {
+        boolean everySchool = managesEverySchool(scope.schoolIds());
         return Arrays.stream(Permission.values())
-            .map(permission -> new PermissionResponse(permission.name(), permission.getArea().name()))
+            .map(permission -> new PermissionResponse(permission.name(), permission.getArea().name(),
+                everySchool || mayGive(permission)))
             .toList();
     }
 
     @Transactional
     public RoleResponse create(CreateRoleRequest request) {
-        Ecole school = findSchool(request.ecole());
-        assertMayChange(school);
+        Ecole school = schoolOfNewRole();
         String name = request.libelle().trim();
         assertNameFree(name, school, null);
+        assertMayGive(request.permissions(), Set.of());
 
         Role role = roles.save(new Role(freeCode(name), name, school, ClientType.WEB, WEB_HOME, names(request.permissions())));
         log(role, "CREATE", null, snapshot(role));
@@ -93,13 +103,17 @@ public class RoleService {
         Map<String, Object> before = snapshot(role);
         String name = request.libelle().trim();
         assertNameFree(name, role.getEcole(), role);
+        assertMayGive(request.permissions(), role.getTickedPermissions());
 
         boolean managedRoles = givesRoleManagement(role);
         role.setLibelle(name);
         role.setTickedPermissions(names(request.permissions()));
         roles.saveAndFlush(role);
         assertSomeoneManagesRoles(managedRoles, role);
-        log(role, "UPDATE", before, snapshot(role));
+        Map<String, Object> after = snapshot(role);
+        if (!after.equals(before)) {
+            log(role, "UPDATE", before, after);
+        }
         return toResponse(role);
     }
 
@@ -139,24 +153,53 @@ public class RoleService {
         Role role = roles.findById(id)
             .filter(found -> visible(found, scope.schoolIds()))
             .orElseThrow(() -> new NotFoundException("Role " + id + " not found"));
-        assertMayChange(role.getEcole());
+        if (managesEverySchool(scope.schoolIds())) {
+            return role;
+        }
+        if (role.getEcole() == null) {
+            throw new BusinessException("A role shared by every school can only be changed by someone who manages every school");
+        }
+        if (isOwn(role)) {
+            throw new BusinessException("You cannot change your own role: someone else has to do it");
+        }
         return role;
     }
 
-    private void assertMayChange(Ecole school) {
-        if (school != null) {
-            scope.assertWithin(List.of(school));
-        } else if (!managesEverySchool(scope.schoolIds())) {
-            throw new BusinessException("A role shared by every school can only be changed by someone who manages every school");
+    /**
+     * School that owns a new role, read from the account of the signed-in person: null (shared by every school) for
+     * someone who manages them all, otherwise his or her school.
+     */
+    private Ecole schoolOfNewRole() {
+        Set<Ecole> own = scope.schools();
+        if (own.size() == ecoles.count()) {
+            return null;
+        }
+        if (own.size() != 1) {
+            throw new BusinessException("Your account must belong to one school, or to every school, to create a role");
+        }
+        return own.iterator().next();
+    }
+
+    /** Only the permissions that are added are checked: a role keeps those it already has. */
+    private void assertMayGive(Set<Permission> wanted, Collection<String> held) {
+        if (managesEverySchool(scope.schoolIds())) {
+            return;
+        }
+        Set<Permission> refused = EnumSet.copyOf(wanted);
+        refused.removeIf(permission -> held.contains(permission.name()) || mayGive(permission));
+        if (!refused.isEmpty()) {
+            throw new BusinessException("You cannot give a permission that you do not have: " + refused);
         }
     }
 
-    private Ecole findSchool(String code) {
-        if (code == null || code.isBlank()) {
-            return null;
-        }
-        return ecoles.findByCode(code.trim().toUpperCase(Locale.ROOT))
-            .orElseThrow(() -> new BusinessException("Unknown school '" + code + "'"));
+    /** Within a school, the administration permissions are only given by someone who holds them. */
+    private static boolean mayGive(Permission permission) {
+        return permission.getArea() != Permission.Area.ADMINISTRATION
+            || CurrentUser.require().getPermissions().contains(permission.name());
+    }
+
+    private static boolean isOwn(Role role) {
+        return CurrentUser.require().getRoleCodes().contains(role.getCode());
     }
 
     /** Two roles that the same school can see never have the same name, whatever the case and the accents. */
@@ -205,7 +248,8 @@ public class RoleService {
     }
 
     private RoleResponse toResponse(Role role) {
-        return toResponse(role, scope.schoolIds(), true);
+        Set<Long> schoolIds = scope.schoolIds();
+        return toResponse(role, schoolIds, managesEverySchool(schoolIds));
     }
 
     private static boolean givesRoleManagement(Role role) {
@@ -213,12 +257,12 @@ public class RoleService {
     }
 
     /**
-     * At least one active account can always manage the roles, otherwise nobody could repair a mistake. Checked
-     * after the change, inside the transaction: a refusal cancels it.
+     * At least one active account of every school can always manage the roles, otherwise nobody could repair a
+     * mistake in the default ones. Checked after the change, inside the transaction: a refusal cancels it.
      */
     private void assertSomeoneManagesRoles(boolean before, Role role) {
         if (before && !givesRoleManagement(role)
-            && users.countActiveWithPermission(Permission.MANAGE_ROLES.name()) == 0) {
+            && users.countOthersOfEverySchoolWith(Permission.MANAGE_ROLES.name(), NOBODY) == 0) {
             throw new BusinessException("Refused: no active account could manage the roles any more. "
                 + "Give this permission to another role in use first");
         }
@@ -244,6 +288,6 @@ public class RoleService {
             role.isActif(), role.getEcole() == null ? null : role.getEcole().getCode(),
             role.getTickedPermissions().stream().sorted().toList(),
             users.countByRoleInSchools(role.getCode(), schoolIds),
-            role.getEcole() != null || everySchool);
+            everySchool || (role.getEcole() != null && !isOwn(role)));
     }
 }
