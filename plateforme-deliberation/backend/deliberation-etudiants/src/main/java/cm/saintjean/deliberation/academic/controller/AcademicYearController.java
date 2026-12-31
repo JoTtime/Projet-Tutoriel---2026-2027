@@ -16,6 +16,7 @@ import java.net.URI;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -87,7 +89,9 @@ public class AcademicYearController {
     @Operation(summary = "Create an academic year",
         description = "The year starts as PLANIFIEE with 'Semestre 1' (start of the year to the end of February) and "
             + "'Semestre 2' (1 March to the end of the year). Label like 2026-2027; the start date falls in the first "
-            + "year of the label, the end date in the second. 409 if the label exists.")
+            + "year of the label, the end date in the second. The year lasts 5 to 14 months, starts no earlier than "
+            + "2000 and no later than next calendar year, and does not overlap another year. 409 if the label exists "
+            + "or the dates overlap.")
     @PostMapping
     @PreAuthorize(MANAGE)
     public ResponseEntity<AcademicYearResponse> create(@Valid @RequestBody CreateAcademicYearRequest request) {
@@ -114,11 +118,22 @@ public class AcademicYearController {
         return service.updateSemester(id, rang, request);
     }
 
+    @Operation(summary = "Delete a planned year that holds nothing",
+        description = "Only a PLANIFIEE year with no enrolment, course, mark or deliberation (409 otherwise). "
+            + "The deletion is written to the audit log with the optional reason.")
+    @DeleteMapping("/{id}")
+    @PreAuthorize(MANAGE)
+    public ResponseEntity<Void> delete(@PathVariable Long id, @RequestParam(required = false) String motif) {
+        service.delete(id, motif);
+        return ResponseEntity.noContent().build();
+    }
+
     @Operation(summary = "Open, close or archive a year",
-        description = "OUVERTE: from PLANIFIEE, refused (409) while another year is open. CLOTUREE: from OUVERTE, or "
-            + "from PLANIFIEE for a year already over (past year); refused (422) while one of its deliberations is not "
-            + "closed, and the response lists them. ARCHIVEE: from CLOTUREE. A reason is required to close or archive. "
-            + "A closed or archived year is never reopened.")
+        description = "OUVERTE: from PLANIFIEE, from 30 days before its start until its end, with both semesters "
+            + "dated and in chronological order; refused (409) while another year is open. CLOTUREE: from OUVERTE once "
+            + "its end date is reached, or from PLANIFIEE for a year already over (past year); refused (422) while one "
+            + "of its deliberations is not closed, and the response lists them. ARCHIVEE: from CLOTUREE. A reason is "
+            + "required to close or archive. A closed or archived year is never reopened.")
     @PatchMapping("/{id}/status")
     @PreAuthorize(MANAGE)
     public AcademicYearResponse changeStatus(@PathVariable Long id, @Valid @RequestBody ChangeYearStatusRequest request) {

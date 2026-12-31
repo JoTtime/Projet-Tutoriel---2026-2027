@@ -24,7 +24,8 @@ import { PortalDirective } from '../../../shared/directives/portal.directive';
 /** A status change waiting for the Administrator's confirmation. */
 interface PendingChange {
   year: AcademicYear;
-  target: YearTransition;
+  /** Open, close, archive, or delete a planned year created by mistake. */
+  target: YearTransition | 'SUPPRIMER';
 }
 
 /** A refusal of the server: its sentence and, for a blocked closing, the deliberations still open. */
@@ -37,6 +38,13 @@ type Problem = { key: string; params?: TranslateParams } | null;
 
 const LABEL = /^(\d{4})-(\d{4})$/;
 const DAY = 86_400_000;
+
+// Same limits as the server (AcademicYearService).
+const FIRST_YEAR_ALLOWED = 2000;
+const YEARS_AHEAD = 1;
+const MIN_DAYS = 150;
+const MAX_DAYS = 430;
+const OPEN_LEAD_DAYS = 30;
 
 /**
  * Academic years (PB-10, F01, UC-04). Years are shared by SJI and SJM; each has two semesters.
@@ -395,6 +403,24 @@ export class AcademicYearsComponent {
     if (d.end <= d.start) {
       return { key: 'years.err.order' };
     }
+    if (first < FIRST_YEAR_ALLOWED) {
+      return { key: 'years.err.tooOld', params: { year: FIRST_YEAR_ALLOWED } };
+    }
+    const latest = Number(this.today.slice(0, 4)) + YEARS_AHEAD;
+    if (first > latest) {
+      return { key: 'years.err.tooFar', params: { latest: `${latest}-${latest + 1}` } };
+    }
+    const days = Math.round((time(d.end) - time(d.start)) / DAY);
+    if (days < MIN_DAYS || days > MAX_DAYS) {
+      return { key: 'years.err.duration', params: { days } };
+    }
+    const overlapped = this.years().find((o) => o.id !== year?.id && o.start <= d.end && o.end >= d.start);
+    if (overlapped) {
+      return { key: 'years.err.overlap', params: { label: overlapped.label } };
+    }
+    if (year && year.status !== 'PLANIFIEE' && d.label !== year.label) {
+      return { key: 'years.err.labelLocked' };
+    }
     for (const s of d.semesters ?? []) {
       const problem = checkSemester(s, d);
       if (problem) {
@@ -418,7 +444,7 @@ export class AcademicYearsComponent {
 
   // ------------------------------------------------------------------ open / close / archive
 
-  askStatus(year: AcademicYear, target: YearTransition): void {
+  askStatus(year: AcademicYear, target: YearTransition | 'SUPPRIMER'): void {
     this.statusReason.set('');
     this.statusError.set(null);
     this.pending.set({ year, target });
@@ -429,8 +455,41 @@ export class AcademicYearsComponent {
   }
 
   /** Closing and archiving need a reason; opening does not. */
-  needsReason(target: YearTransition): boolean {
-    return target !== 'OUVERTE';
+  needsReason(target: YearTransition | 'SUPPRIMER'): boolean {
+    return target === 'CLOTUREE' || target === 'ARCHIVEE';
+  }
+
+  /** Why an action is not possible yet (in the interface language), or '' when it is. The server checks again. */
+  blocked(y: AcademicYear, target: 'OUVERTE' | 'CLOTUREE'): string {
+    if (target === 'CLOTUREE') {
+      return y.status === 'OUVERTE' && this.today < y.end
+        ? this.i18n.t('years.block.notOver', { date: this.day(y.end) })
+        : '';
+    }
+    if (y.status !== 'PLANIFIEE') {
+      return '';
+    }
+    const open = this.openYear();
+    if (open && open.id !== y.id) {
+      return this.i18n.t('years.block.oneOpen', { label: open.label });
+    }
+    const from = isoDay(new Date(time(y.start) - OPEN_LEAD_DAYS * DAY));
+    if (this.today < from) {
+      return this.i18n.t('years.block.tooEarly', { label: y.label, date: this.day(y.start), from: this.day(from) });
+    }
+    if (y.semesters.some((s) => !s.start || !s.end)) {
+      return this.i18n.t('years.block.semesters');
+    }
+    const later = this.years().find((o) => o.id !== y.id && o.start > y.start && o.status !== 'PLANIFIEE');
+    return later ? this.i18n.t('years.block.order', { label: later.label }) : '';
+  }
+
+  /** The reason the main action of a year is not possible yet, shown under its buttons. */
+  mainBlock(y: AcademicYear): string {
+    if (y.status === 'OUVERTE') {
+      return this.blocked(y, 'CLOTUREE');
+    }
+    return y.status === 'PLANIFIEE' && !this.isOver(y) ? this.blocked(y, 'OUVERTE') : '';
   }
 
   confirmStatus(): void {
@@ -444,6 +503,24 @@ export class AcademicYearsComponent {
       return;
     }
     this.changing.set(true);
+    if (p.target === 'SUPPRIMER') {
+      this.api.remove(p.year.id).subscribe({
+        next: () => {
+          this.changing.set(false);
+          this.pending.set(null);
+          if (this.detail()?.id === p.year.id) {
+            this.closeDetail();
+          }
+          this.load();
+          this.showToast('years.toast.SUPPRIMER', { label: p.year.label });
+        },
+        error: (err: unknown) => {
+          this.changing.set(false);
+          this.statusError.set(this.refusal(err, p));
+        }
+      });
+      return;
+    }
     this.api.changeStatus(p.year.id, p.target, reason).subscribe({
       next: (y) => {
         this.changing.set(false);
@@ -463,6 +540,9 @@ export class AcademicYearsComponent {
   private refusal(err: unknown, p: PendingChange): Refusal {
     const message = serverMessage(err);
     const status = err instanceof HttpErrorResponse ? err.status : 0;
+    if (status === 409 && p.target === 'SUPPRIMER') {
+      return { text: this.i18n.t('years.err.deleteHeld'), items: [] };
+    }
     if (status === 409 && p.target === 'OUVERTE') {
       const open = this.openYear()?.label ?? message.split(' ')[0];
       return { text: this.i18n.t('years.err.oneOpen', { label: open }), items: [] };
@@ -472,6 +552,13 @@ export class AcademicYearsComponent {
       return {
         text: this.i18n.plural('years.err.deliberations', Number(blocked[1]), { label: p.year.label }),
         items: blocked[2].split(/;\s*/).filter((s) => s.trim())
+      };
+    }
+    const missing = /^The year .+? cannot be closed: (\d+) class\(es\) have no closed deliberation yet: (.+)$/s.exec(message);
+    if (missing) {
+      return {
+        text: this.i18n.plural('years.err.classesMissing', Number(missing[1]), { label: p.year.label }),
+        items: missing[2].split(/;\s*/).filter((s) => s.trim())
       };
     }
     return { text: message || this.i18n.t('years.err.save'), items: [] };

@@ -22,6 +22,19 @@ public class JdbcOpenDeliberationsCheck implements OpenDeliberationsCheck {
          ORDER BY f.libelle, c.code, d.niveau
         """;
 
+    private static final String MISSING_QUERY = """
+        SELECT c.libelle, count(i.id)
+          FROM inscription_annuelle i
+          JOIN classe c ON c.id = i.classe_id
+         WHERE i.annee_academique_id = ?
+           AND NOT EXISTS (SELECT 1 FROM deliberation d
+                            WHERE d.annee_academique_id = i.annee_academique_id
+                              AND d.classe_id = c.id
+                              AND d.statut IN ('CLOTUREE', 'ARCHIVEE'))
+         GROUP BY c.id, c.libelle
+         ORDER BY c.libelle
+        """;
+
     private final JdbcTemplate jdbc;
 
     public JdbcOpenDeliberationsCheck(JdbcTemplate jdbc) {
@@ -32,5 +45,11 @@ public class JdbcOpenDeliberationsCheck implements OpenDeliberationsCheck {
     public List<String> unclosedDeliberations(Long anneeAcademiqueId) {
         return jdbc.query(QUERY, (rs, row) -> rs.getString(1) + " · " + rs.getString(2) + " · level " + rs.getInt(3)
             + " · " + rs.getString(4), anneeAcademiqueId);
+    }
+
+    @Override
+    public List<String> classesWithoutClosedDeliberation(Long anneeAcademiqueId) {
+        return jdbc.query(MISSING_QUERY, (rs, row) -> rs.getString(1) + " (" + rs.getInt(2) + " student(s))",
+            anneeAcademiqueId);
     }
 }

@@ -35,11 +35,12 @@
               @if (isOver(y)) {
                 <button type="button" class="btn" (click)="askStatus(y, 'CLOTUREE')"><app-icon name="lock" />{{ 'years.action.CLOTUREE' | t }}</button>
               } @else {
-                <button type="button" class="btn" (click)="askStatus(y, 'OUVERTE')"><app-icon name="ok" />{{ 'years.action.OUVERTE' | t }}</button>
+                <button type="button" class="btn" [disabled]="!!blocked(y, 'OUVERTE')" [attr.title]="blocked(y, 'OUVERTE') || null" (click)="askStatus(y, 'OUVERTE')"><app-icon name="ok" />{{ 'years.action.OUVERTE' | t }}</button>
               }
+              <button type="button" class="btn danger" (click)="askStatus(y, 'SUPPRIMER')">{{ 'years.action.SUPPRIMER' | t }}</button>
             }
             @case ('OUVERTE') {
-              <button type="button" class="btn" (click)="askStatus(y, 'CLOTUREE')"><app-icon name="lock" />{{ 'years.action.CLOTUREE' | t }}</button>
+              <button type="button" class="btn" [disabled]="!!blocked(y, 'CLOTUREE')" [attr.title]="blocked(y, 'CLOTUREE') || null" (click)="askStatus(y, 'CLOTUREE')"><app-icon name="lock" />{{ 'years.action.CLOTUREE' | t }}</button>
             }
             @case ('CLOTUREE') {
               <button type="button" class="btn" (click)="askStatus(y, 'ARCHIVEE')"><app-icon name="lock" />{{ 'years.action.ARCHIVEE' | t }}</button>
@@ -47,6 +48,9 @@
           }
         </div>
       </div>
+      @if (mainBlock(y); as why) {
+        <p class="note cur-why"><app-icon name="hist" />{{ why }}</p>
+      }
 
       @if (timeline(); as tl) {
         @if (tl.parts.length || tl.today !== null) {
@@ -172,11 +176,12 @@
                       @if (isOver(y)) {
                         <button type="button" class="btn sm" (click)="askStatus(y, 'CLOTUREE')">{{ 'years.action.CLOTUREE' | t }}</button>
                       } @else {
-                        <button type="button" class="btn sm" (click)="askStatus(y, 'OUVERTE')">{{ 'years.action.OUVERTE' | t }}</button>
+                        <button type="button" class="btn sm" [disabled]="!!blocked(y, 'OUVERTE')" [attr.title]="blocked(y, 'OUVERTE') || null" (click)="askStatus(y, 'OUVERTE')">{{ 'years.action.OUVERTE' | t }}</button>
                       }
+                      <button type="button" class="btn sm danger" (click)="askStatus(y, 'SUPPRIMER')">{{ 'years.action.SUPPRIMER' | t }}</button>
                     }
                     @case ('OUVERTE') {
-                      <button type="button" class="btn sm" (click)="askStatus(y, 'CLOTUREE')">{{ 'years.action.CLOTUREE' | t }}</button>
+                      <button type="button" class="btn sm" [disabled]="!!blocked(y, 'CLOTUREE')" [attr.title]="blocked(y, 'CLOTUREE') || null" (click)="askStatus(y, 'CLOTUREE')">{{ 'years.action.CLOTUREE' | t }}</button>
                     }
                     @case ('CLOTUREE') {
                       <button type="button" class="btn sm" (click)="askStatus(y, 'ARCHIVEE')">{{ 'years.action.ARCHIVEE' | t }}</button>
@@ -227,17 +232,21 @@
             @if (isOver(d)) {
               <button type="button" class="btn" (click)="askStatus(d, 'CLOTUREE')"><app-icon name="lock" />{{ 'years.action.CLOTUREE' | t }}</button>
             } @else {
-              <button type="button" class="btn" (click)="askStatus(d, 'OUVERTE')"><app-icon name="ok" />{{ 'years.action.OUVERTE' | t }}</button>
+              <button type="button" class="btn" [disabled]="!!blocked(d, 'OUVERTE')" [attr.title]="blocked(d, 'OUVERTE') || null" (click)="askStatus(d, 'OUVERTE')"><app-icon name="ok" />{{ 'years.action.OUVERTE' | t }}</button>
             }
+            <button type="button" class="btn danger" (click)="askStatus(d, 'SUPPRIMER')">{{ 'years.action.SUPPRIMER' | t }}</button>
           }
           @case ('OUVERTE') {
-            <button type="button" class="btn" (click)="askStatus(d, 'CLOTUREE')"><app-icon name="lock" />{{ 'years.action.CLOTUREE' | t }}</button>
+            <button type="button" class="btn" [disabled]="!!blocked(d, 'CLOTUREE')" [attr.title]="blocked(d, 'CLOTUREE') || null" (click)="askStatus(d, 'CLOTUREE')"><app-icon name="lock" />{{ 'years.action.CLOTUREE' | t }}</button>
           }
           @case ('CLOTUREE') {
             <button type="button" class="btn" (click)="askStatus(d, 'ARCHIVEE')"><app-icon name="lock" />{{ 'years.action.ARCHIVEE' | t }}</button>
           }
         }
       </div>
+      @if (mainBlock(d); as why) {
+        <p class="note"><app-icon name="hist" />{{ why }}</p>
+      }
 
       <h3>{{ 'years.form.semesters' | t }}</h3>
       <ul class="sems">

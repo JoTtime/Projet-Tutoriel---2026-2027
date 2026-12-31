@@ -30,6 +30,8 @@ export abstract class AcademicYearApi {
   abstract create(draft: AcademicYearDraft): Observable<AcademicYear>;
   abstract update(id: number, draft: AcademicYearDraft): Observable<AcademicYear>;
   abstract changeStatus(id: number, status: YearTransition, reason: string): Observable<AcademicYear>;
+  /** Deletes a planned year that holds nothing (created by mistake). The server refuses any other year. */
+  abstract remove(id: number): Observable<void>;
   /** What the year holds: enrolments, classes, courses, marks, deliberations. */
   abstract content(id: number): Observable<YearContent>;
   /** Changes of the year and of its semesters, the newest first (Administrator and Auditor). */
@@ -121,6 +123,10 @@ export class HttpAcademicYearApi extends AcademicYearApi {
       map(toYear),
       tap(() => this.refreshCurrent())
     );
+  }
+
+  remove(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.url}/${id}`);
   }
 
   content(id: number): Observable<YearContent> {
