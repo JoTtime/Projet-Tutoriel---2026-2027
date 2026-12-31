@@ -56,7 +56,7 @@ public class UserController {
     }
 
     @Operation(summary = "List users",
-        description = "Filters: q (login, nom, prenom or email contains), role (its code), actif (true/false), jamais (true: never signed in), ecole (SJI, SJM: one of your own schools). "
+        description = "Filters: q (login, nom, prenom or email contains), role (its code), actif (true/false), jamais (true: never signed in), ecole (the code of one of your own schools). "
             + "Paging: page (from 0), size (max 100). Sorting: sortBy (login, nom, prenom, email, creeLe), direction (asc, desc).")
     @GetMapping
     public PageResponse<UserResponse> list(

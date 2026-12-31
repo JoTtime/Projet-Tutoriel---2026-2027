@@ -44,7 +44,7 @@ public class CredentialMailService {
 
     public CredentialMailService(ObjectProvider<JavaMailSender> sender,
                                  @Value("${app.mail.enabled:false}") boolean enabled,
-                                 @Value("${app.mail.from:no-reply@saintjean.cm}") String from,
+                                 @Value("${app.mail.from:no-reply@example.org}") String from,
                                  @Value("${app.web-url:http://localhost:4200}") String appUrl) {
         this.sender = sender;
         this.enabled = enabled;
@@ -74,7 +74,7 @@ public class CredentialMailService {
             + "To choose a new password, open this link (valid for " + validMinutes + " minutes, single use):\n"
             + link + "\n\n"
             + "If you did not ask for this, ignore this message: your current password stays unchanged.\n\n"
-            + "Delibero - Saint Jean\n";
+            + "Delibero\n";
         return queue(user, "Delibero - réinitialisation du mot de passe / password reset", body);
     }
 
@@ -101,7 +101,7 @@ public class CredentialMailService {
             + "  Role(s)          : " + roles + "\n\n"
             + "IMPORTANT: this is a temporary, single-use password. Please change it at your first sign-in (you will be asked to), "
             + "and at any time from your profile. Do not share it with anyone.\n\n"
-            + "Delibero - Saint Jean\n";
+            + "Delibero\n";
         return queue(user, subject, body);
     }
 

@@ -6,55 +6,53 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * The institutional e-mail domains of the two schools: an address {@code @saintjeaningenieur.<any>} belongs to SJI,
- * an address {@code @saintjeanmanagement.<any>} belongs to SJM. The web and mobile clients colour their screens from the
- * same rule (red for SJM, blue for SJI), so the school of an account must agree with its e-mail domain, otherwise the
- * person would see the colours of one school and the data of the other.
- * Any other domain (external jury member, the administrator) is accepted for any school.
+ * The institutional e-mail domain of each school, stored with the school (PB-64). An account that uses the address of a
+ * school must belong to that school, otherwise the person would receive the data of another one. An address of no school
+ * (external jury member, the administrator) is accepted anywhere.
+ * A domain without a dot ("myschool") covers every ending (.org, .cm...); with a dot ("myschool.org") only that one.
  */
 public final class SchoolEmailDomain {
-
-    public static final String SJI_DOMAIN = "saintjeaningenieur";
-    public static final String SJM_DOMAIN = "saintjeanmanagement";
 
     private SchoolEmailDomain() {
     }
 
-    /** SJI or SJM when the address uses a school domain (whatever its ending: .org, .cm...), empty otherwise. */
-    public static Optional<String> schoolOf(String email) {
-        if (email == null) {
-            return Optional.empty();
-        }
-        int at = email.lastIndexOf('@');
+    /** The active school whose domain this address uses, or empty. */
+    public static Optional<Ecole> schoolOf(String email, Collection<Ecole> schools) {
+        int at = email == null ? -1 : email.lastIndexOf('@');
         if (at < 0) {
             return Optional.empty();
         }
         String host = email.substring(at + 1).trim().toLowerCase(Locale.ROOT);
-        String label = host.contains(".") ? host.substring(0, host.indexOf('.')) : host;
-        if (SJI_DOMAIN.equals(label)) {
-            return Optional.of("SJI");
-        }
-        if (SJM_DOMAIN.equals(label)) {
-            return Optional.of("SJM");
-        }
-        return Optional.empty();
+        return schools.stream()
+            .filter(Ecole::isActif)
+            .filter(school -> school.getDomaineEmail() != null && overlap(host, school.getDomaineEmail()))
+            .findFirst();
+    }
+
+    /** True when the same address could belong to both domains. */
+    public static boolean overlap(String first, String second) {
+        String one = first.toLowerCase(Locale.ROOT);
+        String two = second.toLowerCase(Locale.ROOT);
+        return one.contains(".") && two.contains(".") ? one.equals(two) : firstLabel(one).equals(firstLabel(two));
     }
 
     /**
-     * Problem to report when the e-mail domain names a school the account does not belong to, or empty when they agree.
+     * Problem to report when the address is the one of a school the account does not belong to, or empty when they agree.
      * An account with several schools (the single administrator) is not checked.
      */
-    public static Optional<String> mismatch(String email, Collection<Ecole> schools) {
-        Optional<String> domainSchool = schoolOf(email);
-        if (domainSchool.isEmpty() || schools == null || schools.size() != 1) {
+    public static Optional<String> mismatch(String email, Collection<Ecole> own, Collection<Ecole> every) {
+        if (own == null || own.size() != 1) {
             return Optional.empty();
         }
-        String school = schools.iterator().next().getCode();
-        if (domainSchool.get().equalsIgnoreCase(school)) {
-            return Optional.empty();
-        }
-        return Optional.of("the e-mail '" + email + "' is an address of " + domainSchool.get()
-            + " (@" + (domainSchool.get().equals("SJI") ? SJI_DOMAIN : SJM_DOMAIN) + "): choose the school "
-            + domainSchool.get() + ", not " + school);
+        String chosen = own.iterator().next().getCode();
+        return schoolOf(email, every)
+            .filter(school -> !school.getCode().equalsIgnoreCase(chosen))
+            .map(school -> "the e-mail '" + email + "' is an address of " + school.getCode() + " (@"
+                + school.getDomaineEmail() + "): choose the school " + school.getCode() + ", not " + chosen);
+    }
+
+    private static String firstLabel(String host) {
+        int dot = host.indexOf('.');
+        return dot < 0 ? host : host.substring(0, dot);
     }
 }

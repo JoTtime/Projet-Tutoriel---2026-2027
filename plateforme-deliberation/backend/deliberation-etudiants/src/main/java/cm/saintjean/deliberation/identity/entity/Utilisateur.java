@@ -71,7 +71,7 @@ public class Utilisateur {
     @BatchSize(size = 50)
     private Set<Role> roles = new HashSet<>();
 
-    /** Schools (SJI, SJM) the person belongs to. */
+    /** Schools the person belongs to. */
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(name = "utilisateur_ecole",
         joinColumns = @JoinColumn(name = "utilisateur_id"),
