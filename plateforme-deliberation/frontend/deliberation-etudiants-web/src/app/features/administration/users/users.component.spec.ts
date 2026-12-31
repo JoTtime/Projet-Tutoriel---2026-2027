@@ -242,7 +242,7 @@ describe('UsersComponent', () => {
     expect(document.body.querySelector('input[type="email"]')).not.toBeNull();
     component.form.patchValue({ firstName: 'Jean', lastName: 'Fotso', email: 'S.Jury@test.local', role: 'JURY', school: 'SJI' });
     component.save();
-    expect(component.formError()).toContain('already used');
+    expect(component.errors().email).withContext('said under the e-mail').toContain('already used');
 
     component.form.patchValue({ email: 'j.fotso@test.local', role: 'PRESIDENT' });
     component.save();
@@ -389,10 +389,11 @@ describe('UsersComponent', () => {
 
     component.form.patchValue({ firstName: 'Ana', lastName: 'Bell', email: 'ana.bell@test.local' });
     component.save();
-    expect(component.formError()).toContain('role');
+    expect(component.errors()).toEqual({ role: 'Choose a role.', school: 'Choose a school.' });
     component.form.patchValue({ role: 'JURY' });
+    expect(component.errors().role).withContext('gone as soon as it is corrected').toBeUndefined();
     component.save();
-    expect(component.formError()).toContain('school');
+    expect(component.errors()).toEqual({ school: 'Choose a school.' });
     expect(component.dialogOpen()).toBeTrue();
     component.form.patchValue({ school: 'SJM' });
     component.save();

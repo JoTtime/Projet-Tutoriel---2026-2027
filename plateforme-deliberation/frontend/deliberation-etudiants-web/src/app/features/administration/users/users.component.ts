@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, e
 import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { EMPTY, Observable, Subject, catchError, map, switchMap } from 'rxjs';
 
@@ -39,6 +39,8 @@ const ROLE_LOOK: Record<string, { chip: string; icon: string; card: string } | u
 /** Templates of the import (UC-03): first name, last name, e-mail, roles, schools. */
 export const IMPORT_TEMPLATE_URL = 'assets/templates/users-import-template.xlsx';
 export const IMPORT_TEMPLATE_CSV_URL = 'assets/templates/users-import-template.csv';
+
+type FormField = 'firstName' | 'lastName' | 'email' | 'role' | 'school';
 
 /** An action waiting for the Administrator's confirmation. */
 export interface PendingAction {
@@ -104,6 +106,8 @@ export class UsersComponent {
   private readonly load$ = new Subject<void>();
 
   readonly toast = signal('');
+  /** The message on screen is a refusal, not a success. */
+  readonly refused = signal(false);
   private toastTimer?: ReturnType<typeof setTimeout>;
 
   // ---- cards (whole population of the administrator's schools, from GET /dashboard)
@@ -160,6 +164,9 @@ export class UsersComponent {
   /** True while the form shows the single Administrator account. */
   readonly editingAdminAccount = computed(() => this.editingAdmin());
   readonly editingId = signal<number | null>(null);
+  /** What is wrong in each field, shown under it. */
+  readonly errors = signal<Partial<Record<FormField, string>>>({});
+  /** A refusal of the server that belongs to no field. */
   readonly formError = signal('');
   readonly saving = signal(false);
 
@@ -188,9 +195,11 @@ export class UsersComponent {
     effect(() => {
       const open = this.dialogOpen() || this.importOpen() || this.pending() !== null;
       this.document.documentElement.classList.toggle('modal-open', open);
+      this.document.querySelector('app-root')?.toggleAttribute('inert', open);
     });
     inject(DestroyRef).onDestroy(() => {
       this.document.documentElement.classList.remove('modal-open');
+      this.document.querySelector('app-root')?.removeAttribute('inert');
       clearTimeout(this.searchTimer);
       clearTimeout(this.toastTimer);
     });
@@ -232,6 +241,10 @@ export class UsersComponent {
     this.reload();
 
     this.roleApi.list().subscribe({ next: (roles) => this.roles.set(roles), error: (err: unknown) => this.toastError(err) });
+    // correcting a field removes what was said about it
+    for (const [field, control] of Object.entries<AbstractControl>(this.form.controls)) {
+      control.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.errors.update((all) => ({ ...all, [field]: undefined })));
+    }
     // a role of one school does not follow the person to another school
     this.form.controls.school.valueChanges.pipe(takeUntilDestroyed()).subscribe((school) => {
       this.formSchool.set(school === 'ALL' ? '' : school);
@@ -380,6 +393,7 @@ export class UsersComponent {
       this.form.controls.role.disable();
       this.form.controls.school.disable();
     }
+    this.errors.set({});
     this.formError.set('');
     this.dialogOpen.set(true);
     setTimeout(() => this.firstField()?.nativeElement.focus());
@@ -403,17 +417,17 @@ export class UsersComponent {
 
   save(): void {
     const v = this.form.getRawValue();
-    if (!v.firstName.trim() || !v.lastName.trim() || !v.email.trim()) {
-      return this.fail('users.form.errRequired');
-    }
-    if (this.form.controls.email.invalid) {
-      return this.fail('users.form.errEmail');
-    }
-    if (!v.role) {
-      return this.fail('users.form.errRole');
-    }
-    if (!v.school) {
-      return this.fail('users.form.errSchool');
+    const missing: Partial<Record<FormField, string>> = {
+      ...(!v.firstName.trim() && { firstName: this.i18n.t('users.form.errFirstName') }),
+      ...(!v.lastName.trim() && { lastName: this.i18n.t('users.form.errLastName') }),
+      ...((!v.email.trim() || this.form.controls.email.invalid) && { email: this.i18n.t('users.form.errEmail') }),
+      ...(!v.role && { role: this.i18n.t('users.form.errRole') }),
+      ...(!v.school && { school: this.i18n.t('users.form.errSchool') })
+    };
+    this.errors.set(missing);
+    this.formError.set('');
+    if (!v.role || !v.school || Object.keys(missing).length > 0) {
+      return;
     }
     const draft: UserAccountDraft = {
       firstName: v.firstName.trim(),
@@ -437,14 +451,15 @@ export class UsersComponent {
         this.saving.set(false);
         const status = err instanceof HttpErrorResponse ? err.status : 0;
         if (status === 409) {
-          return this.fail('users.form.errTaken', { email: draft.email });
+          this.errors.set({ email: this.i18n.t('users.form.errTaken', { email: draft.email }) });
+          return;
         }
         const message = serverMessage(err);
         if (message && (status === 400 || status === 422)) {
           this.formError.set(message);
           return;
         }
-        this.fail('users.form.errSave');
+        this.formError.set(this.i18n.t('users.form.errSave'));
       }
     });
   }
@@ -487,7 +502,7 @@ export class UsersComponent {
       },
       error: (err: unknown) => {
         if (err instanceof HttpErrorResponse && err.status === 409) {
-          this.showToast('users.toast.deleteBlocked');
+          this.showText(this.i18n.t('users.toast.deleteBlocked'), true);
         } else {
           this.toastError(err);
         }
@@ -557,10 +572,6 @@ export class UsersComponent {
 
   // ------------------------------------------------------------------ helpers
 
-  private fail(key: string, params?: TranslateParams): void {
-    this.formError.set(this.i18n.t(key, params));
-  }
-
   /** Reloads the current page with the current filters. */
   private search(): void {
     this.load$.next();
@@ -579,9 +590,9 @@ export class UsersComponent {
   private toastError(err: unknown): void {
     const message = serverMessage(err);
     if (message && err instanceof HttpErrorResponse && (err.status === 400 || err.status === 422)) {
-      this.showText(message);
+      this.showText(message, true);
     } else {
-      this.showToast('users.toast.failed');
+      this.showText(this.i18n.t('users.toast.failed'), true);
     }
   }
 
@@ -589,10 +600,11 @@ export class UsersComponent {
     this.showText(this.i18n.t(key, params));
   }
 
-  private showText(text: string): void {
+  private showText(text: string, refused = false): void {
     this.toast.set(text);
+    this.refused.set(refused);
     clearTimeout(this.toastTimer);
-    this.toastTimer = setTimeout(() => this.toast.set(''), 4200);
+    this.toastTimer = setTimeout(() => this.toast.set(''), refused ? 8000 : 4200);
   }
 }
 

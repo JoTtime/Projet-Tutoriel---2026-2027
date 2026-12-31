@@ -12,6 +12,8 @@ import {
 import { DOCUMENT } from '@angular/common';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 
+import { fold } from '../../../core/i18n/fold';
+import { TranslatePipe } from '../../../core/i18n/t.pipe';
 import { IconComponent } from '../icon/icon.component';
 
 /** One choice of the dropdown. */
@@ -30,12 +32,13 @@ let nextId = 0;
 /**
  * Dropdown that picks ONE value, usable with formControlName / ngModel.
  * Keyboard: Arrow keys, Home, End, Enter or Space to choose, Escape to close, letters to jump.
+ * With [searchable], for a long list: the person types and only the matching options stay (capitals and accents ignored).
  * The list is positioned on the screen (fixed) so that a dialog with a scroll never clips it,
  * and it opens upwards when there is no room below.
  */
 @Component({
   selector: 'app-select',
-  imports: [IconComponent],
+  imports: [IconComponent, TranslatePipe],
   templateUrl: './select.component.html',
   styleUrl: './select.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -48,6 +51,10 @@ export class SelectComponent implements ControlValueAccessor {
   readonly inputId = input<string>();
   /** id of the element that names the dropdown, when there is no <label for>. */
   readonly labelledBy = input<string>();
+  /** id of the message shown under the field, read with it by screen readers. */
+  readonly describedBy = input('');
+  readonly invalid = input(false);
+  readonly searchable = input(false);
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly doc = inject(DOCUMENT);
@@ -57,6 +64,13 @@ export class SelectComponent implements ControlValueAccessor {
   readonly disabled = signal(false);
   readonly open = signal(false);
   readonly active = signal(0);
+  /** Text typed in a searchable list. */
+  readonly query = signal('');
+  /** The options on screen: all of them, or those that match what is typed. */
+  readonly shown = computed(() => {
+    const wanted = fold(this.query());
+    return wanted ? this.options().filter((o) => fold(o.label).includes(wanted)) : this.options();
+  });
   readonly panelStyle = signal<Record<string, string>>({});
 
   readonly selected = computed(() => this.options().find((o) => o.value === this.value()) ?? null);
@@ -111,10 +125,10 @@ export class SelectComponent implements ControlValueAccessor {
   }
 
   openList(): void {
-    if (this.disabled() || this.options().length === 0) {
+    if (this.open() || this.disabled() || this.options().length === 0) {
       return;
     }
-    const trigger = this.host.nativeElement.querySelector('button')!.getBoundingClientRect();
+    const trigger = this.host.nativeElement.querySelector('.trg')!.getBoundingClientRect();
     const wanted = Math.min(280, this.options().length * 58 + 12);
     const below = window.innerHeight - trigger.bottom - 12;
     const above = trigger.top - 12;
@@ -138,6 +152,7 @@ export class SelectComponent implements ControlValueAccessor {
   close(): void {
     if (this.open()) {
       this.open.set(false);
+      this.query.set('');
       this.unlisten();
     }
   }
@@ -155,14 +170,26 @@ export class SelectComponent implements ControlValueAccessor {
     }
   }
 
+  onType(text: string): void {
+    this.openList();
+    this.query.set(text);
+    this.active.set(0);
+  }
+
   onKey(event: KeyboardEvent): void {
-    const options = this.options();
+    const options = this.shown();
+    if (this.searchable() && (event.key === ' ' || event.key === 'Home' || event.key === 'End')) {
+      return; // they belong to the text being typed
+    }
     switch (event.key) {
       case 'ArrowDown':
       case 'ArrowUp': {
         event.preventDefault();
         if (!this.open()) {
           this.openList();
+          return;
+        }
+        if (options.length === 0) {
           return;
         }
         const step = event.key === 'ArrowDown' ? 1 : -1;
@@ -202,7 +229,7 @@ export class SelectComponent implements ControlValueAccessor {
         this.close();
         return;
       default:
-        if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        if (!this.searchable() && event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
           const letter = event.key.toLowerCase();
           const from = this.open() ? this.active() + 1 : 0;
           const ordered = [...options.slice(from), ...options.slice(0, from)];

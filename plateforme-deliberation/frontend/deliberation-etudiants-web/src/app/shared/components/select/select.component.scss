@@ -41,6 +41,40 @@
   &.empty .none {
     color: var(--placeholder);
   }
+
+  &[aria-invalid],
+  &:has(input[aria-invalid]) {
+    border-color: var(--danger);
+  }
+
+  /* searchable: the field itself is where the person types */
+  &.off {
+    opacity: 0.65;
+    background: var(--blue-soft);
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    text-overflow: ellipsis;
+
+    &::placeholder {
+      color: var(--placeholder);
+      font-weight: 400;
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+    }
+  }
 }
 
 .val {
@@ -85,8 +119,8 @@
   background: var(--blue-soft);
 
   &.am {
-    color: #8a5a00;
-    background: rgba(245, 166, 35, 0.2);
+    color: var(--amber-ink);
+    background: var(--amber-soft);
   }
 }
 
@@ -120,6 +154,12 @@ li {
 
   &.sel b {
     color: var(--blue-text);
+  }
+
+  &.nores {
+    color: var(--muted);
+    font-size: 12px;
+    cursor: default;
   }
 }
 
