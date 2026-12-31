@@ -15,7 +15,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import cm.saintjean.deliberation.academic.entity.Ecole;
-import cm.saintjean.deliberation.academic.repository.EcoleRepository;
 import cm.saintjean.deliberation.audit.service.AuditService;
 import cm.saintjean.deliberation.exception.BusinessException;
 import cm.saintjean.deliberation.exception.ConflictException;
@@ -58,15 +57,13 @@ class RoleServiceTest {
     @BeforeEach
     void setUp() {
         when(roles.findAll()).thenReturn(List.of(ofSouth, ofNorth, shared));
-        EcoleRepository schools = mock(EcoleRepository.class);
-        when(schools.count()).thenReturn(2L);
         when(roles.save(any(Role.class))).thenAnswer(call -> call.getArgument(0));
         when(roles.findById(10L)).thenReturn(Optional.of(shared));
         when(roles.findById(11L)).thenReturn(Optional.of(ofNorth));
         when(roles.findById(12L)).thenReturn(Optional.of(ofSouth));
         manages(north);
         signedInWith("SCHOOL_MANAGER", "MANAGE_ROLES");
-        service = new RoleService(roles, users, schools, scope, audit);
+        service = new RoleService(roles, users, scope, audit);
     }
 
     @AfterEach
@@ -82,6 +79,7 @@ class RoleServiceTest {
             ids.add(school.getId());
         }
         when(scope.schoolIds()).thenReturn(ids);
+        when(scope.managesEverySchool()).thenReturn(own.length == 2);
     }
 
     private static void signedInWith(String role, String... permissions) {

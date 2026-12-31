@@ -15,6 +15,7 @@ import cm.saintjean.deliberation.audit.service.AuditService;
 import cm.saintjean.deliberation.exception.BusinessException;
 import cm.saintjean.deliberation.exception.ConflictException;
 import cm.saintjean.deliberation.exception.NotFoundException;
+import cm.saintjean.deliberation.identity.service.AdminScope;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -31,7 +32,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Academic years and their two semesters (PB-10, F01, UC-04). Years are shared by SJI and SJM.
+ * Academic years and their two semesters (PB-10, F01, UC-04). Years are shared by every school, so only someone
+ * who manages every school changes them (PB-64); the others read them.
  * Every change is written to the audit log in the same transaction, with its reason when one is given.
  */
 @Service
@@ -39,18 +41,21 @@ public class AcademicYearService {
 
     static final String ENTITY_YEAR = "AnneeAcademique";
     static final String ENTITY_SEMESTER = "Semestre";
+    private static final String SHARED = "An academic year is shared by every school: it";
 
     private static final Pattern LABEL = Pattern.compile("^(\\d{4})-(\\d{4})$");
 
     private final AnneeAcademiqueRepository years;
     private final AuditService audit;
+    private final AdminScope scope;
     private final List<OpenDeliberationsCheck> deliberationChecks;
     private final Clock clock;
 
-    public AcademicYearService(AnneeAcademiqueRepository years, AuditService audit,
+    public AcademicYearService(AnneeAcademiqueRepository years, AuditService audit, AdminScope scope,
                                List<OpenDeliberationsCheck> deliberationChecks, Clock clock) {
         this.years = years;
         this.audit = audit;
+        this.scope = scope;
         this.deliberationChecks = deliberationChecks;
         this.clock = clock;
     }
@@ -77,6 +82,7 @@ public class AcademicYearService {
 
     @Transactional
     public AcademicYearResponse create(CreateAcademicYearRequest request) {
+        scope.assertManagesEverySchool(SHARED);
         String libelle = request.libelle().trim();
         checkYear(libelle, request.dateDebut(), request.dateFin());
         if (years.existsByLibelle(libelle)) {
@@ -92,6 +98,7 @@ public class AcademicYearService {
     /** Label, dates and, in the same request, the semesters. Only a planned or open year; a reason if it is open. */
     @Transactional
     public AcademicYearResponse update(Long id, UpdateAcademicYearRequest request) {
+        scope.assertManagesEverySchool(SHARED);
         AnneeAcademique annee = find(id);
         annee.verifierModifiable();
         String motif = reasonFor(annee, request.motif());
@@ -127,6 +134,7 @@ public class AcademicYearService {
     /** One semester: label and dates. Only in a planned or open year; a reason if the year is open. */
     @Transactional
     public AcademicYearResponse updateSemester(Long id, int rang, UpdateSemesterRequest request) {
+        scope.assertManagesEverySchool(SHARED);
         AnneeAcademique annee = find(id);
         annee.verifierModifiable();
         String motif = reasonFor(annee, request.motif());
@@ -143,6 +151,7 @@ public class AcademicYearService {
     /** Open, close or archive. A reason is required to close or archive. A year never goes back. */
     @Transactional
     public AcademicYearResponse changeStatus(Long id, ChangeYearStatusRequest request) {
+        scope.assertManagesEverySchool(SHARED);
         AnneeAcademique annee = find(id);
         String motif = blankToNull(request.motif());
         Map<String, Object> before = snapshot(annee);
