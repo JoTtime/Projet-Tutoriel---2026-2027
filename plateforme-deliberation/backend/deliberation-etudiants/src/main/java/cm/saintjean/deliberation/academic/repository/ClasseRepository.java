@@ -11,9 +11,10 @@ import org.springframework.data.repository.query.Param;
 
 public interface ClasseRepository extends JpaRepository<Classe, Long> {
 
-    boolean existsByLibelleIgnoreCase(String libelle);
+    /** A class name is unique within a school (V18), not across the platform. */
+    boolean existsByCycleEcoleIdAndLibelleIgnoreCase(Long ecoleId, String libelle);
 
-    boolean existsByLibelleIgnoreCaseAndIdNot(String libelle, Long id);
+    boolean existsByCycleEcoleIdAndLibelleIgnoreCaseAndIdNot(Long ecoleId, String libelle, Long id);
 
     @EntityGraph(attributePaths = {"cycle", "cycle.ecole", "filiere", "specialite", "specialite.filiere"})
     @Query("select c from Classe c where c.cycle.ecole.id in :schoolIds "

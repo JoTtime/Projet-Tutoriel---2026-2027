@@ -9,7 +9,8 @@ public record AcademicStructureResponse(
     List<ProgrammeOption> programmes,
     List<SpecialisationOption> specialisations,
     List<LevelOption> levels,
-    List<CohortResponse> cohorts
+    List<CohortResponse> cohorts,
+    List<CurriculumSemesterOption> semesters
 ) {
     public record SchoolOption(Long id, String code, String libelle) { }
 
@@ -22,6 +23,9 @@ public record AcademicStructureResponse(
 
     public record LevelOption(Long id, Long ecoleId, String ecoleCode, int numero, String libelle) { }
 
+    /** A semester of the curriculum: two per level, numbered S1 to S10 across the levels of the school. */
+    public record CurriculumSemesterOption(Long id, Long levelId, Long ecoleId, String ecoleCode, int levelNumber,
+                                           String levelLibelle, int rang, int numero, String libelle) { }
     public record CohortResponse(Long id, String libelle, String ecoleCode, Long cycleId, String cycleCode,
                                  String cycleLibelle, Long filiereId, String filiereLibelle,
                                  Long specialiteId, String specialiteLibelle, int niveau) { }

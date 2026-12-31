@@ -163,7 +163,7 @@ public class DevDataInitializer implements ApplicationRunner {
             JOIN cycle cy ON cy.ecole_id = e.id AND cy.code = c.cycle
             JOIN filiere f ON f.ecole_id = e.id AND f.libelle = c.filiere
             LEFT JOIN specialite sp ON sp.filiere_id = f.id AND sp.libelle = c.specialite
-            ON CONFLICT (libelle) DO NOTHING
+            ON CONFLICT DO NOTHING
             """);
         log.warn("DEV: Sample cohorts seeded for SJI and SJM. Never use this in production.");
     }

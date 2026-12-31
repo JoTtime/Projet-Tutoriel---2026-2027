@@ -49,6 +49,21 @@ export interface LevelOption {
   label: string;
 }
 
+/** A semester of the curriculum: two per level, numbered S1 to S10 across the levels of a school. */
+export interface CurriculumSemester {
+  id: number;
+  levelId: number;
+  schoolId: number;
+  schoolCode: string;
+  levelNumber: number;
+  levelLabel: string;
+  /** 1 or 2 inside its level. */
+  rank: number;
+  /** Number in the curriculum: S1 to S10. */
+  number: number;
+  label: string;
+}
+
 export interface AcademicStructure {
   schools: SchoolOption[];
   cycles: CycleOption[];
@@ -56,4 +71,5 @@ export interface AcademicStructure {
   specialisations: SpecialisationOption[];
   levels: LevelOption[];
   cohorts: CohortRecord[];
+  semesters: CurriculumSemester[];
 }

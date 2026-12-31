@@ -6,6 +6,8 @@ import { API_BASE_URL } from '../config/api.config';
 import {
   AcademicStructure,
   CohortRecord,
+  CurriculumSemester,
+  CycleOption,
   LevelOption,
   ProgrammeOption,
   SpecialisationOption
@@ -22,6 +24,10 @@ export interface CohortPayload {
 @Injectable({ providedIn: 'root', useFactory: () => inject(HttpAcademicStructureApi) })
 export abstract class AcademicStructureApi {
   abstract getStructure(schoolCode?: string): Observable<AcademicStructure>;
+  abstract createCycle(schoolId: number, code: string, label: string): Observable<CycleOption>;
+  abstract updateCycle(id: number, code: string, label: string): Observable<CycleOption>;
+  abstract deleteCycle(id: number): Observable<void>;
+  abstract updateCurriculumSemester(id: number, label: string): Observable<CurriculumSemester>;
   abstract createProgramme(schoolId: number, label: string): Observable<ProgrammeOption>;
   abstract updateProgramme(id: number, label: string): Observable<ProgrammeOption>;
   abstract deleteProgramme(id: number): Observable<void>;
@@ -36,9 +42,29 @@ export abstract class AcademicStructureApi {
   abstract deleteCohort(id: number): Observable<void>;
 }
 
+interface BackendCycle {
+  id: number;
+  ecoleId: number;
+  ecoleCode: string;
+  code: string;
+  libelle: string;
+}
+
+interface BackendSemester {
+  id: number;
+  levelId: number;
+  ecoleId: number;
+  ecoleCode: string;
+  levelNumber: number;
+  levelLibelle: string;
+  rang: number;
+  numero: number;
+  libelle: string;
+}
+
 interface BackendStructure {
   schools: { id: number; code: string; libelle: string }[];
-  cycles: { id: number; ecoleId: number; ecoleCode: string; code: string; libelle: string }[];
+  cycles: BackendCycle[];
   programmes: { id: number; ecoleId: number; ecoleCode: string; libelle: string }[];
   specialisations: { id: number; filiereId: number; filiereLibelle: string; ecoleCode: string; libelle: string }[];
   levels: { id: number; ecoleId: number; ecoleCode: string; numero: number; libelle: string }[];
@@ -55,6 +81,7 @@ interface BackendStructure {
     specialiteLibelle: string | null;
     niveau: number;
   }[];
+  semesters?: BackendSemester[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -70,19 +97,36 @@ export class HttpAcademicStructureApi extends AcademicStructureApi {
     return this.http.get<BackendStructure>(this.url, { params }).pipe(
       map((res) => ({
         schools: res.schools.map((s) => ({ id: s.id, code: s.code, label: s.libelle })),
-        cycles: res.cycles.map((c) => ({
-          id: c.id,
-          schoolId: c.ecoleId,
-          schoolCode: c.ecoleCode,
-          code: c.code,
-          label: c.libelle
-        })),
+        cycles: res.cycles.map(toCycle),
         programmes: res.programmes.map(toProgramme),
         specialisations: res.specialisations.map(toSpecialisation),
         levels: (res.levels ?? []).map(toLevel),
-        cohorts: res.cohorts.map(toCohort)
+        cohorts: res.cohorts.map(toCohort),
+        semesters: (res.semesters ?? []).map(toSemester)
       }))
     );
+  }
+
+  createCycle(schoolId: number, code: string, label: string): Observable<CycleOption> {
+    return this.http
+      .post<BackendCycle>(`${this.url}/cycles`, { ecoleId: schoolId, code: code.trim(), libelle: label.trim() })
+      .pipe(map(toCycle));
+  }
+
+  updateCycle(id: number, code: string, label: string): Observable<CycleOption> {
+    return this.http
+      .put<BackendCycle>(`${this.url}/cycles/${id}`, { code: code.trim(), libelle: label.trim() })
+      .pipe(map(toCycle));
+  }
+
+  deleteCycle(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.url}/cycles/${id}`);
+  }
+
+  updateCurriculumSemester(id: number, label: string): Observable<CurriculumSemester> {
+    return this.http
+      .put<BackendSemester>(`${this.url}/curriculum-semesters/${id}`, { libelle: label.trim() })
+      .pipe(map(toSemester));
   }
 
   createProgramme(schoolId: number, label: string): Observable<ProgrammeOption> {
@@ -175,6 +219,24 @@ function toCohortBody(payload: CohortPayload) {
     filiereId: payload.programmeId,
     specialiteId: payload.specialisationId,
     niveau: payload.level
+  };
+}
+
+function toCycle(c: BackendCycle): CycleOption {
+  return { id: c.id, schoolId: c.ecoleId, schoolCode: c.ecoleCode, code: c.code, label: c.libelle };
+}
+
+function toSemester(s: BackendSemester): CurriculumSemester {
+  return {
+    id: s.id,
+    levelId: s.levelId,
+    schoolId: s.ecoleId,
+    schoolCode: s.ecoleCode,
+    levelNumber: s.levelNumber,
+    levelLabel: s.levelLibelle,
+    rank: s.rang,
+    number: s.numero,
+    label: s.libelle
   };
 }
 

@@ -74,8 +74,41 @@
     <p class="sec-foot"><span class="aud"><app-icon name="hist" />{{ 'struct.audited' | t }}</span></p>
   </section>
 
+  <!-- Cycles -->
+  <section class="sec-card rise" style="--i: 2">
+    <div class="sec-head">
+      <div>
+        <h2>{{ 'struct.cyclesTitle' | t }}</h2>
+        <p>{{ 'struct.cyclesLead' | t }}</p>
+      </div>
+      <button type="button" class="btn sm" [disabled]="!activeSchool()" (click)="openCreateCycle()">
+        <app-icon name="plus" />{{ 'struct.add' | t }}
+      </button>
+    </div>
+    @if (cycles().length === 0) {
+      <p class="state">{{ 'struct.cyclesEmpty' | t }}</p>
+    } @else {
+      <ul class="item-list">
+        @for (c of cycles(); track c.id) {
+          <li>
+            <div>
+              <strong>{{ cycleDisplay(c) }}</strong>
+              <small>{{ c.code }}</small>
+            </div>
+            <span class="row-acts">
+              <button type="button" class="btn sm" (click)="openEditCycle(c)">{{ 'struct.edit' | t }}</button>
+              <button type="button" class="btn sm danger" (click)="askDelete('cycle', c.id, cycleDisplay(c))">
+                {{ 'struct.delete' | t }}
+              </button>
+            </span>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
   <!-- Programmes, Specialisations & Levels -->
-  <section class="grid-3 rise" style="--i: 2">
+  <section class="grid-3 rise" style="--i: 3">
     <div class="sec-card">
       <div class="sec-head">
         <div>
@@ -169,6 +202,90 @@
       }
     </div>
   </section>
+
+  <!-- Curriculum semesters (S1 to S10) -->
+  <section class="sec-card rise" style="--i: 4">
+    <div class="sec-head">
+      <div>
+        <h2>{{ 'struct.semestersTitle' | t }}</h2>
+        <p>{{ 'struct.semestersLead' | t }}</p>
+      </div>
+      <span class="tag blue">{{ semesters().length }}</span>
+    </div>
+    @if (semesters().length === 0) {
+      <p class="state">{{ 'struct.semestersEmpty' | t }}</p>
+    } @else {
+      <div class="sem-grid">
+        @for (g of semesterGroups(); track g.levelId) {
+          <article class="sem-card">
+            <header class="sem-head">
+              <h3>{{ g.levelLabel }}</h3>
+              <span class="sem-range">S{{ g.items[0].number }}@if (g.items.length > 1) { - S{{ g.items[g.items.length - 1].number }} }</span>
+            </header>
+            <ul class="sem-list">
+              @for (s of g.items; track s.id) {
+                <li>
+                  <span class="sem-badge" aria-hidden="true">S{{ s.number }}</span>
+                  <div class="sem-text">
+                    <strong>{{ s.label }}</strong>
+                    <small>{{ 'struct.sem.rank' | t: { r: s.rank } }}</small>
+                  </div>
+                  <button type="button" class="btn sm" (click)="openEditSemester(s)">{{ 'struct.edit' | t }}</button>
+                </li>
+              }
+            </ul>
+          </article>
+        }
+      </div>
+    }
+  </section>
+}
+
+<!-- Create / Edit Cycle dialog -->
+@if (dialog() === 'cycle') {
+  <div class="mo" appPortal (mousedown)="$event.target === $event.currentTarget ? closeDialog() : null">
+    <form class="dg" role="dialog" aria-modal="true" aria-labelledby="cyc-title" (ngSubmit)="submitCycle()">
+      <h2 id="cyc-title">{{ (editingId() == null ? 'struct.newCycle' : 'struct.editCycle') | t }}</h2>
+      <p class="hint">{{ activeSchool()?.code }} - {{ activeSchool()?.label }}</p>
+      @if (formError()) { <p class="err" role="alert">{{ formError() }}</p> }
+      <div class="r2">
+        <div class="f">
+          <label for="cyc-code">{{ 'struct.form.cycleCode' | t }}</label>
+          <input id="cyc-code" name="cycleCode" type="text" maxlength="20" placeholder="LICENCE" [ngModel]="cycleCode()" (ngModelChange)="cycleCode.set($event)" required />
+        </div>
+        <div class="f">
+          <label for="cyc-label">{{ 'struct.form.label' | t }}</label>
+          <input id="cyc-label" name="cycleLabel" type="text" maxlength="100" [ngModel]="cycleLabel()" (ngModelChange)="cycleLabel.set($event)" required />
+        </div>
+      </div>
+      <p class="hint">{{ 'struct.form.cycleCodeHint' | t }}</p>
+      <div class="bs">
+        <button type="button" class="btn" (click)="closeDialog()">{{ 'common.cancel' | t }}</button>
+        <button type="submit" class="btn p" [disabled]="saving()">
+          {{ (editingId() == null ? 'struct.create' : 'struct.save') | t }}
+        </button>
+      </div>
+    </form>
+  </div>
+}
+
+<!-- Rename curriculum semester dialog -->
+@if (dialog() === 'semester') {
+  <div class="mo" appPortal (mousedown)="$event.target === $event.currentTarget ? closeDialog() : null">
+    <form class="dg" role="dialog" aria-modal="true" aria-labelledby="sem-title" (ngSubmit)="submitSemester()">
+      <h2 id="sem-title">{{ 'struct.editSemester' | t: { n: semesterNumber() } }}</h2>
+      <p class="hint">{{ activeSchool()?.code }} - {{ activeSchool()?.label }}</p>
+      @if (formError()) { <p class="err" role="alert">{{ formError() }}</p> }
+      <div class="f">
+        <label for="sem-label">{{ 'struct.form.label' | t }}</label>
+        <input id="sem-label" name="semesterLabel" type="text" maxlength="50" [ngModel]="semesterLabel()" (ngModelChange)="semesterLabel.set($event)" required />
+      </div>
+      <div class="bs">
+        <button type="button" class="btn" (click)="closeDialog()">{{ 'common.cancel' | t }}</button>
+        <button type="submit" class="btn p" [disabled]="saving()">{{ 'struct.save' | t }}</button>
+      </div>
+    </form>
+  </div>
 }
 
 <!-- Create / Edit Programme dialog -->

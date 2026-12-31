@@ -2,13 +2,18 @@ package cm.saintjean.deliberation.academic.controller;
 
 import cm.saintjean.deliberation.academic.dto.AcademicStructureResponse;
 import cm.saintjean.deliberation.academic.dto.AcademicStructureResponse.CohortResponse;
+import cm.saintjean.deliberation.academic.dto.AcademicStructureResponse.CurriculumSemesterOption;
+import cm.saintjean.deliberation.academic.dto.AcademicStructureResponse.CycleOption;
 import cm.saintjean.deliberation.academic.dto.AcademicStructureResponse.LevelOption;
 import cm.saintjean.deliberation.academic.dto.AcademicStructureResponse.ProgrammeOption;
 import cm.saintjean.deliberation.academic.dto.AcademicStructureResponse.SpecialisationOption;
 import cm.saintjean.deliberation.academic.dto.CreateCohortRequest;
+import cm.saintjean.deliberation.academic.dto.CreateCycleRequest;
 import cm.saintjean.deliberation.academic.dto.CreateLevelRequest;
 import cm.saintjean.deliberation.academic.dto.CreateProgrammeRequest;
 import cm.saintjean.deliberation.academic.dto.CreateSpecialisationRequest;
+import cm.saintjean.deliberation.academic.dto.UpdateCurriculumSemesterRequest;
+import cm.saintjean.deliberation.academic.dto.UpdateCycleRequest;
 import cm.saintjean.deliberation.academic.dto.UpdateLevelRequest;
 import cm.saintjean.deliberation.academic.dto.UpdateProgrammeRequest;
 import cm.saintjean.deliberation.academic.service.AcademicStructureService;
@@ -29,7 +34,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Admin CRUD for academic structure and cohorts (PB-11 slice, multi-tenant scoped to caller's schools).
+ * Admin CRUD for cycles, programmes, levels, curriculum semesters and cohorts (PB-11 slice, multi-tenant scoped to
+ * the caller's schools).
  */
 @RestController
 @RequestMapping("/api/v1/academic-structure")
@@ -49,6 +55,31 @@ public class AcademicStructureController {
     @PreAuthorize(MANAGE)
     public AcademicStructureResponse getStructure(@RequestParam(required = false) String ecoleCode) {
         return service.getStructure(ecoleCode);
+    }
+
+    // ---- Cycles
+
+    @Operation(summary = "Create a cycle (for example LICENCE, MASTER, INGENIEUR) inside one of the caller's schools")
+    @PostMapping("/cycles")
+    @PreAuthorize(MANAGE)
+    public ResponseEntity<CycleOption> createCycle(@Valid @RequestBody CreateCycleRequest request) {
+        CycleOption created = service.createCycle(request);
+        return ResponseEntity.created(URI.create("/api/v1/academic-structure/cycles/" + created.id())).body(created);
+    }
+
+    @Operation(summary = "Change the code and label of a cycle of the caller's school")
+    @PutMapping("/cycles/{id}")
+    @PreAuthorize(MANAGE)
+    public CycleOption updateCycle(@PathVariable Long id, @Valid @RequestBody UpdateCycleRequest request) {
+        return service.updateCycle(id, request);
+    }
+
+    @Operation(summary = "Delete an unused cycle of the caller's school")
+    @DeleteMapping("/cycles/{id}")
+    @PreAuthorize(MANAGE)
+    public ResponseEntity<Void> deleteCycle(@PathVariable Long id) {
+        service.deleteCycle(id);
+        return ResponseEntity.noContent().build();
     }
 
     // ---- Programmes
@@ -127,6 +158,16 @@ public class AcademicStructureController {
     public ResponseEntity<Void> deleteLevel(@PathVariable Long id) {
         service.deleteLevel(id);
         return ResponseEntity.noContent().build();
+    }
+
+    // ---- Curriculum semesters (S1 to S10, two per level)
+
+    @Operation(summary = "Rename a curriculum semester of the caller's school")
+    @PutMapping("/curriculum-semesters/{id}")
+    @PreAuthorize(MANAGE)
+    public CurriculumSemesterOption updateCurriculumSemester(@PathVariable Long id,
+                                                             @Valid @RequestBody UpdateCurriculumSemesterRequest request) {
+        return service.updateCurriculumSemester(id, request);
     }
 
     // ---- Cohorts (classes)

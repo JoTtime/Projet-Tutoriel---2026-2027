@@ -2,15 +2,19 @@ package cm.saintjean.deliberation.academic.service;
 
 import cm.saintjean.deliberation.academic.dto.AcademicStructureResponse;
 import cm.saintjean.deliberation.academic.dto.AcademicStructureResponse.CohortResponse;
+import cm.saintjean.deliberation.academic.dto.AcademicStructureResponse.CurriculumSemesterOption;
 import cm.saintjean.deliberation.academic.dto.AcademicStructureResponse.CycleOption;
 import cm.saintjean.deliberation.academic.dto.AcademicStructureResponse.LevelOption;
 import cm.saintjean.deliberation.academic.dto.AcademicStructureResponse.ProgrammeOption;
 import cm.saintjean.deliberation.academic.dto.AcademicStructureResponse.SchoolOption;
 import cm.saintjean.deliberation.academic.dto.AcademicStructureResponse.SpecialisationOption;
 import cm.saintjean.deliberation.academic.dto.CreateCohortRequest;
+import cm.saintjean.deliberation.academic.dto.CreateCycleRequest;
 import cm.saintjean.deliberation.academic.dto.CreateLevelRequest;
 import cm.saintjean.deliberation.academic.dto.CreateProgrammeRequest;
 import cm.saintjean.deliberation.academic.dto.CreateSpecialisationRequest;
+import cm.saintjean.deliberation.academic.dto.UpdateCurriculumSemesterRequest;
+import cm.saintjean.deliberation.academic.dto.UpdateCycleRequest;
 import cm.saintjean.deliberation.academic.dto.UpdateLevelRequest;
 import cm.saintjean.deliberation.academic.dto.UpdateProgrammeRequest;
 import cm.saintjean.deliberation.academic.entity.Classe;
@@ -18,12 +22,14 @@ import cm.saintjean.deliberation.academic.entity.Cycle;
 import cm.saintjean.deliberation.academic.entity.Ecole;
 import cm.saintjean.deliberation.academic.entity.Filiere;
 import cm.saintjean.deliberation.academic.entity.Niveau;
+import cm.saintjean.deliberation.academic.entity.SemestreCursus;
 import cm.saintjean.deliberation.academic.entity.Specialite;
 import cm.saintjean.deliberation.academic.repository.ClasseRepository;
 import cm.saintjean.deliberation.academic.repository.CycleRepository;
 import cm.saintjean.deliberation.academic.repository.EcoleRepository;
 import cm.saintjean.deliberation.academic.repository.FiliereRepository;
 import cm.saintjean.deliberation.academic.repository.NiveauRepository;
+import cm.saintjean.deliberation.academic.repository.SemestreCursusRepository;
 import cm.saintjean.deliberation.academic.repository.SpecialiteRepository;
 import cm.saintjean.deliberation.audit.service.AuditService;
 import cm.saintjean.deliberation.exception.BusinessException;
@@ -33,6 +39,7 @@ import cm.saintjean.deliberation.identity.service.AdminScope;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -41,13 +48,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * School-scoped CRUD for programmes (filières), specialisations and cohorts (classes) (PB-11 slice).
+ * School-scoped CRUD for cycles, programmes (filières), specialisations, levels, their curriculum semesters
+ * (S1 to S10) and cohorts (classes) (PB-11 slice).
  * Every read and write is restricted to the authenticated user's affiliated schools (multi-tenant isolation),
  * and every mutation is recorded in the append-only audit log with {@code ecole_id}.
  */
 @Service
 public class AcademicStructureService {
 
+    static final String ENTITY_CYCLE = "Cycle";
+    static final String ENTITY_CURRICULUM_SEMESTER = "SemestreCursus";
     static final String ENTITY_PROGRAMME = "Filiere";
     static final String ENTITY_SPECIALISATION = "Specialite";
     static final String ENTITY_LEVEL = "Niveau";
@@ -59,6 +69,7 @@ public class AcademicStructureService {
     private final SpecialiteRepository specialisations;
     private final NiveauRepository levels;
     private final ClasseRepository cohorts;
+    private final SemestreCursusRepository semesters;
     private final AdminScope scope;
     private final AuditService audit;
     private final JdbcTemplate jdbc;
@@ -71,7 +82,8 @@ public class AcademicStructureService {
                                     ClasseRepository cohorts,
                                     AdminScope scope,
                                     AuditService audit,
-                                    JdbcTemplate jdbc) {
+                                    JdbcTemplate jdbc,
+                                    SemestreCursusRepository semesters) {
         this.schools = schools;
         this.cycles = cycles;
         this.programmes = programmes;
@@ -81,6 +93,7 @@ public class AcademicStructureService {
         this.scope = scope;
         this.audit = audit;
         this.jdbc = jdbc;
+        this.semesters = semesters;
     }
 
     /**
@@ -104,7 +117,8 @@ public class AcademicStructureService {
         }
         Set<Long> schoolIds = targetSchools.stream().map(Ecole::getId).collect(Collectors.toSet());
         if (schoolIds.isEmpty()) {
-            return new AcademicStructureResponse(List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+            return new AcademicStructureResponse(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                List.of());
         }
         List<SchoolOption> schoolOptions = targetSchools.stream()
             .sorted(Comparator.comparing(Ecole::getCode))
@@ -126,8 +140,67 @@ public class AcademicStructureService {
         List<CohortResponse> cohortResponses = cohorts.findBySchoolIds(schoolIds).stream()
             .map(AcademicStructureService::toCohort)
             .toList();
+        List<CurriculumSemesterOption> semesterOptions = semesters.findBySchoolIds(schoolIds).stream()
+            .map(AcademicStructureService::toSemester)
+            .toList();
         return new AcademicStructureResponse(schoolOptions, cycleOptions, programmeOptions,
-            specialisationOptions, levelOptions, cohortResponses);
+            specialisationOptions, levelOptions, cohortResponses, semesterOptions);
+    }
+
+    // ------------------------------------------------------------------ Cycles
+
+    @Transactional
+    public CycleOption createCycle(CreateCycleRequest request) {
+        Ecole school = schools.findById(request.ecoleId())
+            .orElseThrow(() -> new NotFoundException("School " + request.ecoleId() + " not found"));
+        assertSchoolAccess(school, "School", request.ecoleId());
+        String code = normalizeCycleCode(request.code());
+        String label = request.libelle().trim();
+        if (cycles.existsByEcoleIdAndCodeIgnoreCase(school.getId(), code)) {
+            throw new ConflictException("Cycle code '" + code + "' already exists in " + school.getCode());
+        }
+        if (cycles.existsByEcoleIdAndLibelleIgnoreCase(school.getId(), label)) {
+            throw new ConflictException("Cycle '" + label + "' already exists in " + school.getCode());
+        }
+        Cycle saved = cycles.save(new Cycle(school, code, label));
+        audit.logInSchool(school.getId(), ENTITY_CYCLE, saved.getId(), "CREATE", null, cycleSnapshot(saved), null);
+        return toCycle(saved);
+    }
+
+    @Transactional
+    public CycleOption updateCycle(Long id, UpdateCycleRequest request) {
+        Cycle cycle = findAccessibleCycle(id);
+        Ecole school = cycle.getEcole();
+        String code = normalizeCycleCode(request.code());
+        String label = request.libelle().trim();
+        if (!code.equalsIgnoreCase(cycle.getCode()) && hasCycleReferences(id)) {
+            throw new ConflictException("Cycle '" + cycle.getLibelle()
+                + "' is used by cohorts, deliberations or progression rules; its code cannot be changed");
+        }
+        if (cycles.existsByEcoleIdAndCodeIgnoreCaseAndIdNot(school.getId(), code, id)) {
+            throw new ConflictException("Cycle code '" + code + "' already exists in " + school.getCode());
+        }
+        if (cycles.existsByEcoleIdAndLibelleIgnoreCaseAndIdNot(school.getId(), label, id)) {
+            throw new ConflictException("Cycle '" + label + "' already exists in " + school.getCode());
+        }
+        Map<String, Object> before = cycleSnapshot(cycle);
+        cycle.update(code, label);
+        Cycle saved = cycles.save(cycle);
+        audit.logInSchool(school.getId(), ENTITY_CYCLE, saved.getId(), "UPDATE", before, cycleSnapshot(saved), null);
+        return toCycle(saved);
+    }
+
+    @Transactional
+    public void deleteCycle(Long id) {
+        Cycle cycle = findAccessibleCycle(id);
+        Ecole school = cycle.getEcole();
+        if (hasCycleReferences(id)) {
+            throw new ConflictException("Cycle '" + cycle.getLibelle()
+                + "' is used by cohorts, deliberations or progression rules and cannot be deleted");
+        }
+        Map<String, Object> before = cycleSnapshot(cycle);
+        cycles.delete(cycle);
+        audit.logInSchool(school.getId(), ENTITY_CYCLE, id, "DELETE", before, null, null);
     }
 
     // ------------------------------------------------------------------ Programmes
@@ -256,6 +329,10 @@ public class AcademicStructureService {
             throw new ConflictException("Level '" + label + "' already exists in " + school.getCode());
         }
         Niveau saved = levels.save(new Niveau(school, num, label));
+        // every level has its two curriculum semesters from the start (S1/S2 for level 1, S3/S4 for level 2...)
+        semesters.saveAll(List.of(
+            new SemestreCursus(saved, 1, SemestreCursus.defaultLabel(num, 1)),
+            new SemestreCursus(saved, 2, SemestreCursus.defaultLabel(num, 2))));
         audit.logInSchool(school.getId(), ENTITY_LEVEL, saved.getId(), "CREATE", null,
             Map.of("ecole", school.getCode(), "numero", (int) saved.getNumero(), "libelle", saved.getLibelle()), null);
         return toLevel(saved);
@@ -279,8 +356,12 @@ public class AcademicStructureService {
         }
         Map<String, Object> before = Map.of("ecole", school.getCode(),
             "numero", (int) level.getNumero(), "libelle", level.getLibelle());
+        short oldNumber = level.getNumero();
         level.update(num, label);
         Niveau saved = levels.save(level);
+        if (num != oldNumber) {
+            relabelDefaultSemesters(id, oldNumber, num);
+        }
         audit.logInSchool(school.getId(), ENTITY_LEVEL, saved.getId(), "UPDATE", before,
             Map.of("ecole", school.getCode(), "numero", (int) saved.getNumero(), "libelle", saved.getLibelle()), null);
         return toLevel(saved);
@@ -296,8 +377,30 @@ public class AcademicStructureService {
         }
         Map<String, Object> before = Map.of("ecole", school.getCode(),
             "numero", (int) level.getNumero(), "libelle", level.getLibelle());
+        semesters.deleteByNiveauId(id);
         levels.delete(level);
         audit.logInSchool(school.getId(), ENTITY_LEVEL, id, "DELETE", before, null, null);
+    }
+
+    // ------------------------------------------------------------------ Curriculum semesters (S1 to S10)
+
+    /** Renames a curriculum semester. They are created and removed together with their level. */
+    @Transactional
+    public CurriculumSemesterOption updateCurriculumSemester(Long id, UpdateCurriculumSemesterRequest request) {
+        SemestreCursus semester = semesters.findById(id)
+            .orElseThrow(() -> new NotFoundException("Semester " + id + " not found"));
+        Ecole school = semester.getNiveau().getEcole();
+        assertSchoolAccess(school, "Semester", id);
+        String label = request.libelle().trim();
+        if (semesters.existsByNiveauEcoleIdAndLibelleIgnoreCaseAndIdNot(school.getId(), label, id)) {
+            throw new ConflictException("Semester '" + label + "' already exists in " + school.getCode());
+        }
+        Map<String, Object> before = semesterSnapshot(semester);
+        semester.rename(label);
+        SemestreCursus saved = semesters.save(semester);
+        audit.logInSchool(school.getId(), ENTITY_CURRICULUM_SEMESTER, id, "UPDATE", before,
+            semesterSnapshot(saved), null);
+        return toSemester(saved);
     }
 
     // ------------------------------------------------------------------ Cohorts (classes)
@@ -314,8 +417,8 @@ public class AcademicStructureService {
         assertLevelConfigured(school, (short) request.niveau());
         Specialite specialisation = resolveSpecialisation(request.specialiteId(), programme);
         String label = request.libelle().trim();
-        if (cohorts.existsByLibelleIgnoreCase(label)) {
-            throw new ConflictException("Cohort '" + label + "' already exists");
+        if (cohorts.existsByCycleEcoleIdAndLibelleIgnoreCase(school.getId(), label)) {
+            throw new ConflictException("Cohort '" + label + "' already exists in " + school.getCode());
         }
         Classe saved = cohorts.save(new Classe(label, cycle, programme, specialisation, (short) request.niveau()));
         audit.logInSchool(school.getId(), ENTITY_COHORT, saved.getId(), "CREATE", null,
@@ -340,8 +443,8 @@ public class AcademicStructureService {
         assertLevelConfigured(school, (short) request.niveau());
         Specialite specialisation = resolveSpecialisation(request.specialiteId(), programme);
         String label = request.libelle().trim();
-        if (cohorts.existsByLibelleIgnoreCaseAndIdNot(label, id)) {
-            throw new ConflictException("Cohort '" + label + "' already exists");
+        if (cohorts.existsByCycleEcoleIdAndLibelleIgnoreCaseAndIdNot(school.getId(), label, id)) {
+            throw new ConflictException("Cohort '" + label + "' already exists in " + school.getCode());
         }
         Map<String, Object> before = cohortSnapshot(cohort);
         cohort.update(label, cycle, programme, specialisation, (short) request.niveau());
@@ -416,6 +519,46 @@ public class AcademicStructureService {
                 + "WHERE cy.ecole_id = ? AND r.niveau_depart = ?",
             Long.class, schoolId, (int) numero);
         return ruleCount != null && ruleCount > 0;
+    }
+
+    private boolean hasCycleReferences(Long cycleId) {
+        return hasReferences("SELECT count(*) FROM classe WHERE cycle_id = ?", cycleId)
+            || hasReferences("SELECT count(*) FROM deliberation WHERE cycle_id = ?", cycleId)
+            || hasReferences("SELECT count(*) FROM regle_passage WHERE cycle_id = ?", cycleId);
+    }
+
+    private static String normalizeCycleCode(String code) {
+        return code.trim().toUpperCase(Locale.ROOT);
+    }
+
+    /** After a level number change, semesters still carrying their automatic label follow the new number. */
+    private void relabelDefaultSemesters(Long levelId, int oldNumber, int newNumber) {
+        for (SemestreCursus semester : semesters.findByNiveauIdOrderByRang(levelId)) {
+            if (semester.getLibelle().equals(SemestreCursus.defaultLabel(oldNumber, semester.getRang()))) {
+                semester.rename(SemestreCursus.defaultLabel(newNumber, semester.getRang()));
+                semesters.save(semester);
+            }
+        }
+    }
+
+    private static CycleOption toCycle(Cycle c) {
+        return new CycleOption(c.getId(), c.getEcole().getId(), c.getEcole().getCode(), c.getCode(), c.getLibelle());
+    }
+
+    private static Map<String, Object> cycleSnapshot(Cycle c) {
+        return Map.of("ecole", c.getEcole().getCode(), "code", c.getCode(), "libelle", c.getLibelle());
+    }
+
+    private static CurriculumSemesterOption toSemester(SemestreCursus s) {
+        Niveau level = s.getNiveau();
+        return new CurriculumSemesterOption(s.getId(), level.getId(), level.getEcole().getId(),
+            level.getEcole().getCode(), level.getNumero(), level.getLibelle(), s.getRang(),
+            s.curriculumNumber(), s.getLibelle());
+    }
+
+    private static Map<String, Object> semesterSnapshot(SemestreCursus s) {
+        return Map.of("ecole", s.getNiveau().getEcole().getCode(), "niveau", (int) s.getNiveau().getNumero(),
+            "numero", s.curriculumNumber(), "libelle", s.getLibelle());
     }
 
     private static LevelOption toLevel(Niveau n) {
