@@ -213,18 +213,48 @@ export class AuditDashboardComponent {
   readonly chart = computed(() => {
     const d = this.data();
     if (!d || d.perDay.length === 0) {
-      return { line: '', area: '', max: 10, n: 1, spark: '', sparkArea: '' };
+      return {
+        line: '',
+        area: '',
+        max: 10,
+        mid: 5,
+        n: 1,
+        spark: '',
+        sparkArea: '',
+        peakCount: 0,
+        peakIndex: -1,
+        activeDays: 0,
+        last7: 0
+      };
     }
     const max = Math.max(10, Math.ceil(Math.max(...d.perDay) / 10) * 10);
     const n = d.perDay.length;
-    const pts = d.perDay.map((v, i) => [i + 0.5, 100 - (v / max) * 92] as const);
+    const pts = d.perDay.map((v, i) => [i + 0.5, 100 - (v / max) * 90] as const);
+    let peakCount = 0;
+    let peakIndex = -1;
+    let activeDays = 0;
+    d.perDay.forEach((v, i) => {
+      if (v > 0) {
+        activeDays++;
+      }
+      if (v > peakCount) {
+        peakCount = v;
+        peakIndex = i;
+      }
+    });
+    const last7 = d.perDay.slice(-7).reduce((sum, v) => sum + v, 0);
     return {
       max,
+      mid: Math.round(max / 2),
       n,
       line: smoothPath(pts),
       area: smoothPath(pts, true, 100),
       spark: smoothPath(pts),
-      sparkArea: smoothPath(pts, true, 100)
+      sparkArea: smoothPath(pts, true, 100),
+      peakCount,
+      peakIndex,
+      activeDays,
+      last7
     };
   });
 

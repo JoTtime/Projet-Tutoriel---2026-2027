@@ -95,6 +95,8 @@
   "audit.dash.parameters": "Parameter changes",
   "audit.dash.parametersText": "{count} deliberations closed in the period.",
   "audit.dash.perDay": "Events per day",
+  "audit.dash.peakDay": "Peak day",
+  "audit.dash.activeDays": "Active days",
   "audit.dash.period": "Last 30 days · read only",
   "audit.dash.sensitive": "Recent sensitive events",
   "audit.dash.sensitiveLead": "Security alerts, deletions, deactivations and key changes.",

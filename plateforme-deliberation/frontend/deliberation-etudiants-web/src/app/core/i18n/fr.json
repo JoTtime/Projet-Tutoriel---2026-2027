@@ -95,6 +95,8 @@
   "audit.dash.parameters": "Paramètres modifiés",
   "audit.dash.parametersText": "{count} délibérations clôturées sur la période.",
   "audit.dash.perDay": "Événements par jour",
+  "audit.dash.peakDay": "Jour le plus actif",
+  "audit.dash.activeDays": "Jours actifs",
   "audit.dash.period": "30 derniers jours · lecture seule",
   "audit.dash.sensitive": "Événements sensibles récents",
   "audit.dash.sensitiveLead": "Alertes sécurité, suppressions, désactivations et changements clés.",

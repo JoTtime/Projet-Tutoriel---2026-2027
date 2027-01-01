@@ -71,14 +71,31 @@ export class HttpRoleDashboardApi extends RoleDashboardApi {
         markCorrections: s.securityViolations,
         parameterChanges: s.last7Days,
         closedDeliberations: s.activeActors,
-        sensitive: s.recentSensitive.map((e) => ({
-          at: e.date,
-          actor: e.actor ?? e.actorLogin ?? 'System',
-          action: `audit.act.${e.action}`,
-          object: e.entityId != null ? `${e.entity} #${e.entityId}` : e.entity,
-          reason: e.reason ?? undefined,
-          sensitive: e.sensitive
-        }))
+        sensitive: s.recentSensitive.map((e) => {
+          const snap = e.after ?? e.before;
+          const hint =
+            (typeof snap?.['operation'] === 'string' && snap['operation']) ||
+            (typeof snap?.['libelle'] === 'string' && snap['libelle']) ||
+            (typeof snap?.['code'] === 'string' && snap['code']) ||
+            (typeof snap?.['email'] === 'string' && snap['email']) ||
+            (typeof snap?.['login'] === 'string' && snap['login']) ||
+            '';
+          const object = hint
+            ? `${e.entity} · ${hint}`
+            : e.entity === 'Utilisateur' && e.actor
+              ? e.actor
+              : e.entityId != null
+                ? `${e.entity} #${e.entityId}`
+                : e.entity;
+          return {
+            at: e.date,
+            actor: e.actor ?? e.actorLogin ?? 'System',
+            action: `audit.act.${e.action}`,
+            object,
+            reason: e.reason ?? undefined,
+            sensitive: e.sensitive
+          };
+        })
       }))
     );
   }
