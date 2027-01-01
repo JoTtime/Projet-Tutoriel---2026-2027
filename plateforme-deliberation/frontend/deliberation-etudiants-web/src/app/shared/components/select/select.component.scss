@@ -3,6 +3,17 @@
   position: relative;
 }
 
+:host(.compact) .trg {
+  min-height: 36px;
+  padding: 0 11px;
+  border-radius: 99px;
+  font-size: 12.5px;
+
+  input {
+    height: 34px;
+  }
+}
+
 .trg {
   width: 100%;
   min-height: 42px;
@@ -29,13 +40,13 @@
   &.open {
     outline: none;
     border-color: var(--blue);
-    box-shadow: 0 0 0 3px var(--blue-soft);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 16%, transparent);
   }
 
   &:disabled {
     cursor: not-allowed;
-    opacity: 0.65;
-    background: var(--blue-soft);
+    opacity: 0.6;
+    background: var(--surface-2);
   }
 
   &.empty .none {
@@ -49,8 +60,8 @@
 
   /* searchable: the field itself is where the person types */
   &.off {
-    opacity: 0.65;
-    background: var(--blue-soft);
+    opacity: 0.6;
+    background: var(--surface-2);
   }
 
   input {
@@ -149,11 +160,39 @@ li {
   color: var(--text);
 
   &.act {
-    background: var(--blue-soft);
+    background: var(--surface-2);
   }
 
-  &.sel b {
-    color: var(--blue-text);
+  &.sel {
+    background: var(--blue);
+    color: #fff;
+
+    b,
+    small,
+    .ck {
+      color: #fff;
+    }
+
+    .bd {
+      background: rgba(255, 255, 255, 0.2);
+      color: #fff;
+    }
+  }
+
+  &.dis {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  &.cap-hint {
+    padding: 5px 10px 7px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--line-soft);
+    border-radius: 0;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: default;
   }
 
   &.nores {

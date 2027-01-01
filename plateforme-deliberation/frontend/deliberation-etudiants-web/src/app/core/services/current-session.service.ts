@@ -8,6 +8,8 @@ import { SchoolContextService } from './school-context.service';
 import { SelectedYearService } from './selected-year.service';
 
 const STORAGE_PREFIX = 'delibero.session.';
+const RECENT_PREFIX = 'delibero.session.recent.';
+const MAX_RECENT = 5;
 
 /**
  * Real deliberation sessions for the active school and selected academic year (PB-64).
@@ -22,6 +24,7 @@ export class CurrentSessionService {
 
   private readonly allForYear = signal<DeliberationSession[]>([]);
   private readonly chosenId = signal<number | null>(null);
+  private readonly recentIds = signal<number[]>([]);
   private lastLoadedYearId: number | null = null;
   readonly loading = signal(false);
 
@@ -49,6 +52,33 @@ export class CurrentSessionService {
     );
   });
 
+  /** Up to 5 recently used sessions for the active school & year (padded from the list if fewer than 5). */
+  readonly recentSessions = computed<DeliberationSession[]>(() => {
+    const list = this.sessions();
+    if (list.length <= MAX_RECENT) {
+      return list;
+    }
+    const picked: DeliberationSession[] = [];
+    for (const id of this.recentIds()) {
+      const hit = list.find((s) => s.id === id);
+      if (hit && !picked.includes(hit)) {
+        picked.push(hit);
+      }
+      if (picked.length >= MAX_RECENT) {
+        break;
+      }
+    }
+    for (const s of list) {
+      if (picked.length >= MAX_RECENT) {
+        break;
+      }
+      if (!picked.includes(s)) {
+        picked.push(s);
+      }
+    }
+    return picked;
+  });
+
   constructor() {
     effect(() => {
       const year = this.yearContext.selected();
@@ -58,8 +88,10 @@ export class CurrentSessionService {
           this.loadForYear(year.id);
         }
         this.chosenId.set(this.readStoredId(school?.code, year.id));
+        this.recentIds.set(this.readRecentIds(school?.code, year.id));
       } else {
         this.allForYear.set([]);
+        this.recentIds.set([]);
         this.lastLoadedYearId = null;
       }
     });
@@ -69,8 +101,11 @@ export class CurrentSessionService {
     const year = this.yearContext.selected();
     const school = this.schoolContext.currentSchool();
     this.chosenId.set(sessionId);
+    const nextRecent = [sessionId, ...this.recentIds().filter((id) => id !== sessionId)].slice(0, MAX_RECENT);
+    this.recentIds.set(nextRecent);
     if (year) {
       this.writeStoredId(school?.code, year.id, sessionId);
+      this.writeRecentIds(school?.code, year.id, nextRecent);
     }
   }
 
@@ -84,6 +119,7 @@ export class CurrentSessionService {
   clear(): void {
     this.allForYear.set([]);
     this.chosenId.set(null);
+    this.recentIds.set([]);
     this.lastLoadedYearId = null;
   }
 
@@ -124,6 +160,28 @@ export class CurrentSessionService {
   private writeStoredId(schoolCode: string | undefined, yearId: number, id: number): void {
     try {
       localStorage.setItem(this.storageKey(schoolCode, yearId), String(id));
+    } catch {
+      /* storage unavailable */
+    }
+  }
+
+  private recentKey(schoolCode: string | undefined, yearId: number): string {
+    return `${RECENT_PREFIX}${schoolCode ?? 'all'}.${yearId}`;
+  }
+
+  private readRecentIds(schoolCode: string | undefined, yearId: number): number[] {
+    try {
+      const raw = localStorage.getItem(this.recentKey(schoolCode, yearId));
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((v): v is number => Number.isInteger(v) && v > 0) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private writeRecentIds(schoolCode: string | undefined, yearId: number, ids: number[]): void {
+    try {
+      localStorage.setItem(this.recentKey(schoolCode, yearId), JSON.stringify(ids));
     } catch {
       /* storage unavailable */
     }

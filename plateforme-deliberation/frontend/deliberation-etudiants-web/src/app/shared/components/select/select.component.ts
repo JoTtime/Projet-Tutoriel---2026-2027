@@ -25,7 +25,10 @@ export interface SelectOption {
   /** Small tag after the label (for example "Web" or "Mobile", or a school code). */
   badge?: string;
   badgeTone?: 'blue' | 'amber';
+  disabled?: boolean;
 }
+
+const RECENT_PREFIX = 'delibero.recent.';
 
 let nextId = 0;
 
@@ -42,6 +45,7 @@ let nextId = 0;
   templateUrl: './select.component.html',
   styleUrl: './select.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.compact]': 'compact()' },
   providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => SelectComponent), multi: true }]
 })
 export class SelectComponent implements ControlValueAccessor {
@@ -55,6 +59,12 @@ export class SelectComponent implements ControlValueAccessor {
   readonly describedBy = input('');
   readonly invalid = input(false);
   readonly searchable = input(false);
+  /** Compact height for filter toolbars and table page-size selectors. */
+  readonly compact = input(false);
+  /** Optional localStorage key to remember the last N chosen values (shown by default before typing). */
+  readonly recentKey = input<string | null>(null);
+  /** Maximum options shown when query is empty (e.g. 5 for long searchable dropdowns); 0 shows all. */
+  readonly defaultLimit = input<number>(0);
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly doc = inject(DOCUMENT);
@@ -66,11 +76,48 @@ export class SelectComponent implements ControlValueAccessor {
   readonly active = signal(0);
   /** Text typed in a searchable list. */
   readonly query = signal('');
-  /** The options on screen: all of them, or those that match what is typed. */
+  private readonly recentVersion = signal(0);
+
+  /** Options shown when open: matching search results, or recent-N default when query is empty. */
   readonly shown = computed(() => {
+    const all = this.options();
     const wanted = fold(this.query());
-    return wanted ? this.options().filter((o) => fold(o.label).includes(wanted)) : this.options();
+    if (wanted) {
+      return all.filter(
+        (o) =>
+          fold(o.label).includes(wanted) ||
+          (o.hint ? fold(o.hint).includes(wanted) : false) ||
+          (o.badge ? fold(o.badge).includes(wanted) : false)
+      );
+    }
+    const limit = this.defaultLimit();
+    if (limit <= 0 || all.length <= limit) {
+      return all;
+    }
+    this.recentVersion();
+    const recentValues = this.readRecent();
+    const picked: SelectOption[] = [];
+    for (const val of recentValues) {
+      const match = all.find((o) => o.value === val);
+      if (match && !picked.includes(match)) {
+        picked.push(match);
+      }
+      if (picked.length >= limit) {
+        break;
+      }
+    }
+    for (const o of all) {
+      if (picked.length >= limit) {
+        break;
+      }
+      if (!picked.includes(o)) {
+        picked.push(o);
+      }
+    }
+    return picked;
   });
+
+  readonly isCapped = computed(() => !fold(this.query()) && this.defaultLimit() > 0 && this.options().length > this.defaultLimit());
   readonly panelStyle = signal<Record<string, string>>({});
 
   readonly selected = computed(() => this.options().find((o) => o.value === this.value()) ?? null);
@@ -140,8 +187,9 @@ export class SelectComponent implements ControlValueAccessor {
       maxHeight: `${maxHeight}px`,
       ...(up ? { bottom: `${window.innerHeight - trigger.top + 6}px` } : { top: `${trigger.bottom + 6}px` })
     });
-    const index = this.options().findIndex((o) => o.value === this.value());
-    this.active.set(index >= 0 ? index : 0);
+    const index = this.shown().findIndex((o) => o.value === this.value() && !o.disabled);
+    const firstEnabled = this.shown().findIndex((o) => !o.disabled);
+    this.active.set(index >= 0 ? index : firstEnabled >= 0 ? firstEnabled : 0);
     this.open.set(true);
     this.doc.addEventListener('scroll', this.closeOnScroll, true);
     this.doc.addEventListener('mousedown', this.closeOnOutsideClick, true);
@@ -158,7 +206,11 @@ export class SelectComponent implements ControlValueAccessor {
   }
 
   pick(option: SelectOption): void {
+    if (option.disabled) {
+      return;
+    }
     this.value.set(option.value);
+    this.rememberRecent(option.value);
     this.onChange(option.value);
     this.onTouched();
     this.close();
@@ -259,5 +311,34 @@ export class SelectComponent implements ControlValueAccessor {
 
   private scrollToActive(): void {
     this.host.nativeElement.querySelector(`#${this.optionId(this.active())}`)?.scrollIntoView({ block: 'nearest' });
+  }
+
+  private readRecent(): string[] {
+    const key = this.recentKey();
+    if (!key) {
+      return [];
+    }
+    try {
+      const raw = localStorage.getItem(RECENT_PREFIX + key);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private rememberRecent(val: string): void {
+    const key = this.recentKey();
+    if (!key || !val) {
+      return;
+    }
+    const max = Math.max(5, this.defaultLimit());
+    const next = [val, ...this.readRecent().filter((v) => v !== val)].slice(0, max);
+    try {
+      localStorage.setItem(RECENT_PREFIX + key, JSON.stringify(next));
+      this.recentVersion.update((v) => v + 1);
+    } catch {
+      /* storage unavailable */
+    }
   }
 }

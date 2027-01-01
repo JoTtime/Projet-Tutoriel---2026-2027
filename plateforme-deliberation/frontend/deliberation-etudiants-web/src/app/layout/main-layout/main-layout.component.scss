@@ -18,12 +18,10 @@
   left: calc(var(--side) + var(--gap) * 2);
   height: 60px;
   /* Liquid glass (backdrop-filter set by the component): the page bends at the edges as it scrolls under the bar */
-  /* clear glass: no blur, the page stays sharp and bends at the edges; a light rim and a highlight on top */
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0) 38%),
-    radial-gradient(60% 120% at 12% -20%, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 60%),
-    /* white glass: the light blue page does not tint the bar */
-    rgba(255, 255, 255, 0.86);
+    linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.06) 44%, rgba(255, 255, 255, 0) 100%),
+    radial-gradient(60% 120% at 12% -20%, rgba(255, 255, 255, 0.52), rgba(255, 255, 255, 0) 60%),
+    rgba(255, 255, 255, 0.24);
   border: 0;
   border-radius: 24px;
   box-shadow:
@@ -363,7 +361,16 @@
       }
 
       &[aria-checked='true'] {
-        background: var(--blue-soft);
+        background: var(--blue);
+        color: #fff;
+
+        .sc-info small {
+          color: rgba(255, 255, 255, 0.82);
+        }
+
+        .tick .i {
+          color: #fff;
+        }
       }
 
       b {
@@ -436,7 +443,16 @@
       }
 
       &[aria-checked='true'] {
-        background: var(--blue-soft);
+        background: var(--blue);
+        color: #fff;
+
+        .sc-info small {
+          color: rgba(255, 255, 255, 0.82);
+        }
+
+        .tick .i {
+          color: #fff;
+        }
       }
 
       .sc-logo.lg {
@@ -488,15 +504,59 @@
   &.sessions {
     left: 0;
     right: auto;
-    width: 290px;
-    padding: 8px;
+    width: 320px;
+    padding: 10px;
+
+    .pop-search {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 10px;
+      height: 36px;
+      margin-bottom: 8px;
+      border-radius: 10px;
+      border: 1px solid var(--field-line);
+      background: var(--surface-2);
+
+      ::ng-deep .i {
+        width: 14px;
+        height: 14px;
+        color: var(--muted);
+        flex: none;
+      }
+
+      input {
+        width: 100%;
+        border: 0;
+        outline: none;
+        background: none;
+        color: var(--text);
+        font: inherit;
+        font-size: 12.5px;
+
+        &::placeholder {
+          color: var(--placeholder);
+        }
+      }
+    }
+
+    .ses-list {
+      max-height: 270px;
+      overflow-y: auto;
+    }
 
     .lbl {
-      margin: 4px 8px 6px;
+      margin: 2px 6px 6px;
       font-size: 11px;
       font-weight: 700;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.04em;
       text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .none {
+      margin: 8px 6px;
+      font-size: 12.5px;
       color: var(--muted);
     }
 
@@ -520,7 +580,21 @@
       }
 
       &[aria-checked='true'] {
-        background: var(--blue-soft);
+        background: var(--blue);
+        color: #fff;
+
+        small {
+          color: rgba(255, 255, 255, 0.82);
+        }
+
+        .st-tag {
+          background: rgba(255, 255, 255, 0.2);
+          color: #fff;
+        }
+
+        .tick .i {
+          color: #fff;
+        }
       }
 
       .st-tag {
@@ -720,12 +794,11 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   left: var(--gap);
   width: var(--side);
   /* Liquid glass like the top bar (backdrop-filter set by the component): refraction at the edges,
-     a light rim and a highlight on top; tinted a little more than the bar so the menu stays readable */
+     a light rim and a highlight on top */
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0) 22%),
-    radial-gradient(90% 40% at 10% -6%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 70%),
-    /* white glass: the light blue page does not tint the menu */
-    rgba(255, 255, 255, 0.9);
+    linear-gradient(180deg, rgba(255, 255, 255, 0.46) 0%, rgba(255, 255, 255, 0.08) 28%, rgba(255, 255, 255, 0) 100%),
+    radial-gradient(90% 40% at 10% -6%, rgba(255, 255, 255, 0.58), rgba(255, 255, 255, 0) 70%),
+    rgba(255, 255, 255, 0.34);
   border: 0;
   border-radius: 24px;
   box-shadow:
@@ -836,18 +909,49 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     &:hover {
-      background: var(--blue-soft);
+      background: rgba(20, 33, 79, 0.06);
       color: var(--text);
 
       ::ng-deep .i {
         transform: scale(1.08);
+      }
+
+      .sec-hint {
+        opacity: 1;
+        transform: translateX(0);
       }
     }
 
     &.here {
       color: #fff;
       background: transparent;
+
+      .sec-hint {
+        color: rgba(255, 255, 255, 0.85);
+        background: rgba(255, 255, 255, 0.18);
+      }
     }
+  }
+
+  .sec-hint {
+    display: none;
+    margin-left: auto;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: var(--surface-2);
+    color: var(--muted);
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    opacity: 0;
+    transform: translateX(4px);
+    pointer-events: none;
+    transition: opacity 0.16s, transform 0.18s $ease;
+  }
+
+  &.wide .sec-hint {
+    display: inline-flex;
   }
 
   .lb {
@@ -866,29 +970,48 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
       transform var(--dur) 0.18s var(--ease);
   }
 
-  /* Label bubble when the sidebar is a column of icons */
+  /* Label bubble when the sidebar is a column of icons (shows section + item name) */
   .tip {
-    position: fixed;
-    left: calc(var(--side) + var(--gap) + 8px);
-    transform: translateY(2px) scale(0.96);
+    position: absolute;
+    left: calc(100% + 14px);
+    top: 50%;
+    transform: translateY(-50%) translateX(-4px);
+    z-index: 40;
     white-space: nowrap;
     background: var(--ink);
     color: var(--surface);
-    font-size: 11px;
-    font-weight: 600;
-    padding: 6px 10px;
-    border-radius: 8px;
+    padding: 6px 11px;
+    border-radius: 10px;
+    box-shadow: var(--shadow-float);
     opacity: 0;
     pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
     transition:
-      opacity 0.15s,
+      opacity 0.16s,
       transform 0.2s $ease;
+
+    small {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      opacity: 0.72;
+    }
+
+    b {
+      font-size: 12px;
+      font-weight: 600;
+    }
   }
 
   &:not(.wide) a:hover .tip,
-  &:not(.wide) a:focus-visible .tip {
+  &:not(.wide) a:focus-visible .tip,
+  &:not(.wide) button:hover .tip,
+  &:not(.wide) button:focus-visible .tip {
     opacity: 1;
-    transform: none;
+    transform: translateY(-50%) translateX(0);
   }
 
   .foot {
@@ -1013,22 +1136,27 @@ main {
 
 :host-context([data-theme='dark']) .top {
   background:
-    radial-gradient(120% 140% at 20% 0%, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 60%),
-    color-mix(in srgb, var(--surface) 55%, transparent);
+    radial-gradient(120% 140% at 20% 0%, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0) 60%),
+    color-mix(in srgb, var(--surface) 38%, transparent);
   box-shadow:
-    inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.22),
+    inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.24),
     inset -1px -1px 0 rgba(255, 255, 255, 0.08),
     0 14px 30px -18px rgba(0, 0, 0, 0.7);
 }
 
 :host-context([data-theme='dark']) .side {
   background:
-    radial-gradient(120% 50% at 20% 0%, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 60%),
-    color-mix(in srgb, var(--surface) 60%, transparent);
+    radial-gradient(120% 50% at 20% 0%, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0) 60%),
+    color-mix(in srgb, var(--surface) 44%, transparent);
   box-shadow:
-    inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.22),
+    inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.24),
     inset -1px -1px 0 rgba(255, 255, 255, 0.08),
     0 14px 30px -18px rgba(0, 0, 0, 0.7);
+
+  a:hover,
+  button:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
 }
 
 .school-tag .sc-dot[data-c='blue'] { background: var(--swatch-blue); }

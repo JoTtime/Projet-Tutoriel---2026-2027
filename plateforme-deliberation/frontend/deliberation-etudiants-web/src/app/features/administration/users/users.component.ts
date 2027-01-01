@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, e
 import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { EMPTY, Observable, Subject, catchError, map, switchMap } from 'rxjs';
 
@@ -59,7 +59,7 @@ export interface PendingAction {
  */
 @Component({
   selector: 'app-users',
-  imports: [ReactiveFormsModule, RouterLink, IconComponent, SelectComponent, TranslatePipe, PortalDirective],
+  imports: [FormsModule, ReactiveFormsModule, RouterLink, IconComponent, SelectComponent, TranslatePipe, PortalDirective],
   templateUrl: './users.component.html',
   styleUrl: './users.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -99,7 +99,28 @@ export class UsersComponent {
   readonly total = signal(0);
   readonly pageIndex = signal(0);
   readonly totalPages = signal(1);
-  readonly pageSize = 25;
+  readonly pageSize = signal(25);
+  readonly pageSizeOptions: SelectOption[] = [
+    { value: '10', label: '10' },
+    { value: '25', label: '25' },
+    { value: '50', label: '50' },
+    { value: '100', label: '100' }
+  ];
+
+  readonly roleFilterOptions = computed<SelectOption[]>(() => [
+    { value: '', label: this.i18n.t('users.filter.allRoles') },
+    ...this.roles().map((r) => ({ value: r.code, label: this.nameOf(r) }))
+  ]);
+  readonly schoolFilterOptions = computed<SelectOption[]>(() => [
+    { value: '', label: this.i18n.t('users.filter.allSchools') },
+    ...this.schools().map(([code, name]) => ({ value: code, label: name, badge: code }))
+  ]);
+  readonly statusFilterOptions = computed<SelectOption[]>(() => [
+    { value: '', label: this.i18n.t('users.filter.allStatuses') },
+    { value: 'active', label: this.i18n.t('users.status.active') },
+    { value: 'deactivated', label: this.i18n.t('users.status.deactivated') },
+    { value: 'never', label: this.i18n.t('users.filter.never') }
+  ]);
 
   /** What the search box shows. */
   readonly searchText = signal('');
@@ -221,7 +242,7 @@ export class UsersComponent {
               status: this.statusFilter(),
               school: this.schoolFilter(),
               page: this.pageIndex(),
-              size: this.pageSize
+              size: this.pageSize()
             })
             .pipe(
               catchError((err: unknown) => {
@@ -334,6 +355,15 @@ export class UsersComponent {
     this.schoolFilter.set(value as SchoolCode | '');
     this.pageIndex.set(0);
     this.search();
+  }
+
+  setPageSize(value: string): void {
+    const n = Number(value);
+    if (Number.isInteger(n) && n > 0) {
+      this.pageSize.set(n);
+      this.pageIndex.set(0);
+      this.search();
+    }
   }
 
   goTo(page: number): void {

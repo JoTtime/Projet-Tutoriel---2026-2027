@@ -136,5 +136,6 @@ describe('CurrentSessionService', () => {
     currentSchool.set(SCHOOL_A);
     TestBed.flushEffects();
     expect(service.selected()?.id).toBe(1);
+    expect(service.recentSessions()[0]?.id).toBe(1);
   });
 });

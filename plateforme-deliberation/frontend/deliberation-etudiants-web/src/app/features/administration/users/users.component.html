@@ -76,24 +76,29 @@
           (input)="onSearch($any($event.target).value)"
         />
       </div>
-      <select [attr.aria-label]="'users.col.role' | t" [value]="roleFilter()" (change)="setRole($any($event.target).value)">
-        <option value="">{{ 'users.filter.allRoles' | t }}</option>
-        @for (r of roles(); track r.id) {
-          <option [value]="r.code">{{ nameOf(r) }}</option>
-        }
-      </select>
-      <select [attr.aria-label]="'users.form.schools' | t" [value]="schoolFilter()" (change)="setSchool($any($event.target).value)">
-        <option value="">{{ 'users.filter.allSchools' | t }}</option>
-        @for (s of schools(); track s[0]) {
-          <option [value]="s[0]">{{ s[1] }}</option>
-        }
-      </select>
-      <select [attr.aria-label]="'users.col.status' | t" [value]="statusFilter()" (change)="setStatus($any($event.target).value)">
-        <option value="">{{ 'users.filter.allStatuses' | t }}</option>
-        <option value="active">{{ 'users.status.active' | t }}</option>
-        <option value="deactivated">{{ 'users.status.deactivated' | t }}</option>
-        <option value="never">{{ 'users.filter.never' | t }}</option>
-      </select>
+      <app-select
+        class="flt"
+        [compact]="true"
+        [searchable]="roles().length > 5"
+        [options]="roleFilterOptions()"
+        [ngModel]="roleFilter()"
+        (ngModelChange)="setRole($event)"
+      />
+      <app-select
+        class="flt"
+        [compact]="true"
+        [searchable]="schools().length > 5"
+        [options]="schoolFilterOptions()"
+        [ngModel]="schoolFilter()"
+        (ngModelChange)="setSchool($event)"
+      />
+      <app-select
+        class="flt"
+        [compact]="true"
+        [options]="statusFilterOptions()"
+        [ngModel]="statusFilter()"
+        (ngModelChange)="setStatus($event)"
+      />
     </div>
 
     <div class="tb" #table>
@@ -145,6 +150,10 @@
       <div class="tf">
         <span>{{ 'users.showing' | t: { shown: users().length, total: total() } }}</span>
         <span class="pg">
+          <span class="per-page">
+            <small>{{ 'table.perPage' | t }}</small>
+            <app-select class="sz" [compact]="true" [options]="pageSizeOptions" [ngModel]="'' + pageSize()" (ngModelChange)="setPageSize($event)" />
+          </span>
           <button class="ib" type="button" [disabled]="pageIndex() === 0" [attr.aria-label]="'users.page.prev' | t" (click)="goTo(pageIndex() - 1)">
             <app-icon name="cr" style="transform: rotate(180deg)" />
           </button>

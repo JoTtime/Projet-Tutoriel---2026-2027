@@ -30,18 +30,40 @@
             </button>
             @if (sessionMenuOpen()) {
               <div class="pop sessions" role="menu" [attr.aria-label]="'shell.session.title' | t">
-                <p class="lbl">{{ 'shell.session.title' | t }}</p>
-                @for (item of schoolSessions(); track item.id) {
-                  <button type="button" role="menuitemradio" [attr.aria-checked]="item.id === s.id" (click)="chooseSession(item.id)">
-                    <span class="st-tag">{{ sessionTag(item) }}</span>
-                    <span><b>{{ sessionTitle(item) }}</b><small>{{ item.cycleLabel }}</small></span>
-                    <span class="tick">
-                      @if (item.id === s.id) {
-                        <app-icon name="ok" />
-                      }
-                    </span>
-                  </button>
-                }
+                <div class="pop-search">
+                  <app-icon name="search" />
+                  <input
+                    #sessionSearchInput
+                    type="search"
+                    [placeholder]="'shell.session.search' | t"
+                    [attr.aria-label]="'shell.session.search' | t"
+                    [value]="sessionQuery()"
+                    (input)="sessionQuery.set($any($event.target).value)"
+                    (click)="$event.stopPropagation()"
+                  />
+                </div>
+                <p class="lbl">
+                  @if (!sessionQuery().trim() && schoolSessions().length > 5) {
+                    {{ 'shell.session.recent' | t: { shown: filteredSessions().length, total: schoolSessions().length } }}
+                  } @else {
+                    {{ 'shell.session.title' | t }}
+                  }
+                </p>
+                <div class="ses-list">
+                  @for (item of filteredSessions(); track item.id) {
+                    <button type="button" role="menuitemradio" [attr.aria-checked]="item.id === s.id" (click)="chooseSession(item.id)">
+                      <span class="st-tag">{{ sessionTag(item) }}</span>
+                      <span><b>{{ sessionTitle(item) }}</b><small>{{ item.cycleLabel }}</small></span>
+                      <span class="tick">
+                        @if (item.id === s.id) {
+                          <app-icon name="ok" />
+                        }
+                      </span>
+                    </button>
+                  } @empty {
+                    <p class="none">{{ 'shell.session.noMatch' | t: { text: sessionQuery().trim() } }}</p>
+                  }
+                </div>
                 <a class="manage" routerLink="/deliberation" (click)="closeMenus()"><app-icon name="gavel" />{{ 'shell.session.all' | t }}</a>
               </div>
             }
@@ -243,8 +265,11 @@
         #rla="routerLinkActive"
         [attr.aria-current]="rla.isActive ? 'page' : null"
         [attr.aria-label]="item.label | t"
+        [attr.title]="(group.section | t) + ' · ' + (item.label | t)"
       >
-        <app-icon [name]="item.icon" /><span class="lb">{{ item.label | t }}</span><span class="tip">{{ item.label | t }}</span>
+        <app-icon [name]="item.icon" /><span class="lb">{{ item.label | t }}</span>
+        <span class="sec-hint" aria-hidden="true">{{ group.section | t }}</span>
+        <span class="tip" aria-hidden="true"><small>{{ group.section | t }}</small><b>{{ item.label | t }}</b></span>
       </a>
     }
   }
@@ -252,7 +277,8 @@
   <div class="foot">
     @for (item of bottomItems; track item.path) {
       <a [routerLink]="item.path" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: !!item.exact }" [attr.aria-label]="item.label | t">
-        <app-icon [name]="item.icon" /><span class="lb">{{ item.label | t }}</span><span class="tip">{{ item.label | t }}</span>
+        <app-icon [name]="item.icon" /><span class="lb">{{ item.label | t }}</span>
+        <span class="tip" aria-hidden="true"><b>{{ item.label | t }}</b></span>
       </a>
     }
     <button
@@ -265,6 +291,7 @@
     >
       <app-icon [name]="theme.isDark() ? 'moon' : 'sun'" /><span class="lb">{{ 'shell.darkMode' | t }}</span>
       <span class="sw" aria-hidden="true"><i></i></span>
+      <span class="tip" aria-hidden="true"><b>{{ 'shell.darkMode' | t }}</b></span>
     </button>
     <button
       type="button"
@@ -274,6 +301,7 @@
       (click)="toggleSidebar()"
     >
       <app-icon name="panel" /><span class="lb">{{ 'shell.collapse' | t }}</span>
+      <span class="tip" aria-hidden="true"><b>{{ (collapsed() ? 'shell.expand' : 'shell.collapse') | t }}</b></span>
     </button>
   </div>
 </nav>

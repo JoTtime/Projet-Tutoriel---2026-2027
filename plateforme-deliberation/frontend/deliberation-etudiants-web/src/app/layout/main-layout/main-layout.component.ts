@@ -5,6 +5,7 @@ import { ActivatedRouteSnapshot, NavigationEnd, Router, RouterLink, RouterLinkAc
 import { filter, map, startWith } from 'rxjs';
 
 import { ProfileApi } from '../../core/api/profile.api';
+import { fold } from '../../core/i18n/fold';
 import { I18nService, Lang } from '../../core/i18n/i18n.service';
 import { ACCESS } from '../../core/config/access.config';
 import { RoleNamePipe, roleName } from '../../core/i18n/role-name.pipe';
@@ -80,8 +81,20 @@ export class MainLayoutComponent {
   readonly activeSchool = this.schoolContext.currentSchool;
   readonly schoolMenuOpen = signal(false);
   readonly sessionMenuOpen = signal(false);
+  readonly sessionQuery = signal('');
   readonly activeDeliberation = this.currentSession.selected;
   readonly schoolSessions = this.currentSession.sessions;
+  /** Sessions shown in the top-bar picker: last 5 recent when search is empty, all matches when typing. */
+  readonly filteredSessions = computed(() => {
+    const q = fold(this.sessionQuery());
+    if (!q) {
+      return this.currentSession.recentSessions();
+    }
+    return this.schoolSessions().filter((s) =>
+      fold(`${s.classLabel ?? ''} ${s.programmeLabel} ${s.cycleLabel} ${s.specialisationLabel ?? ''} level ${s.level} niveau ${s.level}`).includes(q)
+    );
+  });
+  readonly sessionSearchInput = viewChild<ElementRef<HTMLInputElement>>('sessionSearchInput');
   private readonly yearContext = inject(SelectedYearService);
   /** The academic year shown everywhere, chosen in the header (the open year by default). */
   readonly selectedYear = this.yearContext.selected;
@@ -256,6 +269,9 @@ export class MainLayoutComponent {
     const open = !this.sessionMenuOpen();
     this.closeMenus();
     this.sessionMenuOpen.set(open);
+    if (open) {
+      setTimeout(() => this.sessionSearchInput()?.nativeElement.focus());
+    }
   }
 
   chooseSession(id: number): void {
@@ -288,6 +304,7 @@ export class MainLayoutComponent {
     this.yearMenuOpen.set(false);
     this.schoolMenuOpen.set(false);
     this.sessionMenuOpen.set(false);
+    this.sessionQuery.set('');
     this.userMenuOpen.set(false);
     this.helpOpen.set(false);
   }

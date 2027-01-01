@@ -216,6 +216,26 @@
   gap: 10px;
 }
 
+.per-page {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  small {
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 500;
+  }
+
+  .sz {
+    width: 72px;
+  }
+}
+
+.tools .flt {
+  min-width: 148px;
+}
+
 .rls {
   display: flex;
   flex-wrap: wrap;
