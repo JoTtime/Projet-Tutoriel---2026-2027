@@ -87,11 +87,16 @@ describe('SchoolsComponent', () => {
     expect(rows()[1].textContent).toContain('Red');
   });
 
-  it('opens the view side panel with settings and contacts, then switches to edit', () => {
+  it('opens the centered view modal with settings and contacts, then switches to edit', () => {
     open([ENG, BIZ]);
+    expect(page.stats().total).toBe(2);
+    expect(page.stats().active).toBe(2);
+    expect(page.stats().programmes).toBe(6);
+
     button(rows()[0], 'View')!.click();
     fixture.detectChanges();
 
+    expect(panel()!.classList.contains('sc-modal')).toBeTrue();
     expect(panel()!.textContent).toContain('Engineering School');
     expect(panel()!.textContent).toContain('eng.university.edu');
     expect(panel()!.textContent).toContain('Campus North');

@@ -15,6 +15,7 @@ import { SchoolContextService } from '../../../core/services/school-context.serv
 import { ThemeService } from '../../../core/services/theme.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { SelectComponent, SelectOption } from '../../../shared/components/select/select.component';
 import { PortalDirective } from '../../../shared/directives/portal.directive';
 
 const CODE_PATTERN = /^[A-Z0-9][A-Z0-9-]{1,9}$/;
@@ -32,7 +33,7 @@ type LogoAction = 'keep' | 'upload' | 'delete';
  */
 @Component({
   selector: 'app-schools',
-  imports: [FormsModule, RouterLink, IconComponent, PageHeaderComponent, PortalDirective, TranslatePipe],
+  imports: [FormsModule, RouterLink, IconComponent, PageHeaderComponent, SelectComponent, PortalDirective, TranslatePipe],
   templateUrl: './schools.component.html',
   styleUrls: ['../users/users.component.scss', '../roles/roles.component.scss', './schools.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -55,6 +56,36 @@ export class SchoolsComponent {
   readonly schools = signal<SchoolInfo[] | null>(null);
   readonly loadFailed = signal(false);
   readonly search = signal('');
+  readonly pageIndex = signal(0);
+  readonly pageSize = signal(10);
+  readonly pageSizeOptions: SelectOption[] = [
+    { value: '10', label: '10' },
+    { value: '25', label: '25' },
+    { value: '50', label: '50' },
+    { value: '100', label: '100' }
+  ];
+
+  readonly stats = computed(() => {
+    const list = this.schools() ?? [];
+    const active = list.filter((s) => s.active).length;
+    return {
+      total: list.length,
+      active,
+      inactive: list.length - active,
+      programmes: list.reduce((sum, s) => sum + s.programmes, 0),
+      cohorts: list.reduce((sum, s) => sum + s.cohorts, 0),
+      exclusiveUsers: list.reduce((sum, s) => sum + s.exclusiveUsers, 0)
+    };
+  });
+
+  readonly copySourceOptions = computed<SelectOption[]>(() =>
+    (this.schools() ?? []).map((s) => ({
+      value: String(s.id),
+      label: s.label,
+      badge: s.code,
+      hint: this.i18n.t('schools.counts', { programmes: s.programmes, cohorts: s.cohorts })
+    }))
+  );
 
   readonly rows = computed(() => {
     const wanted = fold(this.search());
@@ -66,9 +97,19 @@ export class SchoolsComponent {
       (s) =>
         fold(s.label).includes(wanted) ||
         fold(s.code).includes(wanted) ||
-        (s.emailDomain ? fold(s.emailDomain).includes(wanted) : false)
+        (s.emailDomain ? fold(s.emailDomain).includes(wanted) : false) ||
+        (s.email ? fold(s.email).includes(wanted) : false)
     );
   });
+
+  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.rows().length / this.pageSize())));
+  readonly safePage = computed(() => Math.min(this.pageIndex(), this.totalPages() - 1));
+  readonly pagedRows = computed(() => {
+    const start = this.safePage() * this.pageSize();
+    return this.rows().slice(start, start + this.pageSize());
+  });
+  readonly rangeFrom = computed(() => (this.rows().length === 0 ? 0 : this.safePage() * this.pageSize() + 1));
+  readonly rangeTo = computed(() => Math.min(this.rows().length, (this.safePage() + 1) * this.pageSize()));
 
   // ---- side panel: view or form
   readonly panel = signal<'view' | 'form' | null>(null);
@@ -178,6 +219,30 @@ export class SchoolsComponent {
   initialsOf(school: { code: string; label: string }): string {
     const clean = school.code.trim();
     return (clean ? clean : school.label.trim()).slice(0, 3).toUpperCase();
+  }
+
+  onSearchInput(value: string): void {
+    this.search.set(value);
+    this.pageIndex.set(0);
+  }
+
+  setPageSize(value: string): void {
+    const n = Number(value);
+    if (Number.isInteger(n) && n > 0) {
+      this.pageSize.set(n);
+      this.pageIndex.set(0);
+    }
+  }
+
+  goToPage(page: number): void {
+    if (page >= 0 && page < this.totalPages()) {
+      this.pageIndex.set(page);
+    }
+  }
+
+  onCopySourceChange(value: string): void {
+    this.copyFromId.set(value ? Number(value) : null);
+    this.copyError.set('');
   }
 
   // ------------------------------------------------------------------ side panel
