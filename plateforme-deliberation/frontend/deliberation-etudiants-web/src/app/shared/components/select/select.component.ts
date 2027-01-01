@@ -7,13 +7,15 @@ import {
   forwardRef,
   inject,
   input,
-  signal
+  signal,
+  viewChild
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 
 import { fold } from '../../../core/i18n/fold';
 import { TranslatePipe } from '../../../core/i18n/t.pipe';
+import { PortalDirective } from '../../directives/portal.directive';
 import { IconComponent } from '../icon/icon.component';
 
 /** One choice of the dropdown. */
@@ -41,7 +43,7 @@ let nextId = 0;
  */
 @Component({
   selector: 'app-select',
-  imports: [IconComponent, TranslatePipe],
+  imports: [IconComponent, TranslatePipe, PortalDirective],
   templateUrl: './select.component.html',
   styleUrl: './select.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -68,6 +70,7 @@ export class SelectComponent implements ControlValueAccessor {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly doc = inject(DOCUMENT);
+  private readonly panelEl = viewChild<ElementRef<HTMLElement>>('panelEl');
 
   readonly listId = `select-list-${nextId++}`;
   readonly value = signal<string | null>(null);
@@ -124,14 +127,21 @@ export class SelectComponent implements ControlValueAccessor {
 
   private onChange: (value: string) => void = () => undefined;
   private onTouched: () => void = () => undefined;
+  private isInside(target: EventTarget | null): boolean {
+    if (!(target instanceof Node)) {
+      return false;
+    }
+    return this.host.nativeElement.contains(target) || (this.panelEl()?.nativeElement.contains(target) ?? false);
+  }
+
   private readonly closeOnScroll = (event: Event): void => {
     // scrolling inside the list itself must not close it
-    if (!(event.target instanceof Node) || !this.host.nativeElement.contains(event.target)) {
+    if (!this.isInside(event.target)) {
       this.close();
     }
   };
   private readonly closeOnOutsideClick = (event: MouseEvent): void => {
-    if (!this.host.nativeElement.contains(event.target as Node)) {
+    if (!this.isInside(event.target)) {
       this.close();
     }
   };
@@ -183,7 +193,8 @@ export class SelectComponent implements ControlValueAccessor {
     const maxHeight = Math.max(140, Math.min(280, up ? above : below));
     this.panelStyle.set({
       left: `${trigger.left}px`,
-      width: `${trigger.width}px`,
+      minWidth: `${trigger.width}px`,
+      maxWidth: `${Math.max(trigger.width, 320)}px`,
       maxHeight: `${maxHeight}px`,
       ...(up ? { bottom: `${window.innerHeight - trigger.top + 6}px` } : { top: `${trigger.bottom + 6}px` })
     });
@@ -310,7 +321,7 @@ export class SelectComponent implements ControlValueAccessor {
   }
 
   private scrollToActive(): void {
-    this.host.nativeElement.querySelector(`#${this.optionId(this.active())}`)?.scrollIntoView({ block: 'nearest' });
+    this.panelEl()?.nativeElement.querySelector(`#${this.optionId(this.active())}`)?.scrollIntoView({ block: 'nearest' });
   }
 
   private readRecent(): string[] {

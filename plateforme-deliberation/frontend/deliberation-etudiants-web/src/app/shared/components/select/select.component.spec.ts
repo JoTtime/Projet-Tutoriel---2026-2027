@@ -37,7 +37,7 @@ describe('SelectComponent', () => {
   let fixture: ComponentFixture<HostComponent>;
   let host: HostComponent;
   const trigger = (): HTMLButtonElement => fixture.nativeElement.querySelector('button.trg');
-  const items = (): HTMLElement[] => Array.from(fixture.nativeElement.querySelectorAll('li[role="option"]'));
+  const items = (): HTMLElement[] => Array.from(document.querySelectorAll('ul.pnl li[role="option"]'));
   const key = (k: string): void => {
     trigger().dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
     fixture.detectChanges();
@@ -48,6 +48,8 @@ describe('SelectComponent', () => {
     host = fixture.componentInstance;
     fixture.detectChanges();
   });
+
+  afterEach(() => fixture.destroy());
 
   it('shows the placeholder, then the chosen label and badge', () => {
     expect(trigger().textContent).toContain('Choose a role');
@@ -142,7 +144,7 @@ describe('SelectComponent', () => {
     it('says when nothing matches, and Enter then chooses nothing', () => {
       type('zzz');
       expect(items().length).toBe(0);
-      expect(fixture.nativeElement.querySelector('.nores').textContent).toContain('zzz');
+      expect(document.querySelector('ul.pnl .nores')!.textContent).toContain('zzz');
       press('ArrowDown');
       press('Enter');
       expect(host.control.value).toBe('');

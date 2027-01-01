@@ -61,7 +61,7 @@
 }
 
 @if (open()) {
-  <ul class="pnl" role="listbox" [id]="listId" [style]="panelStyle()">
+  <ul #panelEl class="pnl" appPortal role="listbox" [id]="listId" [style]="panelStyle()">
     @if (isCapped()) {
       <li class="cap-hint" role="presentation" (mousedown)="$event.preventDefault()">
         {{ 'select.recentHint' | t: { shown: shown().length, total: options().length } }}
