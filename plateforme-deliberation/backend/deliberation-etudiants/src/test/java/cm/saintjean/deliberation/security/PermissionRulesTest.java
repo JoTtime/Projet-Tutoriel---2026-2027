@@ -40,7 +40,7 @@ class PermissionRulesTest {
         "AuthController.login", "AuthController.requestPasswordReset", "AuthController.confirmPasswordReset",
         "AuthController.logout", "AuthController.session",
         "ProfileController.me", "ProfileController.updateMe", "ProfileController.changePassword",
-        "ProfileController.dashboard");
+        "ProfileController.dashboard", "ProfileController.schools");
 
     private static final Pattern RULE = Pattern.compile("@access\\.can\\('\\w+'(, '\\w+')*\\)");
     private static final Pattern NAME = Pattern.compile("'(\\w+)'");

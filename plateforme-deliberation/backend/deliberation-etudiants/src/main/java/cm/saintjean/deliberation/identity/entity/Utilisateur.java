@@ -90,6 +90,11 @@ public class Utilisateur {
         return verrouilleJusqua != null && verrouilleJusqua.isAfter(now);
     }
 
+    /** True when the account has no school affiliation or at least one of its schools is active (PB-64). */
+    public boolean isInActiveSchool() {
+        return ecoles.isEmpty() || ecoles.stream().anyMatch(Ecole::isActif);
+    }
+
     /** Role codes sorted alphabetically (stable output for the API). */
     public List<String> roleCodes() {
         return roles.stream().map(Role::getCode).sorted().toList();

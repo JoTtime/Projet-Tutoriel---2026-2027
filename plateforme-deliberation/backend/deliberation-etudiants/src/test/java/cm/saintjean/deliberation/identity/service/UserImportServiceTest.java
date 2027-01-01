@@ -238,6 +238,27 @@ class UserImportServiceTest {
         assertTrue(ex.getMessage().contains("Missing required column(s): email"));
     }
 
+    @Test
+    void deactivatedSchoolRowIsRejectedOnImport() {
+        Ecole inactive = ecole("OLD", "Old School");
+        when(inactive.isActif()).thenReturn(false);
+        EcoleRepository ecolesRepo = mock(EcoleRepository.class);
+        when(ecolesRepo.findAll()).thenReturn(List.of(inactive));
+        AdminScope localScope = mock(AdminScope.class);
+        when(localScope.schools()).thenReturn(Set.of(inactive));
+        RoleRepository rolesRepo = mock(RoleRepository.class);
+        Role juryRole = role("JURY", "Membre du jury");
+        when(rolesRepo.findAll()).thenReturn(List.of(juryRole));
+        UserImportService svc = new UserImportService(users, rolesRepo, ecolesRepo, new BCryptPasswordEncoder(4),
+            mock(AuditService.class), new UserMapper(), mail, localScope);
+
+        String csv = "nom;prenom;email;roles;ecoles\nFotso;Samuel;s.fotso@other.cm;JURY;OLD\n";
+        ImportReport report = svc.importUsers(file("users.csv", csv.getBytes(StandardCharsets.UTF_8)), false);
+        assertEquals(0, report.createdCount());
+        assertEquals(1, report.rejectedCount());
+        assertTrue(report.errors().get(0).messages().stream().anyMatch(r -> r.contains("deactivated")));
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private static MockMultipartFile file(String name, byte[] content) {
@@ -257,6 +278,7 @@ class UserImportServiceTest {
         Ecole ecole = mock(Ecole.class);
         when(ecole.getCode()).thenReturn(code);
         when(ecole.getLibelle()).thenReturn(label);
+        when(ecole.isActif()).thenReturn(true);
         return ecole;
     }
 

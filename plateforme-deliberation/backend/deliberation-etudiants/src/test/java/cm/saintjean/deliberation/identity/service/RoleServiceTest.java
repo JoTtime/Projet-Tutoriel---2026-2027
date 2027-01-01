@@ -256,6 +256,7 @@ class RoleServiceTest {
         Ecole school = mock(Ecole.class);
         when(school.getId()).thenReturn(id);
         when(school.getCode()).thenReturn(code);
+        when(school.isActif()).thenReturn(true);
         return school;
     }
 }

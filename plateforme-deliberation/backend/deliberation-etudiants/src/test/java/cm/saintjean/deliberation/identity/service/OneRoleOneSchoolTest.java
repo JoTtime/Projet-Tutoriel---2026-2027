@@ -25,6 +25,7 @@ class OneRoleOneSchoolTest {
     private static Ecole school(String code) {
         Ecole school = mock(Ecole.class);
         when(school.getCode()).thenReturn(code);
+        when(school.isActif()).thenReturn(true);
         return school;
     }
 

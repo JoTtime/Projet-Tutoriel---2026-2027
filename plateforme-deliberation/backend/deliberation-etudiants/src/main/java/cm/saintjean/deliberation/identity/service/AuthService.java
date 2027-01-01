@@ -84,6 +84,11 @@ public class AuthService {
             attempts.recordDisabledAttempt(user.getId());
             throw new AuthException(HttpStatus.FORBIDDEN, "Account disabled. Contact administrator", AuthException.ACCOUNT_DISABLED);
         }
+        if (!user.isInActiveSchool()) {
+            attempts.recordDisabledAttempt(user.getId());
+            throw new AuthException(HttpStatus.FORBIDDEN, "Your school is deactivated. Contact administrator",
+                AuthException.ACCOUNT_DISABLED);
+        }
         if (!WorkspaceResolver.allowedClients(user.getRoles()).contains(client)) {
             attempts.recordWrongClient(user.getId(), client);
             throw new AuthException(HttpStatus.FORBIDDEN, WRONG_CLIENT_MESSAGE, AuthException.WRONG_CLIENT);

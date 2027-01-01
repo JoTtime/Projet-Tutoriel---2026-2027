@@ -159,6 +159,7 @@ class DeliberationServiceTest {
         when(e.getId()).thenReturn(id);
         when(e.getCode()).thenReturn(code);
         when(e.getLibelle()).thenReturn(label);
+        when(e.isActif()).thenReturn(true);
         return e;
     }
 
@@ -307,5 +308,13 @@ class DeliberationServiceTest {
 
         assertEquals(2, eligible.size());
         verify(users).findActiveInSchoolsWithPermission(Set.of(1L), Permission.DECIDE.name());
+    }
+
+    @Test
+    void refusesOpeningSessionInDeactivatedSchool() {
+        when(sji.isActif()).thenReturn(false);
+
+        assertThrows(BusinessException.class, () -> service.openSession(
+            new OpenDeliberationRequest(10L, 40L, 101L, List.of(102L), null)));
     }
 }

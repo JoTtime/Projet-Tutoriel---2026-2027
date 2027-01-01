@@ -1,5 +1,6 @@
 package cm.saintjean.deliberation.identity.service;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -44,6 +45,7 @@ class AdministratorRulesTest {
         when(roles.findByCode("ENSEIGNANT")).thenReturn(Optional.of(teacher));
         Ecole school = mock(Ecole.class);
         when(school.getCode()).thenReturn("SJI");
+        when(school.isActif()).thenReturn(true);
         EcoleRepository schools = mock(EcoleRepository.class);
         when(schools.findByCode("SJI")).thenReturn(Optional.of(school));
         service = new UserService(users, roles, schools, mock(PasswordEncoder.class), mock(AuditService.class),
@@ -110,6 +112,35 @@ class AdministratorRulesTest {
             new UpdateUserRequest("Nom", "Prenom", "person@demo.local", Set.of("ENSEIGNANT"), Set.of("SJI"))));
         when(users.countOthersOfEverySchoolWith(eq("MANAGE_ROLES"), any())).thenReturn(1L);
         assertFalse(service.setActive(4L, false).actif());
+    }
+
+    @Test
+    void existingAccountInDeactivatedSchoolCanStillBeEditedButMovingIntoItIsRefused() {
+        Ecole inactive = mock(Ecole.class);
+        when(inactive.getCode()).thenReturn("SJI");
+        when(inactive.isActif()).thenReturn(false);
+        EcoleRepository schools = mock(EcoleRepository.class);
+        when(schools.findByCode("SJI")).thenReturn(Optional.of(inactive));
+        RoleRepository roles = mock(RoleRepository.class);
+        when(roles.findByCode("ENSEIGNANT")).thenReturn(Optional.of(teacher));
+        UserService svc = new UserService(users, roles, schools, mock(PasswordEncoder.class), mock(AuditService.class),
+            new UserMapper(), mock(CredentialMailService.class), mock(AdminScope.class));
+
+        // Account already in inactive school can be edited
+        Utilisateur existing = new Utilisateur();
+        ReflectionTestUtils.setField(existing, "id", 10L);
+        existing.setLogin("acc10");
+        existing.setActif(true);
+        existing.setRoles(new HashSet<>(Set.of(teacher)));
+        existing.setEcoles(new HashSet<>(Set.of(inactive)));
+        when(users.findById(10L)).thenReturn(Optional.of(existing));
+        assertEquals("New", svc.update(10L,
+            new UpdateUserRequest("New", "Name", "acc10@demo.local", Set.of("ENSEIGNANT"), Set.of("SJI"))).nom());
+
+        // Account NOT in inactive school cannot be moved into it
+        account(11L, teacher);
+        assertThrows(BusinessException.class, () -> svc.update(11L,
+            new UpdateUserRequest("Nom", "Prenom", "acc11@demo.local", Set.of("ENSEIGNANT"), Set.of("SJI"))));
     }
 
     private void account(long id, Role role) {

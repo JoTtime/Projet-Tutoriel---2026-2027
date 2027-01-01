@@ -137,6 +137,7 @@ public class AcademicStructureService {
         Ecole school = schools.findById(request.ecoleId())
             .orElseThrow(() -> new NotFoundException("School " + request.ecoleId() + " not found"));
         assertSchoolAccess(school, "School", request.ecoleId());
+        assertSchoolActive(school);
         String label = request.libelle().trim();
         if (programmes.existsByEcoleIdAndLibelleIgnoreCase(school.getId(), label)) {
             throw new ConflictException("Programme '" + label + "' already exists in " + school.getCode());
@@ -191,6 +192,7 @@ public class AcademicStructureService {
     public SpecialisationOption createSpecialisation(CreateSpecialisationRequest request) {
         Filiere programme = findAccessibleProgramme(request.filiereId());
         Ecole school = programme.getEcole();
+        assertSchoolActive(school);
         String label = request.libelle().trim();
         if (specialisations.existsByFiliereIdAndLibelleIgnoreCase(programme.getId(), label)) {
             throw new ConflictException("Specialisation '" + label + "' already exists in " + programme.getLibelle());
@@ -247,6 +249,7 @@ public class AcademicStructureService {
         Ecole school = schools.findById(request.ecoleId())
             .orElseThrow(() -> new NotFoundException("School " + request.ecoleId() + " not found"));
         assertSchoolAccess(school, "School", request.ecoleId());
+        assertSchoolActive(school);
         short num = (short) request.numero();
         String label = request.libelle().trim();
         if (levels.existsByEcoleIdAndNumero(school.getId(), num)) {
@@ -306,6 +309,7 @@ public class AcademicStructureService {
     public CohortResponse createCohort(CreateCohortRequest request) {
         Cycle cycle = findAccessibleCycle(request.cycleId());
         Ecole school = cycle.getEcole();
+        assertSchoolActive(school);
         Filiere programme = findAccessibleProgramme(request.filiereId());
         if (!programme.getEcole().getId().equals(school.getId())) {
             throw new BusinessException("Programme '" + programme.getLibelle()
@@ -444,6 +448,12 @@ public class AcademicStructureService {
     private void assertSchoolAccess(Ecole school, String entity, Long id) {
         if (!scope.contains(school)) {
             throw new NotFoundException(entity + " " + id + " not found");
+        }
+    }
+
+    private static void assertSchoolActive(Ecole school) {
+        if (!school.isActif()) {
+            throw new BusinessException("School '" + school.getCode() + "' is deactivated");
         }
     }
 

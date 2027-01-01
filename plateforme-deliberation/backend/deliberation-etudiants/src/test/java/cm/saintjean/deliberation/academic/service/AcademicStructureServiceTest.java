@@ -79,10 +79,12 @@ class AcademicStructureServiceTest {
         when(sji.getId()).thenReturn(1L);
         when(sji.getCode()).thenReturn("SJI");
         when(sji.getLibelle()).thenReturn("Saint Jean Ingénieur");
+        when(sji.isActif()).thenReturn(true);
 
         sjm = mock(Ecole.class);
         when(sjm.getId()).thenReturn(2L);
         when(sjm.getCode()).thenReturn("SJM");
+        when(sjm.isActif()).thenReturn(true);
 
         ingCycle = mock(Cycle.class);
         when(ingCycle.getId()).thenReturn(10L);
@@ -242,5 +244,15 @@ class AcademicStructureServiceTest {
 
         assertThrows(ConflictException.class, () -> service.deleteLevel(40L));
         verify(levels, never()).delete(any());
+    }
+
+    @Test
+    void refusesCreatingProgrammeLevelOrCohortInDeactivatedSchool() {
+        when(sji.isActif()).thenReturn(false);
+
+        assertThrows(BusinessException.class, () -> service.createProgramme(new CreateProgrammeRequest(1L, "New Prog")));
+        assertThrows(BusinessException.class, () -> service.createLevel(new CreateLevelRequest(1L, 6, "Level 6")));
+        assertThrows(BusinessException.class, () -> service.createCohort(
+            new CreateCohortRequest("ING2-SE", 10L, 20L, null, 1)));
     }
 }

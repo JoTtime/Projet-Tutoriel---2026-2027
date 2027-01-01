@@ -166,7 +166,7 @@ public class UserImportService {
             .filter(role -> role.isActif() && role.getEcole() == null && !UserService.isAdministrator(Set.of(role)))
             .sorted(WorkspaceResolver.BY_PRIORITY)
             .toList();
-        List<String> schools = scope.schools().stream().map(Ecole::getCode).sorted().toList();
+        List<String> schools = scope.schools().stream().filter(Ecole::isActif).map(Ecole::getCode).sorted().toList();
         StringBuilder csv = new StringBuilder("First name;Last name;E-mail;Roles;Schools\n");
         for (int i = 0; i < Math.min(TEMPLATE_PEOPLE.size(), importable.size()) && !schools.isEmpty(); i++) {
             csv.append(TEMPLATE_PEOPLE.get(i)).append(';').append(importable.get(i).getCode())
@@ -266,10 +266,12 @@ public class UserImportService {
         if (resolved.size() > 1) {
             problems.add("a user belongs to exactly one school: choose one of " + codes(resolved));
         }
-        // an administrator only creates accounts in the schools he or she is affiliated with (A3)
+        // an administrator only creates accounts in active schools he or she is affiliated with (A3, PB-64)
         for (Ecole school : resolved) {
             if (adminSchools.stream().noneMatch(own -> own.getCode().equalsIgnoreCase(school.getCode()))) {
                 problems.add("school '" + school.getCode() + "' is outside your affiliations");
+            } else if (!school.isActif()) {
+                problems.add("school '" + school.getCode() + "' is deactivated");
             }
         }
         for (String name : unknown) {

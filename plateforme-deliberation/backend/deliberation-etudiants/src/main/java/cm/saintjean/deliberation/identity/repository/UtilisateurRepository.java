@@ -44,6 +44,19 @@ public interface UtilisateurRepository
         + "and size(u.ecoles) = (select count(e) from Ecole e)")
     long countOthersOfEverySchoolWith(@Param("permission") String permission, @Param("exceptId") Long exceptId);
 
+    /** Accounts attached to every school that hold an active role granting the given permission. */
+    @EntityGraph(attributePaths = {"ecoles"})
+    @Query("select distinct u from Utilisateur u join u.roles r join r.permissions p "
+        + "where r.actif = true and p = :permission "
+        + "and size(u.ecoles) = (select count(e) from Ecole e) and size(u.ecoles) > 0")
+    List<Utilisateur> findOfEverySchoolWith(@Param("permission") String permission);
+
+    /** E-mail and school code of single-school accounts outside the given school (for e-mail domain checks). */
+    @Query("select u.email, e.code from Utilisateur u join u.ecoles e "
+        + "where u.email is not null and size(u.ecoles) = 1 "
+        + "and (:exceptSchoolId is null or e.id <> :exceptSchoolId)")
+    List<Object[]> findSingleSchoolEmailsOutside(@Param("exceptSchoolId") Long exceptSchoolId);
+
     // ---- dashboard figures, limited to the schools of the administrator (A3)
 
     @Query("select count(distinct u.id) from Utilisateur u join u.ecoles e where e.id in :schools")
