@@ -71,7 +71,7 @@
           @for (a of d.byAction; track a.action; let i = $index) {
             <li [class.warn]="i === 2 || i === 3">
               <span class="ai"><app-icon [name]="icons[a.action] ?? 'hist'" /></span>
-              <span class="t">{{ a.action | t }}</span>
+              <span class="t">{{ actionLabel(a.action) }}</span>
               <b>{{ a.count }}</b>
             </li>
           }
@@ -97,12 +97,16 @@
           </tr>
         </thead>
         <tbody>
-          @for (e of d.sensitive; track e.at) {
+          @for (e of d.sensitive; track $index) {
             <tr>
               <td class="muted">{{ ago(e) }}</td>
               <td>{{ e.actor }}</td>
-              <td><span class="chip" [class.amber]="e.sensitive">{{ e.action | t }}</span></td>
+              <td><span class="chip" [class.amber]="e.sensitive">{{ actionLabel(e.action) }}</span></td>
               <td><strong>{{ e.object }}</strong>@if (e.reason) {<small>{{ e.reason }}</small>}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="4" class="muted">{{ 'audit.dash.sensitiveEmpty' | t }}</td>
             </tr>
           }
         </tbody>

@@ -4,12 +4,12 @@ import { Observable, catchError, delay, forkJoin, map, of } from 'rxjs';
 
 import { API_BASE_URL } from '../config/api.config';
 import { AdminDashboard, AuditDashboard, AuditEvent } from '../models/role-dashboard.model';
+import { AuditApi } from './audit.api';
 import { RoleApi } from './role.api';
 
 /**
  * Dashboards of the Administrator and of the Auditor (the Academic Officer uses DashboardApi).
- * The Administrator dashboard always shows the REAL figures (GET /api/v1/dashboard), whatever USE_MOCK_API says:
- * the accounts and schools are real. The Auditor dashboard stays on sample data until the backend serves the audit journal.
+ * Both dashboards read real backend endpoints: GET /api/v1/dashboard and GET /api/v1/audit/summary (PB-06).
  */
 @Injectable({ providedIn: 'root', useFactory: () => inject(HttpRoleDashboardApi) })
 export abstract class RoleDashboardApi {
@@ -33,7 +33,7 @@ interface BackendDashboard {
 export class HttpRoleDashboardApi extends RoleDashboardApi {
   private readonly http = inject(HttpClient);
   private readonly roles = inject(RoleApi);
-  private readonly sample = inject(MockRoleDashboardApi);
+  private readonly auditApi = inject(AuditApi);
 
   /** Real figures of the accounts of the administrator's schools, and the open academic year. Setup steps, rules and recent changes have no backend yet. */
   admin(): Observable<AdminDashboard> {
@@ -60,9 +60,27 @@ export class HttpRoleDashboardApi extends RoleDashboardApi {
     );
   }
 
-  /** No audit endpoint yet: sample data, as before. */
+  /** Real figures of the school-scoped audit log (PB-06). */
   audit(): Observable<AuditDashboard> {
-    return this.sample.audit();
+    return this.auditApi.summary().pipe(
+      map((s) => ({
+        perDay: s.perDay.length > 0 ? s.perDay : Array(30).fill(0),
+        total: s.total,
+        byAction: s.byAction.map((a) => ({ action: `audit.act.${a.action}`, count: a.count })),
+        decisionsChanged: s.sensitiveCount,
+        markCorrections: s.securityViolations,
+        parameterChanges: s.last7Days,
+        closedDeliberations: s.activeActors,
+        sensitive: s.recentSensitive.map((e) => ({
+          at: e.date,
+          actor: e.actor ?? e.actorLogin ?? 'System',
+          action: `audit.act.${e.action}`,
+          object: e.entityId != null ? `${e.entity} #${e.entityId}` : e.entity,
+          reason: e.reason ?? undefined,
+          sensitive: e.sensitive
+        }))
+      }))
+    );
   }
 }
 

@@ -34,7 +34,23 @@ const ACTION_ICONS: Record<string, string | undefined> = {
   'audit.action.parameters': 'sliders',
   'audit.action.rule': 'layers',
   'audit.action.import': 'up',
-  'audit.action.user': 'uplus'
+  'audit.action.user': 'uplus',
+  'audit.act.CREATE': 'uplus',
+  'audit.act.UPDATE': 'edit',
+  'audit.act.DELETE': 'warn',
+  'audit.act.DEACTIVATE': 'warn',
+  'audit.act.ACTIVATE': 'ok',
+  'audit.act.IMPORT': 'up',
+  'audit.act.OPEN': 'gavel',
+  'audit.act.CLOSE': 'lock',
+  'audit.act.REOPEN': 'repeat',
+  'audit.act.UPDATE_JURY': 'users',
+  'audit.act.LOGIN': 'key',
+  'audit.act.LOGOUT': 'out',
+  'audit.act.LOGIN_FAILED': 'warn',
+  'audit.act.ACCOUNT_LOCKED': 'lock',
+  'audit.act.PASSWORD_RESET': 'lock',
+  'audit.act.SECURITY_VIOLATION': 'shield'
 };
 
 /** "2 h ago", "yesterday", "3 days ago". */
@@ -196,10 +212,10 @@ export class AuditDashboardComponent {
 
   readonly chart = computed(() => {
     const d = this.data();
-    if (!d) {
-      return { line: '', area: '', max: 1, n: 1, spark: '', sparkArea: '' };
+    if (!d || d.perDay.length === 0) {
+      return { line: '', area: '', max: 10, n: 1, spark: '', sparkArea: '' };
     }
-    const max = Math.ceil(Math.max(...d.perDay) / 10) * 10;
+    const max = Math.max(10, Math.ceil(Math.max(...d.perDay) / 10) * 10);
     const n = d.perDay.length;
     const pts = d.perDay.map((v, i) => [i + 0.5, 100 - (v / max) * 92] as const);
     return {
@@ -211,6 +227,11 @@ export class AuditDashboardComponent {
       sparkArea: smoothPath(pts, true, 100)
     };
   });
+
+  actionLabel(key: string): string {
+    const translated = this.i18n.t(key);
+    return translated === key ? key.replace(/^audit\.act\./, '') : translated;
+  }
 
   readonly byActionMax = computed(() => Math.max(1, ...(this.data()?.byAction.map((a) => a.count) ?? [1])));
 
