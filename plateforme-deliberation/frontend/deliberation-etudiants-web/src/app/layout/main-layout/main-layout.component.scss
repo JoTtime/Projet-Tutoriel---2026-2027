@@ -812,9 +812,23 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   padding: 14px 12px 14px;
   gap: 3px;
   color: var(--muted);
-  z-index: 9;
-  overflow: hidden visible;
+  z-index: 12;
+  overflow: visible;
   transition: width var(--dur) var(--ease);
+
+  &.wide {
+    overflow: hidden;
+  }
+
+  &:not(.wide) {
+    .lb,
+    .sec,
+    .sw {
+      max-width: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+  }
 
   .brand {
     display: flex;
@@ -945,20 +959,22 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
     left: calc(100% + 14px);
     top: 50%;
     transform: translateY(-50%) translateX(-4px);
-    z-index: 40;
+    z-index: 60;
     white-space: nowrap;
     background: var(--ink);
     color: var(--surface);
-    padding: 6px 11px;
+    padding: 7px 12px;
     border-radius: 10px;
     box-shadow: var(--shadow-float);
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
     display: flex;
     flex-direction: column;
     gap: 1px;
     transition:
       opacity 0.16s,
+      visibility 0.16s,
       transform 0.2s $ease;
 
     small {
@@ -980,6 +996,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   &:not(.wide) button:hover .tip,
   &:not(.wide) button:focus-visible .tip {
     opacity: 1;
+    visibility: visible;
     transform: translateY(-50%) translateX(0);
   }
 

@@ -1,0 +1,111 @@
+<div
+  class="trg"
+  [class.open]="open()"
+  [class.off]="disabled()"
+  [class.inv]="invalid()"
+  (click)="focusAndOpen()"
+>
+  <div class="chips">
+    @for (item of selectedOptions(); track item.value) {
+      <span class="chip">
+        <span class="clbl">{{ item.label }}</span>
+        @if (item.badge) {
+          <span class="cbd" [class.am]="item.badgeTone === 'amber'">{{ item.badge }}</span>
+        }
+        @if (!disabled()) {
+          <button
+            type="button"
+            class="rm"
+            [attr.aria-label]="'select.remove' | t: { label: item.label }"
+            (mousedown)="$event.preventDefault()"
+            (click)="removeChip(item.value, $event)"
+          >
+            &times;
+          </button>
+        }
+      </span>
+    }
+    <input
+      #searchInput
+      type="text"
+      role="combobox"
+      aria-autocomplete="list"
+      autocomplete="off"
+      spellcheck="false"
+      [id]="inputId() ?? null"
+      [disabled]="disabled()"
+      [value]="query()"
+      [placeholder]="values().length === 0 ? placeholder() : (disabled() ? '' : ('select.addMore' | t))"
+      [attr.aria-expanded]="open()"
+      [attr.aria-controls]="open() ? listId : null"
+      [attr.aria-labelledby]="labelledBy() ?? null"
+      [attr.aria-describedby]="describedBy() || null"
+      [attr.aria-invalid]="invalid() || null"
+      [attr.aria-activedescendant]="open() && shown().length > 0 ? optionId(active()) : null"
+      (focus)="openList()"
+      (input)="onType($any($event.target).value)"
+      (keydown)="onKey($event)"
+      (blur)="onBlur()"
+    />
+  </div>
+  <span class="car" (mousedown)="$event.preventDefault()" (click)="$event.stopPropagation(); toggleOpen()">
+    <app-icon name="cd" />
+  </span>
+</div>
+
+@if (open()) {
+  <ul #panelEl class="pnl" appPortal role="listbox" aria-multiselectable="true" [id]="listId" [style]="panelStyle()">
+    @if (selectAllLabel() && enabledOptions().length > 1) {
+      <li class="bulk" role="presentation" (mousedown)="$event.preventDefault()">
+        <button type="button" class="bk" [disabled]="allSelected()" (click)="selectAll()">
+          {{ selectAllLabel() }}
+        </button>
+        @if (values().length > 0) {
+          <button type="button" class="bk clr" (click)="clearAll()">
+            {{ 'users.form.clearSelection' | t }}
+          </button>
+        }
+      </li>
+    }
+    @if (isCapped()) {
+      <li class="cap-hint" role="presentation" (mousedown)="$event.preventDefault()">
+        {{ 'select.recentHint' | t: { shown: shown().length, total: options().length } }}
+      </li>
+    }
+    @for (o of shown(); track o.value; let i = $index) {
+      <li
+        role="option"
+        [id]="optionId(i)"
+        [class.act]="i === active() && !o.disabled"
+        [class.sel]="isSelected(o.value)"
+        [class.dis]="o.disabled"
+        [attr.aria-selected]="isSelected(o.value)"
+        [attr.aria-disabled]="o.disabled || null"
+        (mousedown)="$event.preventDefault()"
+        (click)="toggleOption(o)"
+        (mousemove)="!o.disabled ? active.set(i) : null"
+      >
+        <span class="tx">
+          <span class="l1">
+            <b>{{ o.label }}</b>
+            @if (o.badge) {
+              <span class="bd" [class.am]="o.badgeTone === 'amber'">{{ o.badge }}</span>
+            }
+          </span>
+          @if (o.hint) {
+            <small>{{ o.hint }}</small>
+          }
+        </span>
+        <span class="ck" [class.on]="isSelected(o.value)" aria-hidden="true">
+          @if (isSelected(o.value)) {
+            <app-icon name="ok" />
+          }
+        </span>
+      </li>
+    } @empty {
+      <li class="nores" role="presentation" (mousedown)="$event.preventDefault()">
+        {{ 'select.none' | t: { text: query().trim() } }}
+      </li>
+    }
+  </ul>
+}

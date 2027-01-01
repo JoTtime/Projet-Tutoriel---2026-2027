@@ -4,6 +4,7 @@ import cm.saintjean.deliberation.academic.entity.Ecole;
 import java.util.Collection;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * The institutional e-mail domain of each school, stored with the school (PB-64). An account that uses the address of a
@@ -37,18 +38,23 @@ public final class SchoolEmailDomain {
     }
 
     /**
-     * Problem to report when the address is the one of a school the account does not belong to, or empty when they agree.
-     * An account with several schools (the single administrator) is not checked.
+     * Problem to report when the address belongs to a school that is not among the account's assigned schools,
+     * or empty when they agree. An account with several schools is allowed as long as the domain's school is included
+     * (PB-04); an external address belonging to no school is accepted anywhere.
      */
     public static Optional<String> mismatch(String email, Collection<Ecole> own, Collection<Ecole> every) {
-        if (own == null || own.size() != 1) {
+        if (own == null || own.isEmpty()) {
             return Optional.empty();
         }
-        String chosen = own.iterator().next().getCode();
         return schoolOf(email, every)
-            .filter(school -> !school.getCode().equalsIgnoreCase(chosen))
-            .map(school -> "the e-mail '" + email + "' is an address of " + school.getCode() + " (@"
-                + school.getDomaineEmail() + "): choose the school " + school.getCode() + ", not " + chosen);
+            .filter(school -> own.stream().noneMatch(assigned -> assigned.getCode().equalsIgnoreCase(school.getCode())))
+            .map(school -> {
+                String chosen = own.stream().map(Ecole::getCode).sorted().collect(Collectors.joining(", "));
+                return "the e-mail '" + email + "' is an address of " + school.getCode() + " (@"
+                    + school.getDomaineEmail() + "): " + (own.size() == 1
+                    ? "choose the school " + school.getCode() + ", not " + chosen
+                    : "include the school " + school.getCode() + " (assigned: " + chosen + ")");
+            });
     }
 
     private static String firstLabel(String host) {
