@@ -95,6 +95,7 @@
   background: var(--surface);
   border: 1px solid var(--field-line);
   box-shadow: var(--shadow-float);
+  overflow-y: auto;
   user-select: none;
   animation: pop 0.14s ease-out;
 }
@@ -230,25 +231,47 @@
   }
 
   &.mid {
-    background: var(--blue-soft);
-    color: var(--blue-text);
+    background: var(--blue);
+    color: #fff;
+
+    span {
+      color: #fff;
+    }
+
+    &:nth-child(7n + 1) {
+      border-radius: 999px 0 0 999px;
+    }
+
+    &:nth-child(7n) {
+      border-radius: 0 999px 999px 0;
+    }
   }
 
   &.start {
-    background: linear-gradient(90deg, transparent 50%, var(--blue-soft) 50%);
+    background: var(--blue);
+    border-radius: 999px 0 0 999px;
+
+    &:nth-child(7n) {
+      border-radius: 999px;
+    }
 
     span {
-      background: var(--blue);
+      background: var(--navy);
       color: #fff;
       font-weight: 700;
     }
   }
 
   &.end {
-    background: linear-gradient(270deg, transparent 50%, var(--blue-soft) 50%);
+    background: var(--blue);
+    border-radius: 0 999px 999px 0;
+
+    &:nth-child(7n + 1) {
+      border-radius: 999px;
+    }
 
     span {
-      background: var(--blue);
+      background: var(--navy);
       color: #fff;
       font-weight: 700;
     }
@@ -256,6 +279,12 @@
 
   &.single {
     background: transparent;
+    border-radius: 0;
+
+    span {
+      background: var(--blue);
+      color: #fff;
+    }
   }
 }
 

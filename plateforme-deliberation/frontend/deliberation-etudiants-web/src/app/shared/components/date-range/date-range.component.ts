@@ -338,15 +338,23 @@ export class DateRangeComponent {
   private positionPanel(): void {
     const rect = this.host.nativeElement.getBoundingClientRect();
     const width = 318;
-    const height = 392;
-    const below = window.innerHeight - rect.bottom - 12;
-    const above = rect.top - 12;
-    const up = below < height && above > below;
-    const left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12));
+    const estHeight = 380;
+    const margin = 12;
+    const below = window.innerHeight - rect.bottom - margin;
+    const above = rect.top - margin;
+    let top: number;
+    if (below >= estHeight || below >= above) {
+      top = Math.min(rect.bottom + 8, window.innerHeight - estHeight - margin);
+    } else {
+      top = rect.top - estHeight - 8;
+    }
+    top = Math.max(margin, top);
+    const left = Math.max(margin, Math.min(rect.left, window.innerWidth - width - margin));
     this.panelStyle.set({
       left: `${left}px`,
+      top: `${top}px`,
       width: `${width}px`,
-      ...(up ? { bottom: `${window.innerHeight - rect.top + 8}px` } : { top: `${rect.bottom + 8}px` })
+      maxHeight: `${window.innerHeight - margin * 2}px`
     });
   }
 
