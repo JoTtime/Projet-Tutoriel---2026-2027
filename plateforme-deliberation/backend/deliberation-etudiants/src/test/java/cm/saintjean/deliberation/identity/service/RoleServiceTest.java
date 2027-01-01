@@ -248,6 +248,22 @@ class RoleServiceTest {
         assertFalse(service.setActive(11L, false).actif());
     }
 
+    @Test
+    void copySchoolRolesCopiesOnlyActiveRolesOwnedBySourceWithFreshCodes() {
+        when(roles.saveAndFlush(any(Role.class))).thenAnswer(call -> call.getArgument(0));
+        Role inactiveOfNorth = role("OLD_ROLE", north);
+        inactiveOfNorth.setActif(false);
+        when(roles.findAll()).thenReturn(List.of(shared, ofNorth, inactiveOfNorth, ofSouth));
+        when(roles.findByCode("REGISTRAR")).thenReturn(Optional.of(ofNorth));
+
+        Ecole third = school(3L, "EAST");
+        long copied = service.copySchoolRoles(north, third);
+
+        assertEquals(1L, copied);
+        verify(roles).saveAndFlush(any(Role.class));
+        verify(audit).logInSchool(eq(3L), eq("Role"), any(), eq("CREATE"), isNull(), any(), isNull());
+    }
+
     private static Role role(String code, Ecole school) {
         return new Role(code, code, school, ClientType.WEB, "/", Set.of("VIEW_STATISTICS"));
     }

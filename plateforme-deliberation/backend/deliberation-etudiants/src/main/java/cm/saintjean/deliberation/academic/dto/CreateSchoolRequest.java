@@ -26,5 +26,13 @@ public record CreateSchoolRequest(
     String telephone,
 
     @Size(max = 200, message = "The address has 200 characters at most")
-    String adresse) {
+    String adresse,
+
+    /** Optional id of a source school whose configuration is copied into the new school (PB-64). */
+    Long copieDe) {
+
+    public CreateSchoolRequest(String code, String libelle, SchoolColor couleur, String domaineEmail,
+                               String email, String telephone, String adresse) {
+        this(code, libelle, couleur, domaineEmail, email, telephone, adresse, null);
+    }
 }

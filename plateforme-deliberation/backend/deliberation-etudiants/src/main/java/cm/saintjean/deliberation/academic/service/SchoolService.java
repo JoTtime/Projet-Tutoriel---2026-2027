@@ -3,6 +3,7 @@ package cm.saintjean.deliberation.academic.service;
 import cm.saintjean.deliberation.academic.dto.CreateSchoolRequest;
 import cm.saintjean.deliberation.academic.dto.MySchoolsResponse;
 import cm.saintjean.deliberation.academic.dto.MySchoolsResponse.MySchoolItem;
+import cm.saintjean.deliberation.academic.dto.SchoolCopySummary;
 import cm.saintjean.deliberation.academic.dto.SchoolResponse;
 import cm.saintjean.deliberation.academic.dto.UpdateSchoolLogoRequest;
 import cm.saintjean.deliberation.academic.dto.UpdateSchoolRequest;
@@ -63,15 +64,18 @@ public class SchoolService {
     private final AdminScope scope;
     private final AuditService audit;
     private final JdbcTemplate jdbc;
+    private final SchoolConfigurationCopy configurationCopy;
 
     public SchoolService(EcoleRepository schools, EcoleLogoRepository logos, UtilisateurRepository users,
-                         AdminScope scope, AuditService audit, JdbcTemplate jdbc) {
+                         AdminScope scope, AuditService audit, JdbcTemplate jdbc,
+                         SchoolConfigurationCopy configurationCopy) {
         this.schools = schools;
         this.logos = logos;
         this.users = users;
         this.scope = scope;
         this.audit = audit;
         this.jdbc = jdbc;
+        this.configurationCopy = configurationCopy;
     }
 
     /** Schools of the signed-in account, sorted by code, with settings, logo and counts. */
@@ -125,6 +129,8 @@ public class SchoolService {
         assertCodeAndNameFree(code, libelle, all, null);
         assertDomainFree(domaineEmail, all, null);
 
+        Ecole source = request.copieDe() == null ? null : findAccessible(request.copieDe());
+
         // Find accounts that manage every school BEFORE saving, otherwise the new school would break their count.
         List<Utilisateur> everySchoolManagers = users.findOfEverySchoolWith(Permission.MANAGE_SCHOOLS.name());
 
@@ -142,8 +148,17 @@ public class SchoolService {
             users.flush();
         }
 
-        audit.logInSchool(saved.getId(), ENTITY, saved.getId(), "CREATE", null, snapshot(saved), null);
-        return toResponse(saved, null, SchoolCounts.ZERO, true);
+        SchoolCopySummary copied = null;
+        Map<String, Object> after = snapshot(saved);
+        if (source != null) {
+            copied = configurationCopy.copy(source, saved);
+            after.put("copieDe", source.getCode());
+            after.put("copie", copied.toMap());
+        }
+
+        audit.logInSchool(saved.getId(), ENTITY, saved.getId(), "CREATE", null, after, null);
+        SchoolCounts counts = copied == null ? SchoolCounts.ZERO : new SchoolCounts(copied.filieres(), 0, 0);
+        return toResponse(saved, null, counts, true, copied);
     }
 
     @Transactional
@@ -487,6 +502,11 @@ public class SchoolService {
     }
 
     private static SchoolResponse toResponse(Ecole school, String logo, SchoolCounts counts, boolean modifiable) {
+        return toResponse(school, logo, counts, modifiable, null);
+    }
+
+    private static SchoolResponse toResponse(Ecole school, String logo, SchoolCounts counts, boolean modifiable,
+                                             SchoolCopySummary copie) {
         return new SchoolResponse(
             school.getId(),
             school.getCode(),
@@ -501,6 +521,7 @@ public class SchoolService {
             counts.filieres(),
             counts.classes(),
             counts.utilisateursExclusifs(),
-            modifiable);
+            modifiable,
+            copie);
     }
 }

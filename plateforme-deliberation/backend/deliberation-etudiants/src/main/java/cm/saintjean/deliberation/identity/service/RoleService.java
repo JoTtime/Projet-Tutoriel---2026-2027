@@ -142,6 +142,29 @@ public class RoleService {
         log(role, "DELETE", before, null);
     }
 
+    /** Copies active school-owned roles of source into target, with fresh unique codes and audit entries (PB-64). */
+    @Transactional
+    public long copySchoolRoles(Ecole source, Ecole target) {
+        List<Role> sourceRoles = roles.findAll().stream()
+            .filter(role -> role.isActif() && role.getEcole() != null
+                && role.getEcole().getId().equals(source.getId()))
+            .sorted(Comparator.comparing(Role::getId))
+            .toList();
+        long copied = 0;
+        for (Role original : sourceRoles) {
+            Role copy = roles.saveAndFlush(new Role(
+                freeCode(original.getLibelle()),
+                original.getLibelle(),
+                target,
+                original.getClient(),
+                original.getPageAccueil(),
+                original.getTickedPermissions()));
+            log(copy, "CREATE", null, snapshot(copy));
+            copied++;
+        }
+        return copied;
+    }
+
     // ------------------------------------------------------------------ helpers
 
     /** The role, only when the signed-in user sees it (otherwise 404) and may change it. */

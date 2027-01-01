@@ -21,5 +21,7 @@ public record SchoolResponse(
     /** Active accounts belonging only to this school (they lose access if it is deactivated). */
     long utilisateursExclusifs,
     /** True when the signed-in account manages every school and may edit this one. */
-    boolean modifiable) {
+    boolean modifiable,
+    /** Counts of configuration items copied at creation time; null when started empty or outside creation. */
+    SchoolCopySummary copie) {
 }

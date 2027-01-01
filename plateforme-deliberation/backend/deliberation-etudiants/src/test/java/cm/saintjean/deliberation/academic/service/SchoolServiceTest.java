@@ -16,6 +16,7 @@ import static org.mockito.Mockito.when;
 
 import cm.saintjean.deliberation.academic.dto.CreateSchoolRequest;
 import cm.saintjean.deliberation.academic.dto.MySchoolsResponse;
+import cm.saintjean.deliberation.academic.dto.SchoolCopySummary;
 import cm.saintjean.deliberation.academic.dto.SchoolResponse;
 import cm.saintjean.deliberation.academic.dto.UpdateSchoolLogoRequest;
 import cm.saintjean.deliberation.academic.dto.UpdateSchoolRequest;
@@ -55,6 +56,7 @@ class SchoolServiceTest {
     private AdminScope scope;
     private AuditService audit;
     private JdbcTemplate jdbc;
+    private SchoolConfigurationCopy configurationCopy;
     private SchoolService service;
 
     private Ecole alpha;
@@ -68,7 +70,8 @@ class SchoolServiceTest {
         scope = mock(AdminScope.class);
         audit = mock(AuditService.class);
         jdbc = mock(JdbcTemplate.class);
-        service = new SchoolService(schools, logos, users, scope, audit, jdbc);
+        configurationCopy = mock(SchoolConfigurationCopy.class);
+        service = new SchoolService(schools, logos, users, scope, audit, jdbc, configurationCopy);
 
         alpha = school(1L, "ALPHA", "Alpha Institute", SchoolColor.BLUE, "alpha");
         beta = school(2L, "BETA", "Beta School", SchoolColor.RED, "beta.edu");
@@ -312,6 +315,31 @@ class SchoolServiceTest {
         tooBig[7] = 0x0A;
         String bigUrl = "data:image/png;base64," + Base64.getEncoder().encodeToString(tooBig);
         assertThrows(BusinessException.class, () -> service.updateLogo(1L, new UpdateSchoolLogoRequest(bigUrl)));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void createsSchoolAsCopyOfSourceAndLogsCopySummary() {
+        SchoolCopySummary summary = new SchoolCopySummary(3, 5, 2, 4, 1, 8, 1);
+        when(configurationCopy.copy(eq(alpha), any(Ecole.class))).thenReturn(summary);
+
+        SchoolResponse created = service.create(new CreateSchoolRequest(
+            "GAMMA", "Gamma Copy", SchoolColor.PLUM, null, null, null, null, 1L));
+
+        assertEquals(summary, created.copie());
+        assertEquals(2L, created.filieres());
+        ArgumentCaptor<Map<String, Object>> afterCaptor = ArgumentCaptor.forClass(Map.class);
+        verify(audit).logInSchool(eq(3L), eq("Ecole"), eq(3L), eq("CREATE"), isNull(), afterCaptor.capture(), isNull());
+        assertEquals("ALPHA", afterCaptor.getValue().get("copieDe"));
+        assertEquals(summary.toMap(), afterCaptor.getValue().get("copie"));
+    }
+
+    @Test
+    void refusesCopyFromUnknownSourceSchoolWith404() {
+        when(schools.findById(999L)).thenReturn(Optional.empty());
+        assertThrows(NotFoundException.class, () -> service.create(new CreateSchoolRequest(
+            "GAMMA", "Gamma", SchoolColor.BLUE, null, null, null, null, 999L)));
+        verify(schools, never()).saveAndFlush(any());
     }
 
     private static Ecole school(Long id, String code, String libelle, SchoolColor color, String domain) {
