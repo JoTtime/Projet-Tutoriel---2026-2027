@@ -1,0 +1,373 @@
+/* Schools page: builds on Users table and Roles side panel styles. */
+
+.tr {
+  grid-template-columns: minmax(210px, 1.8fr) 120px minmax(150px, 1.2fr) 120px 170px;
+  gap: 16px;
+}
+
+.sc-id {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.sc-avatar {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  object-fit: contain;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  padding: 2px;
+
+  &.lg {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+  }
+}
+
+.sc-mono {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+
+  &.lg {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    font-size: 14px;
+  }
+}
+
+.tg.ok {
+  background: var(--teal-soft);
+  color: var(--teal-ink);
+}
+
+.sc-col {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+}
+
+.sc-cfg {
+  font-size: 13px;
+
+  small {
+    display: block;
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 11.5px;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* ---------- View panel ---------- */
+.vh {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 18px;
+
+  > div {
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--line-soft);
+  }
+
+  strong {
+    display: block;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+
+  small {
+    display: block;
+    margin-top: 4px;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+}
+
+.kv {
+  margin: 8px 0 0;
+  border-top: 1px solid var(--line);
+
+  > div {
+    display: grid;
+    grid-template-columns: 132px minmax(0, 1fr);
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line-soft);
+    font-size: 13px;
+  }
+
+  dt {
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+
+    &.muted {
+      color: var(--muted);
+      font-weight: 400;
+    }
+  }
+}
+
+/* ---------- Form controls ---------- */
+.pn {
+  width: min(520px, 100%);
+}
+
+.fh {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.sec-sub {
+  margin: 22px 0 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.start-mode,
+.color-set {
+  border: 0;
+  padding: 0;
+
+  legend {
+    padding: 0;
+    margin-bottom: 8px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+}
+
+.mode-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.mode-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 13px;
+  border: 1.5px solid var(--field-line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.18s var(--ease),
+    background-color 0.18s var(--ease);
+
+  b {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  small {
+    font-size: 11.5px;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+
+  &:hover:not(:disabled) {
+    border-color: var(--blue);
+  }
+
+  &.on {
+    border-color: var(--blue);
+    background: var(--blue-soft);
+  }
+
+  &:disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
+  }
+}
+
+.copy-box {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+
+  label {
+    margin-bottom: 6px;
+  }
+
+  select {
+    width: 100%;
+    height: 40px;
+    padding: 0 12px;
+    border: 1px solid var(--field-line);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+  }
+
+  .fh {
+    margin: 8px 0 0;
+  }
+}
+
+.color-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.color-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1.5px solid var(--field-line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    border-color 0.16s var(--ease),
+    background-color 0.16s var(--ease);
+
+  &:hover {
+    background: var(--surface-2);
+  }
+
+  &.on {
+    border-color: var(--blue);
+    background: var(--blue-soft);
+    font-weight: 600;
+  }
+}
+
+.color-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
+}
+
+.pv-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  transition: background-color 0.18s var(--ease);
+}
+
+.pv-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 99px;
+  font-size: 11.5px;
+  font-weight: 600;
+  transition:
+    background-color 0.18s var(--ease),
+    color 0.18s var(--ease);
+}
+
+.logo-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.logo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  .btn {
+    height: 36px;
+    padding: 0 14px;
+    font-size: 13px;
+  }
+}
+
+/* ---------- Responsive ---------- */
+@container (max-width: 920px) {
+  .tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px 14px;
+
+    &.h {
+      display: none;
+    }
+
+    .sc-col,
+    .sc-cfg,
+    .ppl {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+@media (max-width: 560px) {
+  .mode-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .color-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
