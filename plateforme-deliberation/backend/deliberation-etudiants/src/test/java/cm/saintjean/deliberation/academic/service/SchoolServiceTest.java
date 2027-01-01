@@ -17,6 +17,7 @@ import static org.mockito.Mockito.when;
 import cm.saintjean.deliberation.academic.dto.CreateSchoolRequest;
 import cm.saintjean.deliberation.academic.dto.MySchoolsResponse;
 import cm.saintjean.deliberation.academic.dto.SchoolResponse;
+import cm.saintjean.deliberation.academic.dto.UpdateSchoolLogoRequest;
 import cm.saintjean.deliberation.academic.dto.UpdateSchoolRequest;
 import cm.saintjean.deliberation.academic.entity.Ecole;
 import cm.saintjean.deliberation.academic.entity.EcoleLogo;
@@ -31,13 +32,17 @@ import cm.saintjean.deliberation.identity.entity.Utilisateur;
 import cm.saintjean.deliberation.identity.repository.UtilisateurRepository;
 import cm.saintjean.deliberation.identity.service.AdminScope;
 import cm.saintjean.deliberation.security.Permission;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -247,6 +252,66 @@ class SchoolServiceTest {
         SchoolResponse reactivated = service.setActive(2L, true);
         assertTrue(reactivated.actif());
         verify(audit).logInSchool(eq(2L), eq("Ecole"), eq(2L), eq("ACTIVATE"), any(), any(), isNull());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void uploadsReplacesAndDeletesLogoAndLogsOnlyTypeAndSize() {
+        when(logos.saveAndFlush(any(EcoleLogo.class))).thenAnswer(call -> call.getArgument(0));
+        byte[] png = new byte[] {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 1, 2};
+        String pngUrl = "data:application/octet-stream;base64," + Base64.getEncoder().encodeToString(png);
+
+        SchoolResponse withPng = service.updateLogo(1L, new UpdateSchoolLogoRequest(pngUrl));
+        assertTrue(withPng.logo().startsWith("data:image/png;base64,"));
+
+        ArgumentCaptor<Map<String, Object>> afterCaptor = ArgumentCaptor.forClass(Map.class);
+        verify(audit).logInSchool(eq(1L), eq("Ecole"), eq(1L), eq("UPDATE_LOGO"), isNull(), afterCaptor.capture(), isNull());
+        assertEquals(Map.of("type", "image/png", "size", png.length), afterCaptor.getValue());
+
+        // JPEG and WebP are also detected by their magic bytes
+        byte[] jpeg = new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 1};
+        SchoolResponse withJpeg = service.updateLogo(1L,
+            new UpdateSchoolLogoRequest("data:image/png;base64," + Base64.getEncoder().encodeToString(jpeg)));
+        assertTrue(withJpeg.logo().startsWith("data:image/jpeg;base64,"));
+
+        byte[] webp = new byte[] {'R', 'I', 'F', 'F', 12, 0, 0, 0, 'W', 'E', 'B', 'P', 'V', 'P', '8', ' '};
+        SchoolResponse withWebp = service.updateLogo(1L,
+            new UpdateSchoolLogoRequest("data:image/webp;base64," + Base64.getEncoder().encodeToString(webp)));
+        assertTrue(withWebp.logo().startsWith("data:image/webp;base64,"));
+
+        // Delete existing logo
+        EcoleLogo existing = new EcoleLogo(1L, "image/webp", webp);
+        when(logos.findById(1L)).thenReturn(Optional.of(existing));
+        service.deleteLogo(1L);
+        verify(logos).delete(existing);
+        verify(audit).logInSchool(eq(1L), eq("Ecole"), eq(1L), eq("DELETE_LOGO"),
+            eq(Map.of("type", "image/webp", "size", webp.length)), isNull(), isNull());
+    }
+
+    @Test
+    void refusesSvgFakePngInvalidBase64AndOversizedLogo() {
+        String svg = "data:image/svg+xml;base64,"
+            + Base64.getEncoder().encodeToString("<svg xmlns='http://www.w3.org/2000/svg'></svg>".getBytes(StandardCharsets.UTF_8));
+        assertThrows(BusinessException.class, () -> service.updateLogo(1L, new UpdateSchoolLogoRequest(svg)));
+
+        String fakePng = "data:image/png;base64,"
+            + Base64.getEncoder().encodeToString("<svg>not a png</svg>".getBytes(StandardCharsets.UTF_8));
+        assertThrows(BusinessException.class, () -> service.updateLogo(1L, new UpdateSchoolLogoRequest(fakePng)));
+
+        assertThrows(BusinessException.class, () -> service.updateLogo(1L, new UpdateSchoolLogoRequest("not-a-data-url")));
+        assertThrows(BusinessException.class, () -> service.updateLogo(1L, new UpdateSchoolLogoRequest("data:image/png;base64,!!!")));
+
+        byte[] tooBig = new byte[SchoolService.MAX_LOGO_BYTES + 1];
+        tooBig[0] = (byte) 0x89;
+        tooBig[1] = 'P';
+        tooBig[2] = 'N';
+        tooBig[3] = 'G';
+        tooBig[4] = 0x0D;
+        tooBig[5] = 0x0A;
+        tooBig[6] = 0x1A;
+        tooBig[7] = 0x0A;
+        String bigUrl = "data:image/png;base64," + Base64.getEncoder().encodeToString(tooBig);
+        assertThrows(BusinessException.class, () -> service.updateLogo(1L, new UpdateSchoolLogoRequest(bigUrl)));
     }
 
     private static Ecole school(Long id, String code, String libelle, SchoolColor color, String domain) {

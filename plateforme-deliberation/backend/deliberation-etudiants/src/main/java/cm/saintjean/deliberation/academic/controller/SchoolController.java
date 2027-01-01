@@ -2,6 +2,7 @@ package cm.saintjean.deliberation.academic.controller;
 
 import cm.saintjean.deliberation.academic.dto.CreateSchoolRequest;
 import cm.saintjean.deliberation.academic.dto.SchoolResponse;
+import cm.saintjean.deliberation.academic.dto.UpdateSchoolLogoRequest;
 import cm.saintjean.deliberation.academic.dto.UpdateSchoolRequest;
 import cm.saintjean.deliberation.academic.service.SchoolService;
 import cm.saintjean.deliberation.identity.dto.UpdateStatusRequest;
@@ -12,6 +13,7 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -59,5 +61,19 @@ public class SchoolController {
     @PatchMapping("/{id}/status")
     public SchoolResponse updateStatus(@PathVariable Long id, @Valid @RequestBody UpdateStatusRequest request) {
         return schoolService.setActive(id, request.actif());
+    }
+
+    @Operation(summary = "Upload or replace the logo of a school",
+        description = "Accepts PNG, JPEG or WebP up to 200 KB (verified from file bytes; SVG is refused).")
+    @PutMapping("/{id}/logo")
+    public SchoolResponse updateLogo(@PathVariable Long id, @Valid @RequestBody UpdateSchoolLogoRequest request) {
+        return schoolService.updateLogo(id, request);
+    }
+
+    @Operation(summary = "Remove the logo of a school")
+    @DeleteMapping("/{id}/logo")
+    public ResponseEntity<Void> deleteLogo(@PathVariable Long id) {
+        schoolService.deleteLogo(id);
+        return ResponseEntity.noContent().build();
     }
 }

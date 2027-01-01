@@ -4,6 +4,7 @@ import cm.saintjean.deliberation.academic.dto.CreateSchoolRequest;
 import cm.saintjean.deliberation.academic.dto.MySchoolsResponse;
 import cm.saintjean.deliberation.academic.dto.MySchoolsResponse.MySchoolItem;
 import cm.saintjean.deliberation.academic.dto.SchoolResponse;
+import cm.saintjean.deliberation.academic.dto.UpdateSchoolLogoRequest;
 import cm.saintjean.deliberation.academic.dto.UpdateSchoolRequest;
 import cm.saintjean.deliberation.academic.entity.Ecole;
 import cm.saintjean.deliberation.academic.entity.EcoleLogo;
@@ -20,6 +21,7 @@ import cm.saintjean.deliberation.identity.service.AdminScope;
 import cm.saintjean.deliberation.identity.service.SchoolEmailDomain;
 import cm.saintjean.deliberation.security.Permission;
 import java.text.Normalizer;
+import java.util.Base64;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
@@ -52,6 +54,8 @@ public class SchoolService {
     private static final Pattern PHONE_PATTERN = Pattern.compile("^[0-9 +().-]+$");
     private static final Set<String> PUBLIC_MAIL_PROVIDERS =
         Set.of("gmail", "yahoo", "outlook", "hotmail", "icloud");
+    static final int MAX_LOGO_BYTES = 200 * 1024;
+    private static final int MAX_LOGO_DATA_URL_LENGTH = 320 * 1024;
 
     private final EcoleRepository schools;
     private final EcoleLogoRepository logos;
@@ -193,6 +197,36 @@ public class SchoolService {
             .getOrDefault(school.getId(), SchoolCounts.ZERO), true);
     }
 
+    @Transactional
+    public SchoolResponse updateLogo(Long id, UpdateSchoolLogoRequest request) {
+        scope.assertManagesEverySchool(SETTINGS);
+        Ecole school = findAccessible(id);
+
+        DecodedLogo decoded = decodeAndVerifyLogo(request.logo());
+        EcoleLogo existing = logos.findById(school.getId()).orElse(null);
+        Map<String, Object> before = existing == null ? null : logoSnapshot(existing);
+
+        EcoleLogo saved = logos.saveAndFlush(new EcoleLogo(school.getId(), decoded.mimeType(), decoded.bytes()));
+        audit.logInSchool(school.getId(), ENTITY, school.getId(), "UPDATE_LOGO", before, logoSnapshot(saved), null);
+
+        return toResponse(school, saved.toDataUrl(), loadCounts(List.of(school.getId()))
+            .getOrDefault(school.getId(), SchoolCounts.ZERO), true);
+    }
+
+    @Transactional
+    public void deleteLogo(Long id) {
+        scope.assertManagesEverySchool(SETTINGS);
+        Ecole school = findAccessible(id);
+
+        EcoleLogo existing = logos.findById(school.getId()).orElse(null);
+        if (existing != null) {
+            Map<String, Object> before = logoSnapshot(existing);
+            logos.delete(existing);
+            logos.flush();
+            audit.logInSchool(school.getId(), ENTITY, school.getId(), "DELETE_LOGO", before, null, null);
+        }
+    }
+
     // ------------------------------------------------------------------ validation helpers
 
     private Ecole findAccessible(Long id) {
@@ -329,6 +363,75 @@ public class SchoolService {
 
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    // ------------------------------------------------------------------ logo decoding & magic bytes
+
+    private record DecodedLogo(String mimeType, byte[] bytes) {
+    }
+
+    /**
+     * Decodes a base64 data URL and detects the real image format from its first bytes (magic numbers),
+     * never trusting the announced MIME type. Accepts PNG, JPEG and WebP up to 200 KB; refuses SVG and fakes.
+     */
+    static DecodedLogo decodeAndVerifyLogo(String dataUrl) {
+        if (dataUrl == null || dataUrl.isBlank()) {
+            throw new BusinessException("The logo is required");
+        }
+        String trimmed = dataUrl.trim();
+        if (trimmed.length() > MAX_LOGO_DATA_URL_LENGTH) {
+            throw new BusinessException("The logo is too large (200 KB maximum)");
+        }
+        int comma = trimmed.indexOf(',');
+        if (!trimmed.startsWith("data:") || comma < 0 || !trimmed.substring(0, comma).endsWith(";base64")) {
+            throw new BusinessException("The logo must be sent as a base64 data URL (PNG, JPEG or WebP)");
+        }
+        String base64 = trimmed.substring(comma + 1).replaceAll("\\s+", "");
+        byte[] bytes;
+        try {
+            bytes = Base64.getDecoder().decode(base64);
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException("The logo is not valid base64 data");
+        }
+        if (bytes.length == 0) {
+            throw new BusinessException("The logo is empty");
+        }
+        if (bytes.length > MAX_LOGO_BYTES) {
+            throw new BusinessException("The logo is too large (200 KB maximum)");
+        }
+        String detected = detectImageType(bytes);
+        if (detected == null) {
+            throw new BusinessException("Unsupported logo format: only PNG, JPEG and WebP images are accepted (no SVG)");
+        }
+        return new DecodedLogo(detected, bytes);
+    }
+
+    private static String detectImageType(byte[] b) {
+        // PNG: 89 50 4E 47 0D 0A 1A 0A
+        if (b.length >= 8
+            && (b[0] & 0xFF) == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47
+            && b[4] == 0x0D && b[5] == 0x0A && b[6] == 0x1A && b[7] == 0x0A) {
+            return "image/png";
+        }
+        // JPEG: FF D8 FF
+        if (b.length >= 3
+            && (b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8 && (b[2] & 0xFF) == 0xFF) {
+            return "image/jpeg";
+        }
+        // WebP: RIFF....WEBP
+        if (b.length >= 12
+            && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F'
+            && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P') {
+            return "image/webp";
+        }
+        return null;
+    }
+
+    private static Map<String, Object> logoSnapshot(EcoleLogo logo) {
+        Map<String, Object> values = new LinkedHashMap<>();
+        values.put("type", logo.getType());
+        values.put("size", logo.getSize());
+        return values;
     }
 
     // ------------------------------------------------------------------ logos, counts & audit
