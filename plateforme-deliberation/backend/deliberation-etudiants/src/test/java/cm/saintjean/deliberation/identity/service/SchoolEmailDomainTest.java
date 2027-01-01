@@ -76,7 +76,14 @@ class SchoolEmailDomainTest {
     }
 
     @Test
-    void theAdministratorWithSeveralSchoolsIsNotChecked() {
-        assertTrue(SchoolEmailDomain.mismatch("a@lawschool.org", Set.of(med, arts), every).isEmpty());
+    void multiSchoolAccountsMustIncludeTheMatchingDomainSchool() {
+        // Multi-school account that includes the matching domain school is accepted (PB-04)
+        assertTrue(SchoolEmailDomain.mismatch("a@lawschool.org", Set.of(law, med), every).isEmpty());
+        // External / non-school e-mail is accepted for any multi-school assignment
+        assertTrue(SchoolEmailDomain.mismatch("admin@demo.local", Set.of(med, arts), every).isEmpty());
+        assertTrue(SchoolEmailDomain.mismatch("jury@gmail.com", Set.of(law, arts), every).isEmpty());
+        // Multi-school account that excludes the matching domain school is refused
+        String problem = SchoolEmailDomain.mismatch("a@lawschool.org", Set.of(med, arts), every).orElseThrow();
+        assertEquals("the e-mail 'a@lawschool.org' is an address of LAW (@lawschool): include the school LAW (assigned: ARTS, MED)", problem);
     }
 }

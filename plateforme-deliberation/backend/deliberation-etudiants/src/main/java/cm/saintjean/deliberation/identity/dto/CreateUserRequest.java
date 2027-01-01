@@ -27,12 +27,11 @@ public record CreateUserRequest(
     @Size(max = 150, message = "email is too long (150 maximum)")
     String email,
 
-    /** Exactly one role per account (checked again by the service). */
+    /** At least one active role usable in the assigned schools (PB-04). */
     @NotEmpty(message = "a role is required")
-    @Size(max = 1, message = "a user has exactly one role")
     Set<String> roles,
 
-    /** Code of one of the schools of the administrator (A3). The service enforces exactly one school (the single Administrator account has them all). */
+    /** Codes of one or more active schools of the administrator (PB-04, A3). */
     @NotEmpty(message = "a school is required")
     Set<String> ecoles) {
 }
