@@ -1,0 +1,299 @@
+<nav class="bc" [attr.aria-label]="'common.breadcrumb' | t">
+  <a routerLink="/administration">{{ 'nav.administration' | t }}</a><app-icon name="cr" />
+  <a routerLink="/administration/schools">{{ 'nav.schools' | t }}</a>
+  @if (school(); as s) {
+    <app-icon name="cr" /><b>{{ s.label }}</b>
+  }
+</nav>
+
+@if (loading()) {
+  <section class="sec-card"><p class="state" role="status">{{ 'struct.loading' | t }}</p></section>
+} @else if (school(); as s) {
+  <section class="hero detail rise" [style.--sc-accent]="swatchOf(s.color)" style="--i: 0">
+    <div class="hero-left">
+      @if (s.logo) {
+        <img class="sc-avatar xl" [src]="s.logo" [alt]="s.label" width="68" height="68" />
+      } @else {
+        <span class="sc-mono xl" [style.background]="swatchOf(s.color)" aria-hidden="true">{{ initialsOf(s) }}</span>
+      }
+      <div>
+        <div class="tags">
+          <span class="m-code">{{ s.code }}</span>
+          <span class="tag sm-tag" [class.green]="s.active" [class.amber]="!s.active">
+            {{ (s.active ? 'schools.status.active' : 'schools.status.inactive') | t }}
+          </span>
+        </div>
+        <h1>{{ s.label }}</h1>
+        <p>{{ s.emailDomain || ('schools.view.noDomain' | t) }}</p>
+      </div>
+    </div>
+    <div class="acts">
+      <a class="btn g" routerLink="/administration/schools"><app-icon name="chev-l" />{{ 'schools.detail.back' | t }}</a>
+      @if (canManageProgrammes) {
+        <button type="button" class="btn w" (click)="openProgrammes()"><app-icon name="layers" />{{ 'schools.detail.manageProgrammes' | t }}</button>
+      }
+      @if (canManageUsers) {
+        <a class="btn g" routerLink="/administration/users"><app-icon name="users" />{{ 'schools.detail.manageUsers' | t }}</a>
+      }
+    </div>
+  </section>
+
+  <div class="g4 kt rise" style="--i: 1">
+    <div class="tile t-blue">
+      <div class="th"><span class="ti"><app-icon name="layers" /></span>{{ 'struct.kpi.programmes' | t }}</div>
+      <p class="big">{{ structure()?.programmes?.length ?? s.programmes }}</p>
+      <p class="ctx">{{ 'struct.kpi.programmesNote' | t }}</p>
+      <span class="deco" aria-hidden="true"><app-icon name="layers" /></span>
+    </div>
+    <div class="tile t-sky">
+      <div class="th"><span class="ti"><app-icon name="cap" /></span>{{ 'struct.kpi.cohorts' | t }}</div>
+      <p class="big">{{ structure()?.cohorts?.length ?? s.cohorts }}</p>
+      <p class="ctx">{{ 'struct.kpi.cohortsNote' | t }}</p>
+      <span class="deco" aria-hidden="true"><app-icon name="cap" /></span>
+    </div>
+    <div class="tile t-teal">
+      <div class="th"><span class="ti"><app-icon name="grid" /></span>{{ 'struct.kpi.cycles' | t }}</div>
+      <p class="big">{{ structure()?.cycles?.length ?? 0 }}</p>
+      <p class="ctx">{{ 'struct.kpi.cyclesNote' | t }}</p>
+      <span class="deco" aria-hidden="true"><app-icon name="grid" /></span>
+    </div>
+    <div class="tile t-amber">
+      <div class="th"><span class="ti"><app-icon name="users" /></span>{{ 'schools.detail.accountsTitle' | t }}</div>
+      <p class="big">{{ accounts().length || s.exclusiveUsers }}</p>
+      <p class="ctx">{{ s.exclusiveUsers === 0 ? ('schools.people.zero' | t) : i18n.plural('schools.people', s.exclusiveUsers) }}</p>
+      <span class="deco" aria-hidden="true"><app-icon name="users" /></span>
+    </div>
+  </div>
+
+  <div class="sc-cards rise" style="--i: 2">
+    <div class="card info-box">
+      <h3><app-icon name="sliders" />{{ 'schools.view.settings' | t }}</h3>
+      <dl class="kv">
+        <div><dt>{{ 'schools.form.code' | t }}</dt><dd><b>{{ s.code }}</b></dd></div>
+        <div>
+          <dt>{{ 'schools.form.color' | t }}</dt>
+          <dd class="sc-col">
+            <span class="swatch" [style.background]="swatchOf(s.color)" aria-hidden="true"></span>
+            <span>{{ 'schoolColor.' + s.color | t }}</span>
+          </dd>
+        </div>
+        <div><dt>{{ 'schools.form.domain' | t }}</dt><dd [class.muted]="!s.emailDomain">{{ s.emailDomain || ('schools.view.noDomain' | t) }}</dd></div>
+      </dl>
+    </div>
+
+    <div class="card info-box">
+      <h3><app-icon name="mail" />{{ 'schools.view.contacts' | t }}</h3>
+      <dl class="kv">
+        <div><dt>{{ 'schools.form.email' | t }}</dt><dd [class.muted]="!s.email">{{ s.email || ('schools.view.notSet' | t) }}</dd></div>
+        <div><dt>{{ 'schools.form.phone' | t }}</dt><dd [class.muted]="!s.phone">{{ s.phone || ('schools.view.notSet' | t) }}</dd></div>
+        <div><dt>{{ 'schools.form.address' | t }}</dt><dd [class.muted]="!s.address">{{ s.address || ('schools.view.notSet' | t) }}</dd></div>
+      </dl>
+    </div>
+  </div>
+
+  @if (structure(); as st) {
+    <section id="structure" class="sec-card rise" style="--i: 2">
+      <div class="sec-head">
+        <div>
+          <h2>{{ 'schools.detail.structureTitle' | t }}</h2>
+          <p>{{ 'schools.detail.structureLead' | t }}</p>
+        </div>
+        @if (canManageProgrammes) {
+          <button type="button" class="btn sm" (click)="openProgrammes()">{{ 'schools.detail.manageProgrammes' | t }} <app-icon name="arr" /></button>
+        }
+      </div>
+      <div class="struct-grid">
+        <div>
+          <h4>{{ 'struct.cyclesTitle' | t }} ({{ st.cycles.length }})</h4>
+          <div class="chip-wrap">
+            @for (c of st.cycles; track c.id) {
+              <span class="tag blue">{{ cycleDisplay(c.code, c.label) }}</span>
+            } @empty {
+              <span class="muted">{{ 'struct.cyclesEmpty' | t }}</span>
+            }
+          </div>
+        </div>
+        <div>
+          <h4>{{ 'struct.programmesTitle' | t }} ({{ st.programmes.length }})</h4>
+          <div class="chip-wrap">
+            @for (p of st.programmes; track p.id) {
+              <span class="tag green">{{ p.label }}</span>
+            } @empty {
+              <span class="muted">{{ 'struct.programmesEmpty' | t }}</span>
+            }
+          </div>
+        </div>
+        <div>
+          <h4>{{ 'struct.levelsTitle' | t }} ({{ st.levels.length }})</h4>
+          <div class="chip-wrap">
+            @for (l of st.levels; track l.id) {
+              <span class="tag amber">{{ l.label }}</span>
+            } @empty {
+              <span class="muted">{{ 'struct.levelsEmpty' | t }}</span>
+            }
+          </div>
+        </div>
+        <div>
+          <h4>{{ 'struct.specsTitle' | t }} ({{ st.specialisations.length }})</h4>
+          <div class="chip-wrap">
+            @for (sp of st.specialisations; track sp.id) {
+              <span class="tag">{{ sp.label }}</span>
+            } @empty {
+              <span class="muted">{{ 'struct.specsEmpty' | t }}</span>
+            }
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="cohorts" class="sec-card rise" style="--i: 3">
+      <div class="sec-head">
+        <div>
+          <h2>{{ 'struct.cohortsTitle' | t }}</h2>
+          <p>{{ 'struct.cohortsLead' | t }}</p>
+        </div>
+        <span class="tag blue">{{ st.cohorts.length }}</span>
+      </div>
+      @if (st.cohorts.length === 0) {
+        <p class="state">{{ 'struct.cohortsEmpty' | t }}</p>
+      } @else {
+        <div class="tbl-tools">
+          <div class="sbox">
+            <app-icon name="search" />
+            <input type="search" [placeholder]="'struct.searchCohorts' | t" [value]="cohortSearch()" (input)="cohortSearch.set($any($event.target).value); cohortPage.set(0)" />
+          </div>
+        </div>
+        <div class="tbl-wrap">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>{{ 'struct.col.cohort' | t }}</th>
+                <th>{{ 'struct.col.cycle' | t }}</th>
+                <th>{{ 'struct.col.programme' | t }}</th>
+                <th>{{ 'struct.col.specialisation' | t }}</th>
+                <th>{{ 'struct.col.level' | t }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (c of pagedCohorts(); track c.id) {
+                <tr>
+                  <td><strong>{{ c.label }}</strong></td>
+                  <td>{{ cycleDisplay(c.cycleCode, c.cycleLabel) }}</td>
+                  <td>{{ c.programmeLabel ?? '-' }}</td>
+                  <td>{{ c.specialisationLabel ?? '-' }}</td>
+                  <td><span class="tag blue">{{ 'delib.level' | t: { n: c.level } }}</span></td>
+                </tr>
+              } @empty {
+                <tr><td colspan="5" class="state">{{ 'struct.cohortsNoMatch' | t }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (filteredCohorts().length > 0) {
+          <div class="sec-foot pg-foot">
+            <span class="num">{{ 'table.showing' | t: { from: cohortFrom(), to: cohortTo(), total: filteredCohorts().length } }}</span>
+            <div class="pg">
+              <span class="per-page">
+                <small>{{ 'table.perPage' | t }}</small>
+                <app-select class="sz" [compact]="true" [options]="pageSizeOptions" [ngModel]="'' + cohortPageSize()" (ngModelChange)="setCohortPageSize($event)" />
+              </span>
+              <button class="ib" type="button" [disabled]="cohortSafePage() === 0" (click)="cohortPage.set(cohortSafePage() - 1)">
+                <app-icon name="cr" style="transform: rotate(180deg)" />
+              </button>
+              <span class="num">{{ 'users.page.of' | t: { page: cohortSafePage() + 1, pages: cohortTotalPages() } }}</span>
+              <button class="ib" type="button" [disabled]="cohortSafePage() + 1 >= cohortTotalPages()" (click)="cohortPage.set(cohortSafePage() + 1)">
+                <app-icon name="cr" />
+              </button>
+            </div>
+          </div>
+        }
+      }
+    </section>
+  }
+
+  @if (canManageUsers) {
+    <section id="accounts" class="sec-card rise" style="--i: 4">
+      <div class="sec-head">
+        <div>
+          <h2>{{ 'schools.detail.accountsTitle' | t }}</h2>
+          <p>{{ 'schools.detail.accountsLead' | t }}</p>
+        </div>
+        <span class="tag blue">{{ accounts().length }}</span>
+      </div>
+      @if (accounts().length === 0) {
+        <p class="state">{{ 'schools.detail.accountsEmpty' | t }}</p>
+      } @else {
+        <div class="tbl-tools">
+          <div class="sbox">
+            <app-icon name="search" />
+            <input type="search" [placeholder]="'schools.detail.accountsSearch' | t" [value]="accountSearch()" (input)="accountSearch.set($any($event.target).value); accountPage.set(0)" />
+          </div>
+        </div>
+        <div class="tbl-wrap">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>{{ 'users.col.user' | t }}</th>
+                <th>{{ 'users.col.role' | t }}</th>
+                <th>{{ 'users.col.lastSignIn' | t }}</th>
+                <th>{{ 'users.col.status' | t }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (u of pagedAccounts(); track u.id) {
+                <tr>
+                  <td>
+                    <div class="nm">
+                      <i>{{ userInitials(u) }}</i>
+                      <div>{{ u.firstName }} {{ u.lastName }}<small>{{ u.email }}</small></div>
+                    </div>
+                  </td>
+                  <td>
+                    <div class="chip-wrap">
+                      @for (r of u.roles; track r) {
+                        <span class="tag blue">{{ r | roleName }}</span>
+                      }
+                    </div>
+                  </td>
+                  <td>{{ i18n.signInLabel(u.lastSignInAt) }}</td>
+                  <td>
+                    <span class="tag" [class.green]="u.active" [class.amber]="!u.active">
+                      {{ (u.active ? 'users.status.active' : 'users.status.deactivated') | t }}
+                    </span>
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="4" class="state">{{ 'users.empty' | t }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (filteredAccounts().length > 0) {
+          <div class="sec-foot pg-foot">
+            <span class="num">{{ 'table.showing' | t: { from: accountFrom(), to: accountTo(), total: filteredAccounts().length } }}</span>
+            <div class="pg">
+              <span class="per-page">
+                <small>{{ 'table.perPage' | t }}</small>
+                <app-select class="sz" [compact]="true" [options]="pageSizeOptions" [ngModel]="'' + accountPageSize()" (ngModelChange)="setAccountPageSize($event)" />
+              </span>
+              <button class="ib" type="button" [disabled]="accountSafePage() === 0" (click)="accountPage.set(accountSafePage() - 1)">
+                <app-icon name="cr" style="transform: rotate(180deg)" />
+              </button>
+              <span class="num">{{ 'users.page.of' | t: { page: accountSafePage() + 1, pages: accountTotalPages() } }}</span>
+              <button class="ib" type="button" [disabled]="accountSafePage() + 1 >= accountTotalPages()" (click)="accountPage.set(accountSafePage() + 1)">
+                <app-icon name="cr" />
+              </button>
+            </div>
+          </div>
+        }
+      }
+    </section>
+  }
+} @else {
+  <section class="sec-card">
+    <div class="state">
+      <p>{{ 'schools.detail.notFound' | t }}</p>
+      <a class="btn p" routerLink="/administration/schools">{{ 'schools.detail.back' | t }}</a>
+    </div>
+  </section>
+}

@@ -1064,5 +1064,16 @@
   "struct.kpi.levelsNote": "{specs} specialisations configured",
   "struct.searchCohorts": "Search cohort, programme, cycle or specialisation...",
   "struct.filter.allCycles": "All cycles",
-  "struct.cohortsNoMatch": "No cohort matches your search."
+  "struct.cohortsNoMatch": "No cohort matches your search.",
+  "schools.view.viewAll": "View full school",
+  "schools.detail.back": "All schools",
+  "schools.detail.manageProgrammes": "Manage programmes",
+  "schools.detail.manageUsers": "Manage users",
+  "schools.detail.notFound": "This school could not be found.",
+  "schools.detail.structureTitle": "Academic structure",
+  "schools.detail.structureLead": "Cycles, programmes, specialisations and levels configured for this school.",
+  "schools.detail.accountsTitle": "Accounts in this school",
+  "schools.detail.accountsLead": "Active and deactivated accounts linked to this school.",
+  "schools.detail.accountsEmpty": "No account linked to this school yet.",
+  "schools.detail.accountsSearch": "Search an account by name, e-mail or role..."
 }

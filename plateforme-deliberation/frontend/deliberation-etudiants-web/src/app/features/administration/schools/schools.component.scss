@@ -143,16 +143,47 @@
   -webkit-backdrop-filter: blur(10px);
 }
 
-/* ---------- Centered View Modal ---------- */
+/* ---------- Centered View Modal with Liquid-Glass Rim ---------- */
 .pn.sc-modal {
-  width: min(680px, calc(100vw - 32px));
+  width: min(696px, calc(100vw - 32px));
   height: auto;
   max-height: calc(100dvh - 48px);
-  border-radius: 22px;
+  display: block;
+  padding: 8px;
+  border-radius: 28px;
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.54) 0%, rgba(255, 255, 255, 0.18) 45%, rgba(255, 255, 255, 0.32) 100%),
+    rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(22px) saturate(185%);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.58);
+  box-shadow:
+    inset 1.5px 1.5px 1px rgba(255, 255, 255, 0.92),
+    inset -1.5px -1.5px 1px rgba(255, 255, 255, 0.35),
+    0 28px 70px -18px rgba(15, 23, 42, 0.52);
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 28px 70px -20px rgba(15, 23, 42, 0.55);
   animation: modal-pop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sc-modal-inner {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: calc(100dvh - 66px);
+  border-radius: 21px;
+  background: var(--surface);
+  overflow: hidden;
+  box-shadow: 0 2px 12px -4px rgba(15, 23, 42, 0.16);
+}
+
+:host-context([data-theme='dark']) .pn.sc-modal {
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.05) 50%, rgba(255, 255, 255, 0.12) 100%),
+    rgba(30, 31, 34, 0.35);
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 1.5px 1.5px 1px rgba(255, 255, 255, 0.28),
+    inset -1.5px -1.5px 1px rgba(255, 255, 255, 0.08),
+    0 32px 80px -20px rgba(0, 0, 0, 0.78);
 }
 
 @keyframes modal-pop {
@@ -236,6 +267,34 @@
   border-radius: 14px;
   background: var(--surface-2);
   border: 1px solid var(--line-soft);
+  color: var(--text);
+  text-decoration: none;
+  transition:
+    border-color 0.16s var(--ease),
+    transform 0.16s var(--ease),
+    box-shadow 0.16s var(--ease);
+
+  &.link:hover {
+    border-color: var(--blue);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-card);
+
+    .st-go {
+      color: var(--blue-text);
+      transform: translateX(2px);
+    }
+  }
+
+  .st-go {
+    margin-left: auto;
+    color: var(--muted);
+    transition: transform 0.16s var(--ease), color 0.16s;
+
+    ::ng-deep .i {
+      width: 14px;
+      height: 14px;
+    }
+  }
 
   strong {
     display: block;
@@ -282,6 +341,7 @@
   h3 {
     display: flex;
     align-items: center;
+    justify-content: flex-start;
     gap: 8px;
     margin: 0 0 10px;
     font-size: 13.5px;
@@ -335,10 +395,21 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 10px;
   padding: 16px 26px;
   border-top: 1px solid var(--line);
   background: var(--surface);
+
+  .view-all {
+    margin-right: auto;
+    color: var(--blue-text);
+    border-color: var(--field-line);
+
+    &:hover {
+      border-color: var(--blue);
+    }
+  }
 
   .fact {
     margin: 0 auto 0 0;

@@ -79,7 +79,9 @@
       <app-select
         class="flt"
         [compact]="true"
-        [searchable]="roles().length > 5"
+        [searchable]="true"
+        recentKey="filter-role"
+        [defaultLimit]="5"
         [options]="roleFilterOptions()"
         [ngModel]="roleFilter()"
         (ngModelChange)="setRole($event)"
@@ -87,7 +89,9 @@
       <app-select
         class="flt"
         [compact]="true"
-        [searchable]="schools().length > 5"
+        [searchable]="true"
+        recentKey="filter-school"
+        [defaultLimit]="5"
         [options]="schoolFilterOptions()"
         [ngModel]="schoolFilter()"
         (ngModelChange)="setSchool($event)"
@@ -219,7 +223,7 @@
       </div>
       <div class="f">
         <label id="rl-label" for="rl">{{ 'users.form.role' | t }}</label>
-        <app-select inputId="rl" labelledBy="rl-label" formControlName="role" [searchable]="true" [options]="roleOptions()" [placeholder]="'users.form.rolePlaceholder' | t" [invalid]="!!errors().role" [describedBy]="errors().role ? 'err-role' : ''" />
+        <app-select inputId="rl" labelledBy="rl-label" formControlName="role" [searchable]="true" recentKey="user-role" [defaultLimit]="5" [options]="roleOptions()" [placeholder]="'users.form.rolePlaceholder' | t" [invalid]="!!errors().role" [describedBy]="errors().role ? 'err-role' : ''" />
         @if (errors().role) {
           <p class="fe" id="err-role" role="alert">{{ errors().role }}</p>
         } @else {
@@ -228,7 +232,7 @@
       </div>
       <div class="f">
         <label id="sc-label" for="sc">{{ 'users.form.school' | t }}</label>
-        <app-select inputId="sc" labelledBy="sc-label" formControlName="school" [options]="schoolOptions()" [placeholder]="'users.form.schoolPlaceholder' | t" [invalid]="!!errors().school" [describedBy]="errors().school ? 'err-school' : ''" />
+        <app-select inputId="sc" labelledBy="sc-label" formControlName="school" [searchable]="true" recentKey="user-school" [defaultLimit]="5" [options]="schoolOptions()" [placeholder]="'users.form.schoolPlaceholder' | t" [invalid]="!!errors().school" [describedBy]="errors().school ? 'err-school' : ''" />
         @if (errors().school) {
           <p class="fe" id="err-school" role="alert">{{ errors().school }}</p>
         } @else {

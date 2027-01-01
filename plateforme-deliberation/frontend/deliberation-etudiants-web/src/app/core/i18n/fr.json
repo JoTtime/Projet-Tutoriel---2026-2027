@@ -1064,5 +1064,16 @@
   "struct.kpi.levelsNote": "{specs} spécialités configurées",
   "struct.searchCohorts": "Chercher une promotion, filière, cycle ou spécialité...",
   "struct.filter.allCycles": "Tous les cycles",
-  "struct.cohortsNoMatch": "Aucune promotion ne correspond à cette recherche."
+  "struct.cohortsNoMatch": "Aucune promotion ne correspond à cette recherche.",
+  "schools.view.viewAll": "Voir toute l’école",
+  "schools.detail.back": "Toutes les écoles",
+  "schools.detail.manageProgrammes": "Gérer les filières",
+  "schools.detail.manageUsers": "Gérer les comptes",
+  "schools.detail.notFound": "Cette école est introuvable.",
+  "schools.detail.structureTitle": "Structure académique",
+  "schools.detail.structureLead": "Cycles, filières, spécialités et niveaux configurés pour cette école.",
+  "schools.detail.accountsTitle": "Comptes de cette école",
+  "schools.detail.accountsLead": "Comptes actifs et désactivés rattachés à cette école.",
+  "schools.detail.accountsEmpty": "Aucun compte rattaché à cette école pour le moment.",
+  "schools.detail.accountsSearch": "Chercher un compte par nom, e-mail ou rôle..."
 }
