@@ -6,6 +6,7 @@ import { of } from 'rxjs';
 
 import { ProfileApi } from '../../../core/api/profile.api';
 import { API_BASE_URL } from '../../../core/config/api.config';
+import { SchoolContextService } from '../../../core/services/school-context.service';
 import { RolesComponent } from './roles.component';
 
 const URL = `${API_BASE_URL}/roles`;
@@ -49,7 +50,8 @@ describe('RolesComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        { provide: ProfileApi, useValue: { me: () => of({ schools: ['SJI'] }) } }
+        { provide: ProfileApi, useValue: { me: () => of({ schools: ['SJI'] }) } },
+        { provide: SchoolContextService, useValue: { schoolName: (code: string) => (code === 'SJI' ? 'Engineering School' : code) } }
       ]
     });
     http = TestBed.inject(HttpTestingController);
@@ -125,7 +127,7 @@ describe('RolesComponent', () => {
     open([{ ...ADMIN, modifiable: false }, SECRETARY], ['MANAGE_USERS', 'MANAGE_ROLES']);
 
     page.edit(null);
-    expect(page.ownerNote()).toBe('It will belong to Saint Jean Ingénieur.');
+    expect(page.ownerNote()).toBe('It will belong to Engineering School.');
     expect(page.choices().map((choice) => choice.area)).toEqual(['MARKS']);
   });
 

@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
 import { IdleService } from './core/services/idle.service';
+import { SchoolContextService } from './core/services/school-context.service';
 import { ThemeService } from './core/services/theme.service';
 
 @Component({
@@ -17,5 +18,7 @@ export class AppComponent {
   constructor() {
     // Signs the person out after the inactivity delay (PB-07).
     inject(IdleService).start();
+    // Loads the signed-in account's schools and applies the active school's colour (PB-64).
+    inject(SchoolContextService).load();
   }
 }

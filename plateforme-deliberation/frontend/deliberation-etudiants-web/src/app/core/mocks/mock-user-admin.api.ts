@@ -7,16 +7,16 @@ import { UserAccount, UserAccountDraft, UserImportPreview } from '../models/user
 const HOUR = 3_600_000;
 const at = (hoursAgo: number): string => new Date(Date.now() - hoursAgo * HOUR).toISOString();
 
-/** Accounts of the mock-up "Users and roles". Also used by the mock sign-in. */
+/** Accounts of the sample dataset. Also used by the mock sign-in. */
 export const MOCK_USERS: UserAccount[] = [
-  { id: 1, login: 'r.tchinda@saintjean.cm', email: 'r.tchinda@saintjean.cm', firstName: 'Rodrigue', lastName: 'Tchinda', roles: ['GESTIONNAIRE'], schools: ['SJI'], active: true, lastSignInAt: at(1.5), mustChangePassword: false },
-  { id: 2, login: 'p.nkoulou@saintjean.cm', email: 'p.nkoulou@saintjean.cm', firstName: 'Pauline', lastName: 'Nkoulou', roles: ['PRESIDENT'], schools: ['SJI'], active: true, lastSignInAt: at(26), mustChangePassword: false },
-  { id: 3, login: 's.fotso@saintjean.cm', email: 's.fotso@saintjean.cm', firstName: 'Samuel', lastName: 'Fotso', roles: ['JURY'], schools: ['SJI'], active: true, lastSignInAt: at(50), mustChangePassword: false },
-  { id: 4, login: 'c.mballa@saintjean.cm', email: 'c.mballa@saintjean.cm', firstName: 'Carine', lastName: 'Mballa', roles: ['JURY'], schools: ['SJI', 'SJM'], active: true, lastSignInAt: null, mustChangePassword: false },
-  { id: 5, login: 'm.owona@saintjean.cm', email: 'm.owona@saintjean.cm', firstName: 'Marc', lastName: 'Owona', roles: ['GESTIONNAIRE', 'JURY'], schools: ['SJM'], active: true, lastSignInAt: null, mustChangePassword: false },
-  { id: 6, login: 'h.ngono@saintjean.cm', email: 'h.ngono@saintjean.cm', firstName: 'Hervé', lastName: 'Ngono', roles: ['AUDITEUR'], schools: ['SJI', 'SJM'], active: true, lastSignInAt: at(24 * 6), mustChangePassword: false },
-  { id: 7, login: 'a.bello@saintjean.cm', email: 'a.bello@saintjean.cm', firstName: 'Aïcha', lastName: 'Bello', roles: ['GESTIONNAIRE'], schools: ['SJM'], active: false, lastSignInAt: at(24 * 34), mustChangePassword: false },
-  { id: 8, login: 'd.essomba@saintjean.cm', email: 'd.essomba@saintjean.cm', firstName: 'Daniel', lastName: 'Essomba', roles: ['ADMIN'], schools: ['SJI', 'SJM'], active: true, lastSignInAt: at(0.8), mustChangePassword: false }
+  { id: 1, login: 'r.tchinda@university.edu', email: 'r.tchinda@university.edu', firstName: 'Rodrigue', lastName: 'Tchinda', roles: ['GESTIONNAIRE'], schools: ['SCH1'], active: true, lastSignInAt: at(1.5), mustChangePassword: false },
+  { id: 2, login: 'p.nkoulou@university.edu', email: 'p.nkoulou@university.edu', firstName: 'Pauline', lastName: 'Nkoulou', roles: ['PRESIDENT'], schools: ['SCH1'], active: true, lastSignInAt: at(26), mustChangePassword: false },
+  { id: 3, login: 's.fotso@university.edu', email: 's.fotso@university.edu', firstName: 'Samuel', lastName: 'Fotso', roles: ['JURY'], schools: ['SCH1'], active: true, lastSignInAt: at(50), mustChangePassword: false },
+  { id: 4, login: 'c.mballa@university.edu', email: 'c.mballa@university.edu', firstName: 'Carine', lastName: 'Mballa', roles: ['JURY'], schools: ['SCH1', 'SCH2'], active: true, lastSignInAt: null, mustChangePassword: false },
+  { id: 5, login: 'm.owona@university.edu', email: 'm.owona@university.edu', firstName: 'Marc', lastName: 'Owona', roles: ['GESTIONNAIRE', 'JURY'], schools: ['SCH2'], active: true, lastSignInAt: null, mustChangePassword: false },
+  { id: 6, login: 'h.ngono@university.edu', email: 'h.ngono@university.edu', firstName: 'Hervé', lastName: 'Ngono', roles: ['AUDITEUR'], schools: ['SCH1', 'SCH2'], active: true, lastSignInAt: at(24 * 6), mustChangePassword: false },
+  { id: 7, login: 'a.bello@university.edu', email: 'a.bello@university.edu', firstName: 'Aïcha', lastName: 'Bello', roles: ['GESTIONNAIRE'], schools: ['SCH2'], active: false, lastSignInAt: at(24 * 34), mustChangePassword: false },
+  { id: 8, login: 'd.essomba@university.edu', email: 'd.essomba@university.edu', firstName: 'Daniel', lastName: 'Essomba', roles: ['ADMIN'], schools: ['SCH1', 'SCH2'], active: true, lastSignInAt: at(0.8), mustChangePassword: false }
 ];
 
 /**
@@ -57,12 +57,12 @@ export class MockUserAdminApi {
   /** The backend reads the Excel file and checks each row. The mock returns a fixed sample. */
   previewImport(file: File): Observable<UserImportPreview> {
     const rows = [
-      { line: 2, firstName: 'Joseph', lastName: 'Abena', email: 'j.abena@saintjean.cm', roles: 'JURY', schools: 'SJI' },
-      { line: 3, firstName: 'Esther', lastName: 'Mvondo', email: 'e.mvondo@saintjean.cm', roles: 'GESTIONNAIRE', schools: 'SJM' },
-      { line: 4, firstName: 'Brice', lastName: 'Nanga', email: 'b.nanga@saintjean.cm', roles: 'JURY, PRESIDENT', schools: 'SJI' },
-      { line: 5, firstName: 'Lucie', lastName: 'Manga', email: 's.fotso@saintjean.cm', roles: 'JURY', schools: 'SJI' },
-      { line: 6, firstName: 'Alain', lastName: 'Ndongo', email: 'a.ndongo@saintjean.cm', roles: 'DOYEN', schools: 'SJM' },
-      { line: 7, firstName: 'Grace', lastName: 'Tamba', email: 'grace.tamba', roles: 'AUDITEUR', schools: 'SJI' }
+      { line: 2, firstName: 'Joseph', lastName: 'Abena', email: 'j.abena@university.edu', roles: 'JURY', schools: 'SCH1' },
+      { line: 3, firstName: 'Esther', lastName: 'Mvondo', email: 'e.mvondo@university.edu', roles: 'GESTIONNAIRE', schools: 'SCH2' },
+      { line: 4, firstName: 'Brice', lastName: 'Nanga', email: 'b.nanga@university.edu', roles: 'JURY, PRESIDENT', schools: 'SCH1' },
+      { line: 5, firstName: 'Lucie', lastName: 'Manga', email: 's.fotso@university.edu', roles: 'JURY', schools: 'SCH1' },
+      { line: 6, firstName: 'Alain', lastName: 'Ndongo', email: 'a.ndongo@university.edu', roles: 'DOYEN', schools: 'SCH2' },
+      { line: 7, firstName: 'Grace', lastName: 'Tamba', email: 'grace.tamba', roles: 'AUDITEUR', schools: 'SCH1' }
     ].map((r) => ({ ...r, error: this.checkRow(r.email, r.roles) }));
     return of({ file, fileName: file.name, rows }).pipe(delay(600));
   }

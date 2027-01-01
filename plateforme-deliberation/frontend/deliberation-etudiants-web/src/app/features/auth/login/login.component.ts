@@ -7,6 +7,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe } from '../../../core/i18n/t.pipe';
 import { AuthService, LoginResponse, MobileOnlyAccountError } from '../../../core/services/auth.service';
 import { GoogleSignInService } from '../../../core/services/google-sign-in.service';
+import { SchoolContextService } from '../../../core/services/school-context.service';
 import { ThemeService } from '../../../core/services/theme.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 
@@ -34,6 +35,7 @@ export class LoginComponent {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly google = inject(GoogleSignInService);
+  private readonly schoolContext = inject(SchoolContextService);
   private readonly theme = inject(ThemeService);
 
   readonly view = signal<View>('signin');
@@ -102,7 +104,8 @@ export class LoginComponent {
   readonly passwordsMatch = computed(() => this.confirmValue().length > 0 && this.confirmValue() === this.newPasswordValue());
 
   constructor() {
-    this.theme.resetBrand();
+    this.schoolContext.clear();
+    this.theme.resetColor();
     const token = this.route.snapshot.queryParamMap.get('token');
     if (token) {
       this.resetToken.set(token);
@@ -243,7 +246,7 @@ export class LoginComponent {
     });
   }
 
-  /** d.essomba@saintjean.cm becomes d••••••@saintjean.cm */
+  /** d.essomba@university.edu becomes d••••••@university.edu */
   masked(email: string): string {
     const [name, domain] = email.split('@');
     return domain ? `${name.charAt(0)}${'•'.repeat(Math.max(3, name.length - 1))}@${domain}` : email;
@@ -294,6 +297,7 @@ export class LoginComponent {
 
   /** The button becomes a round check, then the app opens. */
   private finish(): void {
+    this.schoolContext.load();
     this.done.set(true);
     setTimeout(() => this.goHome(), 650);
   }

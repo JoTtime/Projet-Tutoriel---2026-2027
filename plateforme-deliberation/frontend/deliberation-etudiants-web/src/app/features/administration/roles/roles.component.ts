@@ -13,7 +13,7 @@ import { RoleNamePipe, roleName } from '../../../core/i18n/role-name.pipe';
 import { TranslatePipe } from '../../../core/i18n/t.pipe';
 import { Permission } from '../../../core/models/permission.model';
 import { PermissionGroup, RoleInfo } from '../../../core/models/role-info.model';
-import { SCHOOLS } from '../../../core/models/school.model';
+import { SchoolContextService } from '../../../core/services/school-context.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { PortalDirective } from '../../../shared/directives/portal.directive';
@@ -44,6 +44,7 @@ const SHOWN = 3;
 })
 export class RolesComponent {
   private readonly api = inject(RoleApi);
+  private readonly schoolContext = inject(SchoolContextService);
   private readonly document = inject(DOCUMENT);
   readonly i18n = inject(I18nService);
   private readonly nameField = viewChild<ElementRef<HTMLInputElement>>('nameField');
@@ -114,7 +115,7 @@ export class RolesComponent {
   readonly ownerNote = computed(() =>
     (this.roles() ?? []).some((role) => role.school === null && role.editable)
       ? this.i18n.t('roles.owner.default')
-      : this.i18n.t('roles.owner.school', { school: this.mySchools().map(schoolName).join(', ') })
+      : this.i18n.t('roles.owner.school', { school: this.mySchools().map((code) => this.schoolContext.schoolName(code)).join(', ') })
   );
 
   // ---- deactivation or deletion, waiting for the confirmation
@@ -174,7 +175,7 @@ export class RolesComponent {
   }
 
   schoolOf(role: RoleInfo): string {
-    return schoolName(role.school ?? '');
+    return this.schoolContext.schoolName(role.school ?? '');
   }
 
   // ------------------------------------------------------------------ side panel
@@ -410,10 +411,6 @@ function toggled<T>(set: ReadonlySet<T>, value: T): Set<T> {
 
 function lowerFirst(text: string): string {
   return text.charAt(0).toLowerCase() + text.slice(1);
-}
-
-function schoolName(code: string): string {
-  return (SCHOOLS as Record<string, string>)[code] ?? code;
 }
 
 function statusOf(err: unknown): number {

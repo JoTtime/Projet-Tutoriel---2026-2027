@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { AcademicStructureApi } from '../../../core/api/academic-structure.api';
@@ -13,7 +13,7 @@ import {
   SchoolOption,
   SpecialisationOption
 } from '../../../core/models/academic-structure.model';
-import { ThemeService } from '../../../core/services/theme.service';
+import { SchoolContextService } from '../../../core/services/school-context.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { PortalDirective } from '../../../shared/directives/portal.directive';
@@ -26,8 +26,8 @@ type DeleteTarget =
   | { kind: 'level'; id: number; label: string };
 
 /**
- * Admin CRUD for programmes, specialisations and cohorts (classes) (PB-11 slice).
- * Strictly scoped to the active school workspace (e.g., SJI only on the SJI dashboard).
+ * Admin CRUD for programmes, specialisations, levels and cohorts (classes) (PB-11 / PB-64).
+ * Follows the currently active school selected in the top bar.
  */
 @Component({
   selector: 'app-programs',
@@ -39,7 +39,7 @@ type DeleteTarget =
 })
 export class ProgramsComponent {
   private readonly api = inject(AcademicStructureApi);
-  private readonly theme = inject(ThemeService);
+  private readonly schoolContext = inject(SchoolContextService);
   readonly i18n = inject(I18nService);
 
   readonly loading = signal(true);
@@ -94,13 +94,15 @@ export class ProgramsComponent {
   private toastTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
-    this.load();
+    effect(() => {
+      const code = this.schoolContext.currentSchool()?.code;
+      this.load(code);
+    });
   }
 
-  load(): void {
+  load(schoolCode: string | undefined = this.schoolContext.currentSchool()?.code): void {
     this.loading.set(true);
     this.loadFailed.set(false);
-    const schoolCode = this.theme.schoolTag();
     this.api.getStructure(schoolCode).subscribe({
       next: (data) => {
         this.activeSchool.set(data.schools[0] ?? null);

@@ -1,5 +1,7 @@
 <app-page-header title="ph.years.title" subtitle="years.sub" back="/administration" backLabel="nav.administration">
-  <button type="button" class="btn p" (click)="openCreate()"><app-icon name="plus" />{{ 'years.new' | t }}</button>
+  @if (canModifyYears()) {
+    <button type="button" class="btn p" (click)="openCreate()"><app-icon name="plus" />{{ 'years.new' | t }}</button>
+  }
 </app-page-header>
 
 <!-- The year chosen in the header (the open year by default): the main element of the page -->
@@ -27,22 +29,24 @@
         </div>
         <div class="cur-acts">
           <button type="button" class="btn" (click)="openDetail(y)"><app-icon name="eye" />{{ 'years.details' | t }}</button>
-          @if (canEdit(y)) {
-            <button type="button" class="btn" (click)="openEdit(y)"><app-icon name="edit" />{{ 'years.edit' | t }}</button>
-          }
-          @switch (y.status) {
-            @case ('PLANIFIEE') {
-              @if (isOver(y)) {
-                <button type="button" class="btn" (click)="askStatus(y, 'CLOTUREE')"><app-icon name="lock" />{{ 'years.action.CLOTUREE' | t }}</button>
-              } @else {
-                <button type="button" class="btn" (click)="askStatus(y, 'OUVERTE')"><app-icon name="ok" />{{ 'years.action.OUVERTE' | t }}</button>
+          @if (canModifyYears()) {
+            @if (canEdit(y)) {
+              <button type="button" class="btn" (click)="openEdit(y)"><app-icon name="edit" />{{ 'years.edit' | t }}</button>
+            }
+            @switch (y.status) {
+              @case ('PLANIFIEE') {
+                @if (isOver(y)) {
+                  <button type="button" class="btn" (click)="askStatus(y, 'CLOTUREE')"><app-icon name="lock" />{{ 'years.action.CLOTUREE' | t }}</button>
+                } @else {
+                  <button type="button" class="btn" (click)="askStatus(y, 'OUVERTE')"><app-icon name="ok" />{{ 'years.action.OUVERTE' | t }}</button>
+                }
               }
-            }
-            @case ('OUVERTE') {
-              <button type="button" class="btn" (click)="askStatus(y, 'CLOTUREE')"><app-icon name="lock" />{{ 'years.action.CLOTUREE' | t }}</button>
-            }
-            @case ('CLOTUREE') {
-              <button type="button" class="btn" (click)="askStatus(y, 'ARCHIVEE')"><app-icon name="lock" />{{ 'years.action.ARCHIVEE' | t }}</button>
+              @case ('OUVERTE') {
+                <button type="button" class="btn" (click)="askStatus(y, 'CLOTUREE')"><app-icon name="lock" />{{ 'years.action.CLOTUREE' | t }}</button>
+              }
+              @case ('CLOTUREE') {
+                <button type="button" class="btn" (click)="askStatus(y, 'ARCHIVEE')"><app-icon name="lock" />{{ 'years.action.ARCHIVEE' | t }}</button>
+              }
             }
           }
         </div>
@@ -125,7 +129,7 @@
   } @else if (shown().length === 0) {
     <div class="state">
       <p>{{ (years().length === 0 ? 'years.empty' : 'years.emptyFilter') | t }}</p>
-      @if (years().length === 0) {
+      @if (years().length === 0 && canModifyYears()) {
         <button type="button" class="btn" (click)="openCreate()"><app-icon name="plus" />{{ 'years.new' | t }}</button>
       }
     </div>
@@ -164,26 +168,30 @@
               </td>
               <td class="r">
                 <span class="row-acts" (click)="$event.stopPropagation()">
-                  @if (canEdit(y)) {
-                    <button type="button" class="btn sm" [attr.aria-label]="'years.editOf' | t: { label: y.label }" (click)="openEdit(y)">{{ 'years.edit' | t }}</button>
-                  }
-                  @switch (y.status) {
-                    @case ('PLANIFIEE') {
-                      @if (isOver(y)) {
+                  @if (canModifyYears()) {
+                    @if (canEdit(y)) {
+                      <button type="button" class="btn sm" [attr.aria-label]="'years.editOf' | t: { label: y.label }" (click)="openEdit(y)">{{ 'years.edit' | t }}</button>
+                    }
+                    @switch (y.status) {
+                      @case ('PLANIFIEE') {
+                        @if (isOver(y)) {
+                          <button type="button" class="btn sm" (click)="askStatus(y, 'CLOTUREE')">{{ 'years.action.CLOTUREE' | t }}</button>
+                        } @else {
+                          <button type="button" class="btn sm" (click)="askStatus(y, 'OUVERTE')">{{ 'years.action.OUVERTE' | t }}</button>
+                        }
+                      }
+                      @case ('OUVERTE') {
                         <button type="button" class="btn sm" (click)="askStatus(y, 'CLOTUREE')">{{ 'years.action.CLOTUREE' | t }}</button>
-                      } @else {
-                        <button type="button" class="btn sm" (click)="askStatus(y, 'OUVERTE')">{{ 'years.action.OUVERTE' | t }}</button>
+                      }
+                      @case ('CLOTUREE') {
+                        <button type="button" class="btn sm" (click)="askStatus(y, 'ARCHIVEE')">{{ 'years.action.ARCHIVEE' | t }}</button>
+                      }
+                      @default {
+                        <span class="ro">{{ 'common.readOnly' | t }}</span>
                       }
                     }
-                    @case ('OUVERTE') {
-                      <button type="button" class="btn sm" (click)="askStatus(y, 'CLOTUREE')">{{ 'years.action.CLOTUREE' | t }}</button>
-                    }
-                    @case ('CLOTUREE') {
-                      <button type="button" class="btn sm" (click)="askStatus(y, 'ARCHIVEE')">{{ 'years.action.ARCHIVEE' | t }}</button>
-                    }
-                    @default {
-                      <span class="ro">{{ 'common.readOnly' | t }}</span>
-                    }
+                  } @else {
+                    <span class="ro">{{ 'common.readOnly' | t }}</span>
                   }
                 </span>
               </td>
@@ -218,26 +226,28 @@
 
       <p class="meaning"><app-icon [name]="d.status === 'CLOTUREE' || d.status === 'ARCHIVEE' ? 'lock' : 'clock'" />{{ 'years.meaning.' + d.status | t }}</p>
 
-      <div class="pane-acts">
-        @if (canEdit(d)) {
-          <button type="button" class="btn" (click)="openEdit(d)"><app-icon name="edit" />{{ 'years.edit' | t }}</button>
-        }
-        @switch (d.status) {
-          @case ('PLANIFIEE') {
-            @if (isOver(d)) {
+      @if (canModifyYears()) {
+        <div class="pane-acts">
+          @if (canEdit(d)) {
+            <button type="button" class="btn" (click)="openEdit(d)"><app-icon name="edit" />{{ 'years.edit' | t }}</button>
+          }
+          @switch (d.status) {
+            @case ('PLANIFIEE') {
+              @if (isOver(d)) {
+                <button type="button" class="btn" (click)="askStatus(d, 'CLOTUREE')"><app-icon name="lock" />{{ 'years.action.CLOTUREE' | t }}</button>
+              } @else {
+                <button type="button" class="btn" (click)="askStatus(d, 'OUVERTE')"><app-icon name="ok" />{{ 'years.action.OUVERTE' | t }}</button>
+              }
+            }
+            @case ('OUVERTE') {
               <button type="button" class="btn" (click)="askStatus(d, 'CLOTUREE')"><app-icon name="lock" />{{ 'years.action.CLOTUREE' | t }}</button>
-            } @else {
-              <button type="button" class="btn" (click)="askStatus(d, 'OUVERTE')"><app-icon name="ok" />{{ 'years.action.OUVERTE' | t }}</button>
+            }
+            @case ('CLOTUREE') {
+              <button type="button" class="btn" (click)="askStatus(d, 'ARCHIVEE')"><app-icon name="lock" />{{ 'years.action.ARCHIVEE' | t }}</button>
             }
           }
-          @case ('OUVERTE') {
-            <button type="button" class="btn" (click)="askStatus(d, 'CLOTUREE')"><app-icon name="lock" />{{ 'years.action.CLOTUREE' | t }}</button>
-          }
-          @case ('CLOTUREE') {
-            <button type="button" class="btn" (click)="askStatus(d, 'ARCHIVEE')"><app-icon name="lock" />{{ 'years.action.ARCHIVEE' | t }}</button>
-          }
-        }
-      </div>
+        </div>
+      }
 
       <h3>{{ 'years.form.semesters' | t }}</h3>
       <ul class="sems">

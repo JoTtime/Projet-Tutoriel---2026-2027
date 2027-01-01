@@ -4,6 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 
 import { AcademicYearApi } from '../../../core/api/academic-year.api';
+import { SchoolContextService } from '../../../core/services/school-context.service';
 import { SelectedYearService } from '../../../core/services/selected-year.service';
 import { I18nService, TranslateParams } from '../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../core/i18n/t.pipe';
@@ -39,7 +40,8 @@ const LABEL = /^(\d{4})-(\d{4})$/;
 const DAY = 86_400_000;
 
 /**
- * Academic years (PB-10, F01, UC-04). Years are shared by SJI and SJM; each has two semesters.
+ * Academic years (PB-10, F01, UC-04). Years are shared by every school; each has two semesters.
+ * Only someone who manages every school can create, edit, open, close or archive a year (PB-64).
  * A year only moves forward: planned, open, closed, archived. One year is open at a time; a year that is over
  * can be closed straight from planned (to load the results of earlier years). A planned or open year can be
  * edited, an open one only with a reason. Closing and archiving ask for a reason. Every change goes to the audit log.
@@ -56,11 +58,15 @@ const DAY = 86_400_000;
 })
 export class AcademicYearsComponent {
   private readonly api = inject(AcademicYearApi);
+  private readonly schoolContext = inject(SchoolContextService);
   private readonly yearContext = inject(SelectedYearService);
   private readonly fb = inject(FormBuilder);
   private readonly document = inject(DOCUMENT);
   readonly i18n = inject(I18nService);
   private readonly firstField = viewChild<ElementRef<HTMLInputElement>>('firstField');
+
+  /** Only someone who manages every school may change the shared academic years (PB-64). */
+  readonly canModifyYears = this.schoolContext.everySchool;
 
   readonly statuses = YEAR_STATUSES;
   readonly today = isoDay(new Date());

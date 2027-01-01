@@ -1,8 +1,10 @@
+import { signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { SchoolContextService } from '../../../core/services/school-context.service';
 import { AcademicYearsComponent } from './academic-years.component';
 
 const semesters = (first: number) => [
@@ -22,11 +24,18 @@ describe('AcademicYearsComponent', () => {
   let component: AcademicYearsComponent;
   let fixture: ComponentFixture<AcademicYearsComponent>;
   let http: HttpTestingController;
+  let everySchool = signal(true);
 
   beforeEach(async () => {
+    everySchool = signal(true);
     await TestBed.configureTestingModule({
       imports: [AcademicYearsComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])]
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: SchoolContextService, useValue: { everySchool: everySchool.asReadonly() } }
+      ]
     }).compileComponents();
 
     fixture = TestBed.createComponent(AcademicYearsComponent);
@@ -96,5 +105,14 @@ describe('AcademicYearsComponent', () => {
       );
     expect(component.statusError()?.items).toEqual(['Génie logiciel · ING · level 4 · EN_COURS', 'Gestion · BTS · level 1 · OUVERTE']);
     expect(component.pending()).not.toBeNull();
+  });
+
+  it('hides write actions when the account belongs to a single school', () => {
+    expect(component.canModifyYears()).toBeTrue();
+    everySchool.set(false);
+    fixture.detectChanges();
+    expect(component.canModifyYears()).toBeFalse();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('.head .btn.p')).toBeNull();
   });
 });

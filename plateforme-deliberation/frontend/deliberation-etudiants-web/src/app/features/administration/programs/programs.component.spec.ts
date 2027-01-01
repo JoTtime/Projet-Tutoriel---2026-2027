@@ -1,12 +1,16 @@
-import { signal } from '@angular/core';
+import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
 import { AcademicStructureApi } from '../../../core/api/academic-structure.api';
 import { AcademicStructure } from '../../../core/models/academic-structure.model';
-import { ThemeService } from '../../../core/services/theme.service';
+import { MySchool } from '../../../core/models/school.model';
+import { SchoolContextService } from '../../../core/services/school-context.service';
 import { ProgramsComponent } from './programs.component';
+
+const SCHOOL_A: MySchool = { id: 1, code: 'SJI', label: 'Engineering School', color: 'BLUE', logo: null, active: true };
+const SCHOOL_B: MySchool = { id: 2, code: 'SJM', label: 'Management School', color: 'RED', logo: null, active: true };
 
 const STRUCTURE: AcademicStructure = {
   schools: [{ id: 1, code: 'SJI', label: 'Saint Jean Ingénieur' }],
@@ -38,6 +42,7 @@ describe('ProgramsComponent', () => {
   let component: ProgramsComponent;
   let fixture: ComponentFixture<ProgramsComponent>;
   let api: jasmine.SpyObj<AcademicStructureApi>;
+  let currentSchool: WritableSignal<MySchool | null>;
 
   beforeEach(async () => {
     api = jasmine.createSpyObj('AcademicStructureApi', [
@@ -63,12 +68,14 @@ describe('ProgramsComponent', () => {
     api.updateCohort.and.returnValue(of({ ...STRUCTURE.cohorts[0], label: 'ING1-CS' }));
     api.deleteCohort.and.returnValue(of(undefined));
 
+    currentSchool = signal<MySchool | null>(SCHOOL_A);
+
     await TestBed.configureTestingModule({
       imports: [ProgramsComponent],
       providers: [
         provideRouter([]),
         { provide: AcademicStructureApi, useValue: api },
-        { provide: ThemeService, useValue: { schoolTag: signal('SJI') } }
+        { provide: SchoolContextService, useValue: { currentSchool: currentSchool.asReadonly() } }
       ]
     }).compileComponents();
 
@@ -82,6 +89,23 @@ describe('ProgramsComponent', () => {
     expect(component.activeSchool()?.code).toBe('SJI');
     expect(component.levels().length).toBe(2);
     expect(component.cohorts().length).toBe(1);
+  });
+
+  it('reloads the academic structure when switching schools', () => {
+    const structureB: AcademicStructure = {
+      schools: [{ id: 2, code: 'SJM', label: 'Management School' }],
+      cycles: [],
+      programmes: [],
+      specialisations: [],
+      levels: [],
+      cohorts: []
+    };
+    api.getStructure.and.returnValue(of(structureB));
+    currentSchool.set(SCHOOL_B);
+    fixture.detectChanges();
+
+    expect(api.getStructure).toHaveBeenCalledWith('SJM');
+    expect(component.activeSchool()?.code).toBe('SJM');
   });
 
   it('creates, updates and deletes a level', () => {

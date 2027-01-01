@@ -1,19 +1,36 @@
+import { WritableSignal, computed, signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { I18nService } from '../../core/i18n/i18n.service';
+import { MySchool } from '../../core/models/school.model';
+import { SchoolContextService } from '../../core/services/school-context.service';
 import { TokenStorageService } from '../../core/services/token-storage.service';
 import { MainLayoutComponent } from './main-layout.component';
 
+const SCHOOL_A: MySchool = { id: 1, code: 'ENG', label: 'Engineering School', color: 'BLUE', logo: null, active: true };
+const SCHOOL_B: MySchool = { id: 2, code: 'BIZ', label: 'Business School', color: 'GREEN', logo: null, active: true };
+
 describe('MainLayoutComponent', () => {
   let fixture: ComponentFixture<MainLayoutComponent>;
+  let schools: WritableSignal<MySchool[]>;
+  let currentSchool: WritableSignal<MySchool | null>;
+  let selectSpy: jasmine.Spy;
 
   beforeEach(async () => {
     localStorage.removeItem('delibero.lang');
+    schools = signal<MySchool[]>([SCHOOL_A]);
+    currentSchool = signal<MySchool | null>(SCHOOL_A);
+    selectSpy = jasmine.createSpy('select').and.callFake((id: number) => {
+      const found = schools().find((s) => s.id === id) ?? null;
+      if (found) {
+        currentSchool.set(found);
+      }
+    });
     new TokenStorageService().save({
       token: 't',
-      email: 'd.essomba@saintjean.cm',
+      email: 'd.essomba@university.edu',
       fullName: 'Daniel Essomba',
       roles: ['ADMIN'],
       roleLabel: 'Administrateur',
@@ -21,7 +38,22 @@ describe('MainLayoutComponent', () => {
     });
     await TestBed.configureTestingModule({
       imports: [MainLayoutComponent],
-      providers: [provideRouter([]), provideHttpClient()]
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        {
+          provide: SchoolContextService,
+          useValue: {
+            schools: schools.asReadonly(),
+            currentSchool: currentSchool.asReadonly(),
+            hasMultiple: computed(() => schools().length > 1),
+            everySchool: signal(true).asReadonly(),
+            select: selectSpy,
+            load: jasmine.createSpy('load'),
+            clear: jasmine.createSpy('clear')
+          }
+        }
+      ]
     }).compileComponents();
 
     fixture = TestBed.createComponent(MainLayoutComponent);
@@ -50,5 +82,23 @@ describe('MainLayoutComponent', () => {
     fixture.detectChanges();
     expect(el.querySelector('.out')?.textContent).toContain('Se déconnecter');
     expect(localStorage.getItem('delibero.lang')).toBe('fr');
+  });
+
+  it('shows a plain badge for one school and a switcher when several schools exist', () => {
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('span.school-tag')?.textContent).toContain('Engineering School');
+    expect(el.querySelector('button.school-btn')).toBeNull();
+
+    schools.set([SCHOOL_A, SCHOOL_B]);
+    fixture.detectChanges();
+    const btn = el.querySelector<HTMLButtonElement>('button.school-btn')!;
+    expect(btn).not.toBeNull();
+    btn.click();
+    fixture.detectChanges();
+
+    const options = Array.from(el.querySelectorAll<HTMLButtonElement>('.pop.schools button[role="menuitemradio"]'));
+    expect(options.length).toBe(2);
+    options[1].click();
+    expect(selectSpy).toHaveBeenCalledWith(2);
   });
 });

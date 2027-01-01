@@ -15,7 +15,7 @@ import { roleName } from '../../../core/i18n/role-name.pipe';
 import { TranslatePipe } from '../../../core/i18n/t.pipe';
 import { RoleInfo } from '../../../core/models/role-info.model';
 import { Role } from '../../../core/models/role.model';
-import { SCHOOLS, SchoolCode } from '../../../core/models/school.model';
+import { SchoolCode } from '../../../core/models/school.model';
 import {
   CreatedAccount,
   UserAccount,
@@ -23,6 +23,7 @@ import {
   UserImportPreview
 } from '../../../core/models/user-account.model';
 import { AuthService } from '../../../core/services/auth.service';
+import { SchoolContextService } from '../../../core/services/school-context.service';
 import { PortalDirective } from '../../../shared/directives/portal.directive';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { SelectComponent, SelectOption } from '../../../shared/components/select/select.component';
@@ -49,9 +50,9 @@ export interface PendingAction {
 }
 
 /**
- * Users and roles (mock-up "Delibero_Users_and_roles", UC-03).
+ * Users and roles (UC-03).
  * A person has exactly one role and belongs to exactly one school, each chosen in a dropdown (the single
- * Administrator account, which serves both schools, is shown as such and cannot be changed to something else). People sign in with their e-mail. A new,
+ * Administrator account, which serves every school, is shown as such and cannot be changed to something else). People sign in with their e-mail. A new,
  * imported or reset account gets a random temporary password that the backend e-mails to the person: it is never
  * shown here (A3). The administrator only sees whether the e-mail left; if not, he or she resets the password again.
  * The list is paged and filtered by the backend (q, role, ecole, actif); the cards come from GET /dashboard.
@@ -68,6 +69,7 @@ export class UsersComponent {
   private readonly api = inject(UserAdminApi);
   private readonly roleApi = inject(RoleApi);
   private readonly profileApi = inject(ProfileApi);
+  private readonly schoolContext = inject(SchoolContextService);
   private readonly fb = inject(FormBuilder);
   private readonly document = inject(DOCUMENT);
   readonly i18n = inject(I18nService);
@@ -81,9 +83,13 @@ export class UsersComponent {
   readonly managesRoles = inject(AuthService).can(ACCESS.roles);
   /** Schools of the signed-in administrator: the only ones he or she can give to an account (A3). */
   private readonly mySchools = signal<SchoolCode[] | null>(null);
-  readonly schools = computed(() =>
-    (Object.entries(SCHOOLS) as [SchoolCode, string][]).filter(([code]) => this.mySchools()?.includes(code) ?? true)
-  );
+  readonly schools = computed<[SchoolCode, string][]>(() => {
+    const context = this.schoolContext.schools();
+    if (context.length > 0) {
+      return context.map((s) => [s.code, s.label] as [SchoolCode, string]);
+    }
+    return (this.mySchools() ?? []).map((code) => [code, code] as [SchoolCode, string]);
+  });
   readonly templateUrl = IMPORT_TEMPLATE_URL;
   readonly templateCsvUrl = IMPORT_TEMPLATE_CSV_URL;
 
@@ -158,7 +164,7 @@ export class UsersComponent {
   /** Choices of the school dropdown: the schools of the signed-in administrator. */
   readonly schoolOptions = computed<SelectOption[]>(() =>
     this.editingAdmin()
-      ? [{ value: 'ALL', label: this.i18n.t('users.form.allSchools'), badge: 'SJI + SJM' }]
+      ? [{ value: 'ALL', label: this.i18n.t('users.form.allSchools'), badge: this.editedAdminSchools.join(' + ') }]
       : this.schools().map(([code, name]) => ({ value: code, label: name, badge: code }))
   );
   /** True while the form shows the single Administrator account. */
@@ -389,7 +395,7 @@ export class UsersComponent {
       school: admin ? 'ALL' : this.initialSchool(u)
     });
     if (admin) {
-      // the single Administrator account keeps its role and serves both schools
+      // the single Administrator account keeps its role and serves every school
       this.form.controls.role.disable();
       this.form.controls.school.disable();
     }

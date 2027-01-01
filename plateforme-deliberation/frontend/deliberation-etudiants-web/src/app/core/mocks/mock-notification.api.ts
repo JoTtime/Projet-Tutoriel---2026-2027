@@ -49,7 +49,7 @@ export class MockNotificationApi {
     {
       id: 1,
       type: 'DELIBERATION_REOPENED',
-      message: 'SJM · Licence, Level 1 was reopened by the Administrator.',
+      message: 'Licence, Level 1 was reopened by the Administrator.',
       createdAt: ago(60 * 24 * 8),
       readAt: ago(60 * 24 * 7),
       deliberationId: 104,

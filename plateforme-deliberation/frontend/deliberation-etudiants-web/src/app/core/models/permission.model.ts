@@ -5,6 +5,7 @@
 export type Permission =
   | 'MANAGE_USERS'
   | 'MANAGE_ROLES'
+  | 'MANAGE_SCHOOLS'
   | 'MANAGE_REFERENCE_DATA'
   | 'MANAGE_RULES'
   | 'IMPORT_MARKS'

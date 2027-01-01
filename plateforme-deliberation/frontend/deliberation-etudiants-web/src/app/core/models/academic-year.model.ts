@@ -13,7 +13,7 @@ export interface Semester {
   end: string | null;
 }
 
-/** An academic year, shared by SJI and SJM, with its two semesters. Dates are ISO days. */
+/** An academic year, shared by every school, with its two semesters. Dates are ISO days. */
 export interface AcademicYear {
   id: number;
   label: string;
@@ -52,7 +52,7 @@ export interface YearContent {
   deliberations: Record<string, number>;
   /** Enrolled students who repeat their level. */
   repeaters: number;
-  /** Enrolments by school code (SJI, SJM). */
+  /** Enrolments by school code. */
   bySchool: Record<string, number>;
   /** Enrolments by level (1 to 5). */
   byLevel: Record<string, number>;

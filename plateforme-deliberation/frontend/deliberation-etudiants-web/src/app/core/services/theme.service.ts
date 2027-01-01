@@ -1,10 +1,10 @@
-import { DOCUMENT, Injectable, computed, inject, signal } from '@angular/core';
+import { DOCUMENT, Injectable, inject, signal } from '@angular/core';
+
+import { SCHOOL_COLORS, SchoolColor } from '../models/school.model';
 
 export type ThemeChoice = 'light' | 'dark' | 'system';
-export type BrandChoice = 'blue' | 'red';
 
 const KEY = 'delibero.theme';
-const BRAND_KEY = 'delibero.brand';
 
 type DocumentWithTransitions = Document & {
   startViewTransition?: (update: () => void) => { ready: Promise<void>; finished: Promise<void> };
@@ -12,8 +12,7 @@ type DocumentWithTransitions = Document & {
 
 /**
  * Light, dark (IntelliJ greys) or follow the system. Sets data-theme on <html>.
- * A change made from a button opens the new theme as a circle from that button (View Transitions);
- * browsers without them get a short cross-fade of the colours.
+ * School accent colour is set through data-brand from the active school loaded by SchoolContextService (PB-64).
  */
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
@@ -22,38 +21,24 @@ export class ThemeService {
 
   readonly choice = signal<ThemeChoice>(this.read());
   readonly isDark = signal(false);
-  readonly brand = signal<BrandChoice>(this.readBrand());
-  readonly schoolTag = computed(() => (this.brand() === 'red' ? 'SJM' : 'SJI'));
-  readonly schoolName = computed(() => (this.brand() === 'red' ? 'Saint Jean Management' : 'Saint Jean Ingénieur'));
+  readonly color = signal<SchoolColor>('BLUE');
 
   constructor() {
     this.apply();
-    this.applyBrand();
+    this.applyColor();
     this.media?.addEventListener?.('change', () => this.apply());
   }
 
-  setBrand(brand: BrandChoice): void {
-    this.brand.set(brand);
-    try {
-      if (brand === 'red') {
-        localStorage.setItem(BRAND_KEY, brand);
-      } else {
-        localStorage.removeItem(BRAND_KEY);
-      }
-    } catch {
-      /* storage unavailable: keep the choice for this visit only */
-    }
-    this.applyBrand();
+  /** Applies the colour of the current school (BLUE removes data-brand so the default palette applies). */
+  setColor(color: SchoolColor | null | undefined): void {
+    const valid: SchoolColor = color && SCHOOL_COLORS.includes(color) ? color : 'BLUE';
+    this.color.set(valid);
+    this.applyColor();
   }
 
-  /** Switches to red for @saintjeanmanagement accounts and back to blue otherwise (reversible). */
-  applyBrandFromEmail(email: string | null | undefined): void {
-    const normalized = (email ?? '').trim().toLowerCase();
-    this.setBrand(normalized.includes('@saintjeanmanagement') ? 'red' : 'blue');
-  }
-
-  resetBrand(): void {
-    this.setBrand('blue');
+  /** Restores the default platform colour (used on sign-out and on the sign-in screen). */
+  resetColor(): void {
+    this.setColor('BLUE');
   }
 
   set(choice: ThemeChoice): void {
@@ -111,20 +96,13 @@ export class ThemeService {
     this.document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
   }
 
-  private readBrand(): BrandChoice {
-    try {
-      return localStorage.getItem(BRAND_KEY) === 'red' ? 'red' : 'blue';
-    } catch {
-      return 'blue';
-    }
-  }
-
-  private applyBrand(): void {
+  private applyColor(): void {
     const html = this.document.documentElement;
-    if (this.brand() === 'red') {
-      html.setAttribute('data-brand', 'red');
-    } else {
+    const current = this.color();
+    if (current === 'BLUE') {
       html.removeAttribute('data-brand');
+    } else {
+      html.setAttribute('data-brand', current.toLowerCase());
     }
   }
 }

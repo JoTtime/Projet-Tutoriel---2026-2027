@@ -201,7 +201,7 @@
       </div>
       <div class="f">
         <label for="em">{{ 'users.form.email' | t }}</label>
-        <input id="em" type="email" formControlName="email" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="name@saintjean.cm" [attr.aria-invalid]="errors().email ? true : null" [attr.aria-describedby]="errors().email ? 'err-email' : null" />
+        <input id="em" type="email" formControlName="email" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="name@university.edu" [attr.aria-invalid]="errors().email ? true : null" [attr.aria-describedby]="errors().email ? 'err-email' : null" />
         @if (errors().email) {
           <p class="fe" id="err-email" role="alert">{{ errors().email }}</p>
         } @else {
