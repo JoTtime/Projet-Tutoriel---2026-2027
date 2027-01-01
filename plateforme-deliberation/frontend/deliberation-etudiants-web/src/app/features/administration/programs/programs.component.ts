@@ -1,8 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 
 import { AcademicStructureApi } from '../../../core/api/academic-structure.api';
+import { SCHOOL_COLOR_TOKENS } from '../../../core/config/school-colors';
+import { fold } from '../../../core/i18n/fold';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../core/i18n/t.pipe';
 import {
@@ -13,9 +16,10 @@ import {
   SchoolOption,
   SpecialisationOption
 } from '../../../core/models/academic-structure.model';
+import { SchoolColor } from '../../../core/models/school.model';
 import { SchoolContextService } from '../../../core/services/school-context.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { SelectComponent, SelectOption } from '../../../shared/components/select/select.component';
 import { PortalDirective } from '../../../shared/directives/portal.directive';
 
 type DialogMode = 'cohort' | 'cycle' | 'programme' | 'specialisation' | 'level' | null;
@@ -32,7 +36,7 @@ type DeleteTarget =
  */
 @Component({
   selector: 'app-programs',
-  imports: [FormsModule, PageHeaderComponent, IconComponent, TranslatePipe, PortalDirective],
+  imports: [FormsModule, RouterLink, IconComponent, SelectComponent, TranslatePipe, PortalDirective],
   templateUrl: './programs.component.html',
   styleUrl: './programs.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,7 +44,7 @@ type DeleteTarget =
 })
 export class ProgramsComponent {
   private readonly api = inject(AcademicStructureApi);
-  private readonly schoolContext = inject(SchoolContextService);
+  readonly schoolContext = inject(SchoolContextService);
   readonly i18n = inject(I18nService);
 
   readonly loading = signal(true);
@@ -52,6 +56,64 @@ export class ProgramsComponent {
   readonly specialisations = signal<SpecialisationOption[]>([]);
   readonly levels = signal<LevelOption[]>([]);
   readonly cohorts = signal<CohortRecord[]>([]);
+
+  // ---- cohorts search, filter & pagination
+  readonly cohortSearch = signal('');
+  readonly cycleFilter = signal('');
+  readonly pageIndex = signal(0);
+  readonly pageSize = signal(10);
+  readonly pageSizeOptions: SelectOption[] = [
+    { value: '10', label: '10' },
+    { value: '25', label: '25' },
+    { value: '50', label: '50' },
+    { value: '100', label: '100' }
+  ];
+
+  readonly cycleFilterOptions = computed<SelectOption[]>(() => [
+    { value: '', label: this.i18n.t('struct.filter.allCycles') },
+    ...this.cycles().map((c) => ({ value: String(c.id), label: this.cycleDisplay(c), badge: c.code }))
+  ]);
+
+  readonly filteredCohorts = computed(() => {
+    const q = fold(this.cohortSearch());
+    const cy = this.cycleFilter();
+    return this.cohorts().filter((c) => {
+      if (cy && String(c.cycleId) !== cy) {
+        return false;
+      }
+      if (!q) {
+        return true;
+      }
+      const text = fold(
+        `${c.label} ${this.cohortCycleDisplay(c)} ${c.programmeLabel ?? ''} ${c.specialisationLabel ?? ''} ${this.levelDisplay(c.level)}`
+      );
+      return text.includes(q);
+    });
+  });
+
+  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filteredCohorts().length / this.pageSize())));
+  readonly safePage = computed(() => Math.min(this.pageIndex(), this.totalPages() - 1));
+  readonly pagedCohorts = computed(() => {
+    const start = this.safePage() * this.pageSize();
+    return this.filteredCohorts().slice(start, start + this.pageSize());
+  });
+  readonly rangeFrom = computed(() => (this.filteredCohorts().length === 0 ? 0 : this.safePage() * this.pageSize() + 1));
+  readonly rangeTo = computed(() => Math.min(this.filteredCohorts().length, (this.safePage() + 1) * this.pageSize()));
+
+  // ---- styled dropdown options for dialogs
+  readonly programmeSelectOptions = computed<SelectOption[]>(() =>
+    this.programmes().map((p) => ({ value: String(p.id), label: p.label }))
+  );
+  readonly cycleSelectOptions = computed<SelectOption[]>(() =>
+    this.cycles().map((c) => ({ value: String(c.id), label: this.cycleDisplay(c), badge: c.code }))
+  );
+  readonly levelSelectOptions = computed<SelectOption[]>(() =>
+    this.levels().map((l) => ({ value: String(l.number), label: l.label, badge: `#${l.number}` }))
+  );
+  readonly specSelectOptions = computed<SelectOption[]>(() => [
+    { value: '', label: this.i18n.t('struct.none') },
+    ...this.cohortSpecOptions().map((s) => ({ value: String(s.id), label: s.label }))
+  ]);
 
   // ---- create/edit modal state
   readonly dialog = signal<DialogMode>(null);
@@ -126,6 +188,41 @@ export class ProgramsComponent {
         this.loadFailed.set(true);
       }
     });
+  }
+
+  swatchOf(color: SchoolColor): string {
+    return SCHOOL_COLOR_TOKENS[color]?.swatch ?? SCHOOL_COLOR_TOKENS.BLUE.swatch;
+  }
+
+  selectSchool(schoolId: number): void {
+    this.pageIndex.set(0);
+    this.cohortSearch.set('');
+    this.cycleFilter.set('');
+    this.schoolContext.select(schoolId);
+  }
+
+  onCohortSearch(value: string): void {
+    this.cohortSearch.set(value);
+    this.pageIndex.set(0);
+  }
+
+  onCycleFilter(value: string): void {
+    this.cycleFilter.set(value);
+    this.pageIndex.set(0);
+  }
+
+  setPageSize(value: string): void {
+    const n = Number(value);
+    if (Number.isInteger(n) && n > 0) {
+      this.pageSize.set(n);
+      this.pageIndex.set(0);
+    }
+  }
+
+  goToPage(page: number): void {
+    if (page >= 0 && page < this.totalPages()) {
+      this.pageIndex.set(page);
+    }
   }
 
   // ---- Cycle create/edit

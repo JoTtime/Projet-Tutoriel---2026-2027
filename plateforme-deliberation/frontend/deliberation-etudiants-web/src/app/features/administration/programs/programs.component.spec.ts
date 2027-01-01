@@ -43,6 +43,8 @@ describe('ProgramsComponent', () => {
   let fixture: ComponentFixture<ProgramsComponent>;
   let api: jasmine.SpyObj<AcademicStructureApi>;
   let currentSchool: WritableSignal<MySchool | null>;
+  let schoolsList: WritableSignal<MySchool[]>;
+  let selectSchoolSpy: jasmine.Spy;
 
   beforeEach(async () => {
     api = jasmine.createSpyObj('AcademicStructureApi', [
@@ -75,13 +77,27 @@ describe('ProgramsComponent', () => {
     api.deleteCohort.and.returnValue(of(undefined));
 
     currentSchool = signal<MySchool | null>(SCHOOL_A);
+    schoolsList = signal<MySchool[]>([SCHOOL_A, SCHOOL_B]);
+    selectSchoolSpy = jasmine.createSpy('select').and.callFake((id: number) => {
+      const hit = schoolsList().find((s) => s.id === id) ?? null;
+      if (hit) {
+        currentSchool.set(hit);
+      }
+    });
 
     await TestBed.configureTestingModule({
       imports: [ProgramsComponent],
       providers: [
         provideRouter([]),
         { provide: AcademicStructureApi, useValue: api },
-        { provide: SchoolContextService, useValue: { currentSchool: currentSchool.asReadonly() } }
+        {
+          provide: SchoolContextService,
+          useValue: {
+            schools: schoolsList.asReadonly(),
+            currentSchool: currentSchool.asReadonly(),
+            select: selectSchoolSpy
+          }
+        }
       ]
     }).compileComponents();
 
@@ -112,6 +128,23 @@ describe('ProgramsComponent', () => {
 
     expect(api.getStructure).toHaveBeenCalledWith('SJM');
     expect(component.activeSchool()?.code).toBe('SJM');
+  });
+
+  it('switches school from the on-page school selector and filters/paginates cohorts', () => {
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelectorAll('.school-pill').length).toBe(2);
+    expect(el.querySelectorAll('.tile').length).toBe(4);
+
+    component.selectSchool(2);
+    expect(selectSchoolSpy).toHaveBeenCalledWith(2);
+
+    component.onCohortSearch('SE');
+    expect(component.filteredCohorts().length).toBe(1);
+    component.onCohortSearch('nothing-matches');
+    expect(component.filteredCohorts().length).toBe(0);
+    component.onCohortSearch('');
+    component.setPageSize('25');
+    expect(component.pageSize()).toBe(25);
   });
 
   it('creates, renames and deletes a cycle', () => {
