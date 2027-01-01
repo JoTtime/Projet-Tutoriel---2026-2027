@@ -114,7 +114,15 @@
         <div class="tr" [class.off]="!u.active">
           <div class="nm">
             <i>{{ initials(u) }}</i>
-            <div>{{ u.firstName }} {{ u.lastName }}<small [title]="u.email">{{ u.email }} · {{ schoolCodes(u) }}</small></div>
+            <div>
+              {{ u.firstName }} {{ u.lastName }}
+              <small [title]="u.email">{{ u.email }}</small>
+              <span class="scs">
+                @for (sc of u.schools; track sc) {
+                  <span class="sc-tag" [attr.data-color]="schoolColor(sc)"><i class="dot"></i>{{ sc }}</span>
+                }
+              </span>
+            </div>
           </div>
           <div class="rls">
             @for (r of u.roles; track r) {
@@ -222,21 +230,45 @@
         }
       </div>
       <div class="f">
-        <label id="rl-label" for="rl">{{ 'users.form.role' | t }}</label>
-        <app-select inputId="rl" labelledBy="rl-label" formControlName="role" [searchable]="true" recentKey="user-role" [defaultLimit]="5" [options]="roleOptions()" [placeholder]="'users.form.rolePlaceholder' | t" [invalid]="!!errors().role" [describedBy]="errors().role ? 'err-role' : ''" />
-        @if (errors().role) {
-          <p class="fe" id="err-role" role="alert">{{ errors().role }}</p>
+        <label id="sc-label" for="sc">{{ 'users.form.school' | t }}</label>
+        <app-multi-select
+          inputId="sc"
+          labelledBy="sc-label"
+          formControlName="schools"
+          recentKey="user-school"
+          [defaultLimit]="5"
+          [options]="schoolOptions()"
+          [placeholder]="'users.form.schoolPlaceholder' | t"
+          [selectAllLabel]="editingAdminAccount() ? '' : ('users.form.selectAllSchools' | t)"
+          [invalid]="!!errors().schools"
+          [describedBy]="errors().schools ? 'err-schools' : ''"
+        />
+        @if (errors().schools) {
+          <p class="fe" id="err-schools" role="alert">{{ errors().schools }}</p>
         } @else {
-          <small class="fh">{{ 'users.form.roleHint' | t }}</small>
+          <small class="fh">{{ (editingAdminAccount() ? 'users.form.adminSchoolHint' : 'users.form.schoolHint') | t }}</small>
         }
       </div>
       <div class="f">
-        <label id="sc-label" for="sc">{{ 'users.form.school' | t }}</label>
-        <app-select inputId="sc" labelledBy="sc-label" formControlName="school" [searchable]="true" recentKey="user-school" [defaultLimit]="5" [options]="schoolOptions()" [placeholder]="'users.form.schoolPlaceholder' | t" [invalid]="!!errors().school" [describedBy]="errors().school ? 'err-school' : ''" />
-        @if (errors().school) {
-          <p class="fe" id="err-school" role="alert">{{ errors().school }}</p>
+        <label id="rl-label" for="rl">{{ 'users.form.role' | t }}</label>
+        <app-multi-select
+          inputId="rl"
+          labelledBy="rl-label"
+          formControlName="roles"
+          recentKey="user-role"
+          [defaultLimit]="5"
+          [options]="roleOptions()"
+          [placeholder]="'users.form.rolePlaceholder' | t"
+          [invalid]="!!errors().roles"
+          [describedBy]="errors().roles ? 'err-roles' : ''"
+        />
+        @if (errors().roles) {
+          <p class="fe" id="err-roles" role="alert">{{ errors().roles }}</p>
         } @else {
-          <small class="fh">{{ (editingAdminAccount() ? 'users.form.adminSchoolHint' : 'users.form.schoolHint') | t }}</small>
+          <small class="fh">{{ 'users.form.roleHint' | t }}</small>
+        }
+        @if (selectedAccessKey(); as access) {
+          <p class="acc-prev">{{ 'users.form.accessPreview' | t: { access: (access | t) } }}</p>
         }
       </div>
       @if (formError()) {

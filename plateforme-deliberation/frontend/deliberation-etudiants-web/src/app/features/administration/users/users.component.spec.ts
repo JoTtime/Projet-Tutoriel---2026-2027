@@ -240,15 +240,15 @@ describe('UsersComponent', () => {
     component.openDialog();
     fixture.detectChanges();
     expect(document.body.querySelector('input[type="email"]')).not.toBeNull();
-    component.form.patchValue({ firstName: 'Jean', lastName: 'Fotso', email: 'S.Jury@test.local', role: 'JURY', school: 'SJI' });
+    component.form.patchValue({ firstName: 'Jean', lastName: 'Fotso', email: 'S.Jury@test.local', roles: ['JURY'], schools: ['SJI'] });
     component.save();
     expect(component.errors().email).withContext('said under the e-mail').toContain('already used');
 
-    component.form.patchValue({ email: 'j.fotso@test.local', role: 'PRESIDENT' });
+    component.form.patchValue({ email: 'j.fotso@test.local', roles: ['PRESIDENT', 'AUDITEUR'], schools: ['SJI', 'SJM'] });
     component.save();
     expect(component.dialogOpen()).toBeFalse();
-    expect(component.users()[0].roles).toEqual(['PRESIDENT']);
-    expect(component.users()[0].schools).toEqual(['SJI']);
+    expect(component.users()[0].roles).toEqual(['PRESIDENT', 'AUDITEUR']);
+    expect(component.users()[0].schools).toEqual(['SJI', 'SJM']);
     expect(component.stats().total).toBe(9);
     // the e-mail could not be sent in this test: the toast says so, and no password is displayed anywhere
     expect(component.toast()).toContain('could not be sent');
@@ -332,18 +332,22 @@ describe('UsersComponent', () => {
     expect(page.querySelector('.card.roles a')?.getAttribute('href')).toBe('/administration/roles');
   }));
 
-  it('offers the role of a school only in that school, and never a deactivated role', fakeAsync(() => {
+  it('offers a school role whenever its school is among the selected schools, and prunes only incompatible roles', fakeAsync(() => {
     load();
     const offered = () => component.formRoles().map((r) => r.code);
     component.openDialog();
     expect(offered()).toContain('SECRETARY_SJI');
     expect(offered()).not.toContain('OLD_ROLE');
 
-    component.form.patchValue({ school: 'SJI', role: 'SECRETARY_SJI' });
-    expect(component.form.controls.role.value).toBe('SECRETARY_SJI');
-    component.form.patchValue({ school: 'SJM' });
+    // Selecting SJI + SJM keeps SECRETARY_SJI offered alongside default roles
+    component.form.patchValue({ schools: ['SJI', 'SJM'], roles: ['SECRETARY_SJI', 'AUDITEUR'] });
+    expect(offered()).toContain('SECRETARY_SJI');
+    expect(component.form.controls.roles.value).toEqual(['SECRETARY_SJI', 'AUDITEUR']);
+
+    // Removing SJI drops only SECRETARY_SJI while keeping shared AUDITEUR
+    component.form.patchValue({ schools: ['SJM'] });
     expect(offered()).not.toContain('SECRETARY_SJI');
-    expect(component.form.controls.role.value).withContext('it is a role of the other school').toBe('');
+    expect(component.form.controls.roles.value).withContext('only the role of the removed school is pruned').toEqual(['AUDITEUR']);
     flush();
   }));
 
@@ -351,7 +355,7 @@ describe('UsersComponent', () => {
     api.users = [account(9, 'Nina', 'Sec', ['OLD_ROLE'])];
     load();
     component.openDialog(component.users()[0]);
-    expect(component.form.controls.role.value).toBe('OLD_ROLE');
+    expect(component.form.controls.roles.value).toEqual(['OLD_ROLE']);
     component.save();
     expect(api.users[0].roles).toEqual(['OLD_ROLE']);
     flush();
@@ -366,49 +370,56 @@ describe('UsersComponent', () => {
     expect(offered()).not.toContain('ADMIN');
     component.openDialog(component.users().find((u) => u.firstName === 'Dan')!);
     expect(offered()).toContain('ADMIN');
-    // the single Administrator account keeps its role and serves both schools: both dropdowns are locked
-    expect(component.form.controls.role.disabled).toBeTrue();
-    expect(component.form.controls.role.value).toBe('ADMIN');
-    expect(component.form.controls.school.disabled).toBeTrue();
-    expect(component.form.controls.school.value).toBe('ALL');
+    // the single Administrator account keeps its role and serves every school: both pickers are locked
+    expect(component.form.controls.roles.disabled).toBeTrue();
+    expect(component.form.controls.roles.value).toEqual(['ADMIN']);
+    expect(component.form.controls.schools.disabled).toBeTrue();
+    expect(component.form.controls.schools.value).toEqual(['SJI']);
     component.openDialog();
-    expect(component.form.controls.role.enabled).toBeTrue();   // a new account unlocks them again
+    expect(component.form.controls.roles.enabled).toBeTrue();   // a new account unlocks them again
+    expect(component.form.controls.schools.enabled).toBeTrue();
     flush();
   }));
 
-  it('offers one role and one school in two dropdowns and requires both', fakeAsync(() => {
+  it('allows selecting multiple roles and multiple schools, validates both, and previews Web/Mobile access', fakeAsync(() => {
     load();
     component.openDialog();
     expect(component.roleOptions().map((o) => o.value)).toEqual(['GESTIONNAIRE', 'JURY', 'PRESIDENT', 'AUDITEUR', 'SECRETARY_SJI']);
     expect(component.roleOptions().find((o) => o.value === 'JURY')?.badge).toBe('Mobile');
     expect(component.roleOptions().find((o) => o.value === 'AUDITEUR')?.badge).toBe('Web');
     expect(component.schoolOptions().map((o) => o.value)).toEqual(['SJI', 'SJM']);
-    // nothing is preselected: the administrator must choose
-    expect(component.form.controls.role.value).toBe('');
-    expect(component.form.controls.school.value).toBe('');
+    // nothing is preselected when the admin manages multiple schools
+    expect(component.form.controls.roles.value).toEqual([]);
+    expect(component.form.controls.schools.value).toEqual([]);
+    expect(component.selectedAccessKey()).toBeNull();
 
     component.form.patchValue({ firstName: 'Ana', lastName: 'Bell', email: 'ana.bell@test.local' });
     component.save();
-    expect(component.errors()).toEqual({ role: 'Choose a role.', school: 'Choose a school.' });
-    component.form.patchValue({ role: 'JURY' });
-    expect(component.errors().role).withContext('gone as soon as it is corrected').toBeUndefined();
+    expect(component.errors()).toEqual({ roles: 'Choose at least one role.', schools: 'Choose at least one school.' });
+    component.form.patchValue({ roles: ['JURY'] });
+    expect(component.errors().roles).withContext('gone as soon as it is corrected').toBeUndefined();
+    expect(component.selectedAccessKey()).toBe('users.access.mobile');
+    component.form.patchValue({ roles: ['JURY', 'AUDITEUR'] });
+    expect(component.selectedAccessKey()).toBe('users.access.both');
     component.save();
-    expect(component.errors()).toEqual({ school: 'Choose a school.' });
+    expect(component.errors()).toEqual({ schools: 'Choose at least one school.' });
     expect(component.dialogOpen()).toBeTrue();
-    component.form.patchValue({ school: 'SJM' });
+    component.form.patchValue({ schools: ['SJI', 'SJM'] });
     component.save();
     expect(component.dialogOpen()).toBeFalse();
-    expect(component.users()[0].roles).toEqual(['JURY']);
-    expect(component.users()[0].schools).toEqual(['SJM']);
+    expect(component.users()[0].roles).toEqual(['JURY', 'AUDITEUR']);
+    expect(component.users()[0].schools).toEqual(['SJI', 'SJM']);
     flush();
   }));
 
-  it('opens an account that had several roles on its main role and one school', fakeAsync(() => {
+  it('opens a multi-role and multi-school account with all of its roles and schools preselected', fakeAsync(() => {
+    api.users = api.users.map((u) => (u.email === 'm.both@test.local' ? { ...u, schools: ['SJI', 'SJM'] as SchoolCode[] } : u));
     load();
     const both = component.users().find((u) => u.email === 'm.both@test.local')!;
     component.openDialog(both);
-    expect(both.roles).toContain(component.form.controls.role.value as Role);
-    expect(component.form.controls.school.value).toBe('SJI');
+    expect(component.form.controls.roles.value).toEqual(['GESTIONNAIRE', 'JURY']);
+    expect(component.form.controls.schools.value).toEqual(['SJI', 'SJM']);
+    expect(component.selectedAccessKey()).toBe('users.access.both');
     flush();
   }));
 

@@ -199,9 +199,59 @@
   min-width: 0;
 
   small {
+    display: block;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+}
+
+.scs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.sc-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.5;
+
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--blue);
+  }
+
+  &[data-color='RED'] .dot {
+    background: #b91c1c;
+  }
+
+  &[data-color='GREEN'] .dot {
+    background: #15803d;
+  }
+
+  &[data-color='TEAL'] .dot {
+    background: #0f766e;
+  }
+
+  &[data-color='ORANGE'] .dot {
+    background: #c2410c;
+  }
+
+  &[data-color='PLUM'] .dot {
+    background: #6d28d9;
   }
 }
 
@@ -443,7 +493,7 @@
 
 .dg {
   width: 100%;
-  max-width: 420px;
+  max-width: 472px;
   background: var(--surface);
   border-radius: 22px;
   padding: 30px 24px 22px;
@@ -528,6 +578,13 @@
   margin-top: 5px;
   font-size: 10px;
   color: var(--muted);
+}
+
+.acc-prev {
+  margin: 6px 0 0;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--blue-text);
 }
 
 /* What is wrong, in plain words, under the field it is about */

@@ -26,6 +26,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { SchoolContextService } from '../../../core/services/school-context.service';
 import { PortalDirective } from '../../../shared/directives/portal.directive';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { MultiSelectComponent } from '../../../shared/components/multi-select/multi-select.component';
 import { SelectComponent, SelectOption } from '../../../shared/components/select/select.component';
 
 /** Look of the default roles, as in the mock-up: chip colour, icon and colour of the "Roles and rights" card. Any other role is plain. */
@@ -41,7 +42,7 @@ const ROLE_LOOK: Record<string, { chip: string; icon: string; card: string } | u
 export const IMPORT_TEMPLATE_URL = 'assets/templates/users-import-template.xlsx';
 export const IMPORT_TEMPLATE_CSV_URL = 'assets/templates/users-import-template.csv';
 
-type FormField = 'firstName' | 'lastName' | 'email' | 'role' | 'school';
+type FormField = 'firstName' | 'lastName' | 'email' | 'roles' | 'schools';
 
 /** An action waiting for the Administrator's confirmation. */
 export interface PendingAction {
@@ -50,16 +51,25 @@ export interface PendingAction {
 }
 
 /**
- * Users and roles (UC-03).
- * A person has exactly one role and belongs to exactly one school, each chosen in a dropdown (the single
- * Administrator account, which serves every school, is shown as such and cannot be changed to something else). People sign in with their e-mail. A new,
- * imported or reset account gets a random temporary password that the backend e-mails to the person: it is never
+ * Users and roles (UC-03, PB-04).
+ * A person can hold one or more roles (web and/or mobile) and belong to one or more schools among the administrator's
+ * schools (the single Administrator account keeps its role and serves every school). People sign in with their e-mail.
+ * A new, imported or reset account gets a random temporary password that the backend e-mails to the person: it is never
  * shown here (A3). The administrator only sees whether the e-mail left; if not, he or she resets the password again.
  * The list is paged and filtered by the backend (q, role, ecole, actif); the cards come from GET /dashboard.
  */
 @Component({
   selector: 'app-users',
-  imports: [FormsModule, ReactiveFormsModule, RouterLink, IconComponent, SelectComponent, TranslatePipe, PortalDirective],
+  imports: [
+    FormsModule,
+    ReactiveFormsModule,
+    RouterLink,
+    IconComponent,
+    SelectComponent,
+    MultiSelectComponent,
+    TranslatePipe,
+    PortalDirective
+  ],
   templateUrl: './users.component.html',
   styleUrl: './users.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -161,33 +171,51 @@ export class UsersComponent {
   private editedAdminSchools: SchoolCode[] = [];
   /** Roles that the edited account already has: it may keep one even when it is deactivated. */
   private readonly heldRoles = signal<Role[]>([]);
-  /** School chosen in the form: the roles of the other schools are not offered. */
-  private readonly formSchool = signal<string>('');
-  /** Roles offered in the form. There is a single administrator (until PB-04): a role that manages the accounts is never offered for others. */
-  readonly formRoles = computed(() =>
-    this.roles().filter(
+  /** Schools chosen in the form: school-specific roles are offered when their school is selected. */
+  private readonly formSchools = signal<SchoolCode[]>([]);
+  /** Roles currently selected in the form (used for the live Web / Mobile access preview). */
+  private readonly formSelectedRoles = signal<Role[]>([]);
+  /** Roles offered in the form. The single administrator rule stays: roles managing users are only offered on the admin account itself. */
+  readonly formRoles = computed(() => {
+    const selectedSchools = this.formSchools();
+    return this.roles().filter(
       (r) =>
         (r.active || this.heldRoles().includes(r.code)) &&
         (this.editingAdmin() || !managesUsers(r)) &&
-        (r.school === null || !this.formSchool() || this.editingAdmin() || r.school === this.formSchool())
-    )
-  );
-  /** Choices of the role dropdown, with where each role works (web or mobile) and what it does. */
+        (r.school === null || selectedSchools.length === 0 || this.editingAdmin() || selectedSchools.includes(r.school as SchoolCode))
+    );
+  });
+  /** Choices of the roles picker, with where each role works (Web or Mobile), its school scope, and what it does. */
   readonly roleOptions = computed<SelectOption[]>(() =>
     this.formRoles().map((r) => ({
       value: r.code,
       label: this.nameOf(r),
-      hint: this.summary(r),
+      hint: r.school ? `${r.school} · ${this.summary(r)}` : this.summary(r),
       badge: r.client === 'WEB' ? 'Web' : 'Mobile',
       badgeTone: r.client === 'WEB' ? ('blue' as const) : ('amber' as const)
     }))
   );
-  /** Choices of the school dropdown: the schools of the signed-in administrator. */
-  readonly schoolOptions = computed<SelectOption[]>(() =>
-    this.editingAdmin()
-      ? [{ value: 'ALL', label: this.i18n.t('users.form.allSchools'), badge: this.editedAdminSchools.join(' + ') }]
-      : this.schools().map(([code, name]) => ({ value: code, label: name, badge: code }))
-  );
+  /** Choices of the schools picker: the schools of the signed-in administrator (plus any already held by the admin account). */
+  readonly schoolOptions = computed<SelectOption[]>(() => {
+    const base = this.schools().map(([code, name]) => ({ value: code, label: name, badge: code }));
+    if (!this.editingAdmin()) {
+      return base;
+    }
+    const known = new Set(base.map((o) => o.value));
+    const extras = this.editedAdminSchools
+      .filter((code) => !known.has(code))
+      .map((code) => ({ value: code, label: code, badge: code }));
+    return [...base, ...extras];
+  });
+  /** Live preview of which apps the currently chosen roles open ("users.access.web" | "mobile" | "both"). */
+  readonly selectedAccessKey = computed<string | null>(() => {
+    const chosen = this.formSelectedRoles();
+    if (chosen.length === 0) {
+      return null;
+    }
+    const clients = new Set(chosen.map((code) => this.roles().find((r) => r.code === code)?.client ?? 'WEB'));
+    return `users.access.${clients.size > 1 ? 'both' : clients.has('MOBILE') ? 'mobile' : 'web'}`;
+  });
   /** True while the form shows the single Administrator account. */
   readonly editingAdminAccount = computed(() => this.editingAdmin());
   readonly editingId = signal<number | null>(null);
@@ -211,10 +239,10 @@ export class UsersComponent {
     firstName: ['', Validators.required],
     lastName: ['', Validators.required],
     email: ['', [Validators.required, Validators.email]],
-    /** Exactly one role (dropdown). */
-    role: ['' as Role | ''],
-    /** Exactly one school (dropdown); 'ALL' only for the single Administrator account. */
-    school: ['' as SchoolCode | 'ALL' | '']
+    /** One or more roles (PB-04). */
+    roles: [[] as Role[]],
+    /** One or more schools (PB-04). */
+    schools: [[] as SchoolCode[]]
   });
 
   constructor() {
@@ -272,13 +300,21 @@ export class UsersComponent {
     for (const [field, control] of Object.entries<AbstractControl>(this.form.controls)) {
       control.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.errors.update((all) => ({ ...all, [field]: undefined })));
     }
-    // a role of one school does not follow the person to another school
-    this.form.controls.school.valueChanges.pipe(takeUntilDestroyed()).subscribe((school) => {
-      this.formSchool.set(school === 'ALL' ? '' : school);
-      const role = this.form.controls.role.value;
-      if (role && !this.formRoles().some((r) => r.code === role)) {
-        this.form.controls.role.setValue('');
+    // a school-specific role does not stay selected once its school is removed
+    this.form.controls.schools.valueChanges.pipe(takeUntilDestroyed()).subscribe((schools) => {
+      this.formSchools.set(schools);
+      if (this.editingAdmin()) {
+        return;
       }
+      const allowed = new Set(this.formRoles().map((r) => r.code));
+      const current = this.form.controls.roles.value;
+      const kept = current.filter((code) => allowed.has(code));
+      if (kept.length !== current.length) {
+        this.form.controls.roles.setValue(kept);
+      }
+    });
+    this.form.controls.roles.valueChanges.pipe(takeUntilDestroyed()).subscribe((roles) => {
+      this.formSelectedRoles.set(roles);
     });
 
     this.profileApi.me().subscribe({
@@ -325,6 +361,11 @@ export class UsersComponent {
 
   schoolCodes(u: UserAccount): string {
     return u.schools.join(' · ');
+  }
+
+  /** Configured colour token of a school for its mini badge dot in the table. */
+  schoolColor(code: SchoolCode): string {
+    return this.schoolContext.schools().find((s) => s.code === code)?.color ?? 'BLUE';
   }
 
   // ------------------------------------------------------------------ filters and paging
@@ -415,19 +456,23 @@ export class UsersComponent {
     this.editingAdmin.set(admin);
     this.heldRoles.set(u?.roles ?? []);
     this.editedAdminSchools = admin ? [...u!.schools] : [];
-    this.form.controls.role.enable();
-    this.form.controls.school.enable();
+    const initialSchools = admin ? [...u!.schools] : this.initialSchools(u);
+    const initialRoles = this.initialRoles(u);
+    this.formSchools.set(initialSchools);
+    this.formSelectedRoles.set(initialRoles);
+    this.form.controls.roles.enable();
+    this.form.controls.schools.enable();
     this.form.reset({
       firstName: u?.firstName ?? '',
       lastName: u?.lastName ?? '',
       email: u?.email ?? '',
-      role: this.initialRole(u),
-      school: admin ? 'ALL' : this.initialSchool(u)
+      roles: initialRoles,
+      schools: initialSchools
     });
     if (admin) {
       // the single Administrator account keeps its role and serves every school
-      this.form.controls.role.disable();
-      this.form.controls.school.disable();
+      this.form.controls.roles.disable();
+      this.form.controls.schools.disable();
     }
     this.errors.set({});
     this.formError.set('');
@@ -439,16 +484,22 @@ export class UsersComponent {
     this.dialogOpen.set(false);
   }
 
-  /** Role preselected: the one of the edited account (the main one if an older account has several), none for a new one. */
-  private initialRole(u?: UserAccount): Role | '' {
-    return u ? (this.roles().find((r) => u.roles.includes(r.code))?.code ?? '') : '';
+  /** Roles preselected: all roles of the edited account, none for a new one. */
+  private initialRoles(u?: UserAccount): Role[] {
+    if (!u) {
+      return [];
+    }
+    const known = new Set(this.roles().map((r) => r.code));
+    return u.roles.filter((code) => known.has(code));
   }
 
-  /** School preselected: the one of the edited account that the administrator manages; the only school offered, if there is one. */
-  private initialSchool(u?: UserAccount): SchoolCode | '' {
+  /** Schools preselected: all schools of the edited account that the administrator manages; the sole school if the admin only has one. */
+  private initialSchools(u?: UserAccount): SchoolCode[] {
     const mine = this.schools().map(([code]) => code);
-    const own = (u?.schools ?? []).find((code) => mine.includes(code));
-    return own ?? (mine.length === 1 ? mine[0] : '');
+    if (u) {
+      return u.schools.filter((code) => mine.includes(code));
+    }
+    return mine.length === 1 ? [mine[0]] : [];
   }
 
   save(): void {
@@ -457,20 +508,20 @@ export class UsersComponent {
       ...(!v.firstName.trim() && { firstName: this.i18n.t('users.form.errFirstName') }),
       ...(!v.lastName.trim() && { lastName: this.i18n.t('users.form.errLastName') }),
       ...((!v.email.trim() || this.form.controls.email.invalid) && { email: this.i18n.t('users.form.errEmail') }),
-      ...(!v.role && { role: this.i18n.t('users.form.errRole') }),
-      ...(!v.school && { school: this.i18n.t('users.form.errSchool') })
+      ...(v.roles.length === 0 && { roles: this.i18n.t('users.form.errRole') }),
+      ...(v.schools.length === 0 && { schools: this.i18n.t('users.form.errSchool') })
     };
     this.errors.set(missing);
     this.formError.set('');
-    if (!v.role || !v.school || Object.keys(missing).length > 0) {
+    if (v.roles.length === 0 || v.schools.length === 0 || Object.keys(missing).length > 0) {
       return;
     }
     const draft: UserAccountDraft = {
       firstName: v.firstName.trim(),
       lastName: v.lastName.trim(),
       email: v.email.trim().toLowerCase(),
-      roles: [v.role],
-      schools: this.editingAdmin() ? this.editedAdminSchools : [v.school as SchoolCode]
+      roles: [...v.roles],
+      schools: this.editingAdmin() ? [...this.editedAdminSchools] : [...v.schools]
     };
     const id = this.editingId();
     this.saving.set(true);
