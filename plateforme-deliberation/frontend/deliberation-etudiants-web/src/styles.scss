@@ -1,5 +1,6 @@
 /* Global styles of the web app. Tokens (colours, fonts, decision states) come from
    ../shared/delibero-tokens.css, loaded before this file (angular.json "styles"). */
+@use 'styles/school-brands';
 
 * {
   box-sizing: border-box;
