@@ -1,6 +1,7 @@
 package cm.saintjean.deliberation.identity.service;
 
 import cm.saintjean.deliberation.academic.entity.Ecole;
+import cm.saintjean.deliberation.academic.repository.EcoleRepository;
 import cm.saintjean.deliberation.exception.BusinessException;
 import cm.saintjean.deliberation.exception.NotFoundException;
 import cm.saintjean.deliberation.identity.entity.Utilisateur;
@@ -22,9 +23,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class AdminScope {
 
     private final UtilisateurRepository users;
+    private final EcoleRepository ecoles;
 
-    public AdminScope(UtilisateurRepository users) {
+    public AdminScope(UtilisateurRepository users, EcoleRepository ecoles) {
         this.users = users;
+        this.ecoles = ecoles;
     }
 
     /** Schools of the administrator who makes the current request. */
@@ -36,6 +39,18 @@ public class AdminScope {
 
     public Set<Long> schoolIds() {
         return schools().stream().map(Ecole::getId).collect(Collectors.toSet());
+    }
+
+    /** True for the administrator of the platform, whose account has every school. */
+    public boolean managesEverySchool() {
+        return schoolIds().size() == ecoles.count();
+    }
+
+    /** For what all the schools share: someone who manages one school must not change it for the others. */
+    public void assertManagesEverySchool(String what) {
+        if (!managesEverySchool()) {
+            throw new BusinessException(what + " can only be changed by someone who manages every school");
+        }
     }
 
     public boolean contains(Ecole school) {

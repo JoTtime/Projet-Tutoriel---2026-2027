@@ -7,6 +7,9 @@ import { DECISION_STATES } from '../../core/models/decision-state.model';
 import { BorderlineFile, DeliberationDashboard } from '../../core/models/dashboard.model';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
+import { CurrentSessionService } from '../../core/services/current-session.service';
+import { SchoolContextService } from '../../core/services/school-context.service';
+import { SelectedYearService } from '../../core/services/selected-year.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { CountUpDirective } from '../../shared/directives/count-up.directive';
 
@@ -30,7 +33,67 @@ interface Bar {
 })
 export class DashboardComponent {
   private readonly i18n = inject(I18nService);
-  readonly data = toSignal(inject(DashboardApi).getCurrent());
+  private readonly currentSession = inject(CurrentSessionService);
+  private readonly schoolContext = inject(SchoolContextService);
+  private readonly yearContext = inject(SelectedYearService);
+  private readonly baseData = toSignal(inject(DashboardApi).getCurrent());
+  /** Combines real current deliberation session, active school and selected year with dashboard figures. */
+  readonly data = computed<DeliberationDashboard | undefined>(() => {
+    const base = this.baseData();
+    if (!base) {
+      return undefined;
+    }
+    const real = this.currentSession.selected();
+    const school = this.schoolContext.currentSchool();
+    const year = this.yearContext.selected();
+    if (!real) {
+      return {
+        ...base,
+        session: {
+          ...base.session,
+          schoolName: school?.label ?? base.session.schoolName,
+          academicYear: year?.label ?? base.session.academicYear
+        }
+      };
+    }
+    const chair = real.chair ? `${real.chair.firstName} ${real.chair.lastName}`.trim() : base.session.chairName;
+    const others = this.currentSession
+      .sessions()
+      .filter((s) => s.id !== real.id)
+      .map((s) => ({
+        id: s.id,
+        title: `${s.classLabel ?? s.programmeLabel}, ${this.i18n.t('delib.level', { n: s.level })}`,
+        rule: s.rule?.label ?? s.cycleLabel,
+        stepsDone: s.status === 'CLOTUREE' || s.status === 'ARCHIVEE' ? 6 : s.status === 'PRE_DELIBEREE' ? 3 : 1
+      }));
+    return {
+      ...base,
+      ruleVersion: real.rule ? `v${real.rule.version}` : base.ruleVersion,
+      session: {
+        id: real.id,
+        tag: this.currentSession.tagOf(real),
+        programme: real.classLabel ?? real.programmeLabel,
+        level: this.i18n.t('delib.level', { n: real.level }),
+        cycle: real.cycleLabel,
+        schoolName: school?.label ?? real.schoolCode,
+        academicYear: real.academicYearLabel,
+        chairName: chair
+      },
+      otherDeliberations: others.length > 0 ? others.slice(0, 4) : base.otherDeliberations.slice(0, 4)
+    };
+  });
+
+  readonly totalOtherDeliberations = computed(() => {
+    const real = this.currentSession.selected();
+    if (!real) {
+      return this.baseData()?.otherDeliberations.length ?? 0;
+    }
+    return Math.max(0, this.currentSession.sessions().length - 1);
+  });
+
+  pickOtherSession(id: number): void {
+    this.currentSession.select(id);
+  }
   readonly toast = signal('');
   private toastTimer?: ReturnType<typeof setTimeout>;
 

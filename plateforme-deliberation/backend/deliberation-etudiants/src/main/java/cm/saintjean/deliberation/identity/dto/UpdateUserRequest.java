@@ -26,7 +26,7 @@ public record UpdateUserRequest(
     @Size(max = 1, message = "a user has exactly one role")
     Set<String> roles,
 
-    /** School code: SJI or SJM, one of the schools of the administrator (A3). The service enforces exactly one school (the single Administrator account holds both). */
+    /** Code of one of the schools of the administrator (A3). The service enforces exactly one school (the single Administrator account has them all). */
     @NotEmpty(message = "a school is required")
     Set<String> ecoles) {
 }

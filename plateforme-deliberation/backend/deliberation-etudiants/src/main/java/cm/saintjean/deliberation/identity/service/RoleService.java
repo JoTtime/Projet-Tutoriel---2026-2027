@@ -1,7 +1,6 @@
 package cm.saintjean.deliberation.identity.service;
 
 import cm.saintjean.deliberation.academic.entity.Ecole;
-import cm.saintjean.deliberation.academic.repository.EcoleRepository;
 import cm.saintjean.deliberation.audit.service.AuditService;
 import cm.saintjean.deliberation.exception.BusinessException;
 import cm.saintjean.deliberation.exception.ConflictException;
@@ -50,16 +49,13 @@ public class RoleService {
 
     private final RoleRepository roles;
     private final UtilisateurRepository users;
-    private final EcoleRepository ecoles;
     private final AdminScope scope;
     private final AuditService audit;
 
-    public RoleService(RoleRepository roles, UtilisateurRepository users, EcoleRepository ecoles, AdminScope scope,
-                       AuditService audit) {
+    public RoleService(RoleRepository roles, UtilisateurRepository users, AdminScope scope, AuditService audit) {
         this.audit = audit;
         this.roles = roles;
         this.users = users;
-        this.ecoles = ecoles;
         this.scope = scope;
     }
 
@@ -67,7 +63,7 @@ public class RoleService {
     @Transactional(readOnly = true)
     public List<RoleResponse> list() {
         Set<Long> schoolIds = scope.schoolIds();
-        boolean everySchool = managesEverySchool(schoolIds);
+        boolean everySchool = scope.managesEverySchool();
         return roles.findAll().stream()
             .filter(role -> visible(role, schoolIds))
             .sorted(Comparator.comparing((Role role) -> role.getEcole() != null)
@@ -78,7 +74,7 @@ public class RoleService {
 
     @Transactional(readOnly = true)
     public List<PermissionResponse> permissions() {
-        boolean everySchool = managesEverySchool(scope.schoolIds());
+        boolean everySchool = scope.managesEverySchool();
         return Arrays.stream(Permission.values())
             .map(permission -> new PermissionResponse(permission.name(), permission.getArea().name(),
                 everySchool || mayGive(permission)))
@@ -146,6 +142,29 @@ public class RoleService {
         log(role, "DELETE", before, null);
     }
 
+    /** Copies active school-owned roles of source into target, with fresh unique codes and audit entries (PB-64). */
+    @Transactional
+    public long copySchoolRoles(Ecole source, Ecole target) {
+        List<Role> sourceRoles = roles.findAll().stream()
+            .filter(role -> role.isActif() && role.getEcole() != null
+                && role.getEcole().getId().equals(source.getId()))
+            .sorted(Comparator.comparing(Role::getId))
+            .toList();
+        long copied = 0;
+        for (Role original : sourceRoles) {
+            Role copy = roles.saveAndFlush(new Role(
+                freeCode(original.getLibelle()),
+                original.getLibelle(),
+                target,
+                original.getClient(),
+                original.getPageAccueil(),
+                original.getTickedPermissions()));
+            log(copy, "CREATE", null, snapshot(copy));
+            copied++;
+        }
+        return copied;
+    }
+
     // ------------------------------------------------------------------ helpers
 
     /** The role, only when the signed-in user sees it (otherwise 404) and may change it. */
@@ -153,7 +172,7 @@ public class RoleService {
         Role role = roles.findById(id)
             .filter(found -> visible(found, scope.schoolIds()))
             .orElseThrow(() -> new NotFoundException("Role " + id + " not found"));
-        if (managesEverySchool(scope.schoolIds())) {
+        if (scope.managesEverySchool()) {
             return role;
         }
         if (role.getEcole() == null) {
@@ -171,7 +190,7 @@ public class RoleService {
      */
     private Ecole schoolOfNewRole() {
         Set<Ecole> own = scope.schools();
-        if (own.size() == ecoles.count()) {
+        if (scope.managesEverySchool()) {
             return null;
         }
         if (own.size() != 1) {
@@ -182,7 +201,7 @@ public class RoleService {
 
     /** Only the permissions that are added are checked: a role keeps those it already has. */
     private void assertMayGive(Set<Permission> wanted, Collection<String> held) {
-        if (managesEverySchool(scope.schoolIds())) {
+        if (scope.managesEverySchool()) {
             return;
         }
         Set<Permission> refused = EnumSet.copyOf(wanted);
@@ -249,7 +268,7 @@ public class RoleService {
 
     private RoleResponse toResponse(Role role) {
         Set<Long> schoolIds = scope.schoolIds();
-        return toResponse(role, schoolIds, managesEverySchool(schoolIds));
+        return toResponse(role, schoolIds, scope.managesEverySchool());
     }
 
     private static boolean givesRoleManagement(Role role) {
@@ -272,10 +291,6 @@ public class RoleService {
     static boolean usableIn(Role role, Collection<Ecole> schools) {
         return role.getEcole() == null
             || schools.stream().anyMatch(school -> school.getCode().equalsIgnoreCase(role.getEcole().getCode()));
-    }
-
-    private boolean managesEverySchool(Set<Long> schoolIds) {
-        return schoolIds.size() == ecoles.count();
     }
 
     /** A shared role, or a role of one of these schools: the others are never shown. */

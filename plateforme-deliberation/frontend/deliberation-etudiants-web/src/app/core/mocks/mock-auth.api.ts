@@ -79,19 +79,7 @@ export class MockAuthApi {
   }
 
   private findUser(email: string) {
-    const exact = MOCK_USERS.find((u) => u.email === email);
-    if (exact) {
-      return exact;
-    }
-    if (email.includes('@saintjeaningenieur') || email.includes('@saintjeanmanagement')) {
-      const local = email.split('@')[0];
-      const base =
-        MOCK_USERS.find((u) => u.email.split('@')[0] === local && u.active) ??
-        MOCK_USERS.find((u) => u.active && u.roles.includes('ADMIN')) ??
-        MOCK_USERS[0];
-      return { ...base, email, lastSignInAt: '2026-01-01T00:00:00Z' };
-    }
-    return undefined;
+    return MOCK_USERS.find((u) => u.email === email);
   }
 
   private fail(status: number): Observable<never> {

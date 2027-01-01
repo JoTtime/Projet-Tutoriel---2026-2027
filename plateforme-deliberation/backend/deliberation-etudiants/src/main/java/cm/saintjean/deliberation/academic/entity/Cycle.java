@@ -32,6 +32,16 @@ public class Cycle {
     protected Cycle() {
     }
 
+    public Cycle(Ecole ecole, String code, String libelle) {
+        this.ecole = ecole;
+        this.code = code;
+        this.libelle = libelle;
+    }
+
+    public void rename(String libelle) {
+        this.libelle = libelle;
+    }
+
     public Long getId() {
         return id;
     }

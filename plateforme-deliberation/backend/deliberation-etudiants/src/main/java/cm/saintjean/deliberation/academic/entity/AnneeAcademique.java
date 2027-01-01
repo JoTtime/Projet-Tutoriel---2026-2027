@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Academic year (UC-04), shared by SJI and SJM, with its two semesters. Its life cycle only moves forward
+ * Academic year (UC-04), shared by every school, with its two semesters. Its life cycle only moves forward
  * (see {@link StatutAnnee}). Rules that need other years or other modules (one open year, unclosed
  * deliberations, unique label) are checked by AcademicYearService.
  */

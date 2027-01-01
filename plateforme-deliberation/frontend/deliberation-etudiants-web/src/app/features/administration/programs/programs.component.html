@@ -1,11 +1,69 @@
-<app-page-header title="ph.programmes.title" subtitle="struct.sub" back="/administration" backLabel="nav.administration">
-  <button type="button" class="btn" [disabled]="!activeSchool()" (click)="openCreateProgramme()">
-    <app-icon name="plus" />{{ 'struct.newProgramme' | t }}
-  </button>
-  <button type="button" class="btn p" [disabled]="!activeSchool() || programmes().length === 0" (click)="openCreateCohort()">
-    <app-icon name="plus" />{{ 'struct.newCohort' | t }}
-  </button>
-</app-page-header>
+<nav class="bc" [attr.aria-label]="'common.breadcrumb' | t">
+  <a routerLink="/administration">{{ 'nav.administration' | t }}</a><app-icon name="cr" /><b>{{ 'ph.programmes.title' | t }}</b>
+</nav>
+
+<section class="hero programs rise" style="--i: 0">
+  <div>
+    <h1>{{ 'ph.programmes.title' | t }}</h1>
+    <p>{{ 'struct.sub' | t }}</p>
+    <div class="acts">
+      <button type="button" class="btn w" [disabled]="!canCreateCohort()" (click)="openCreateCohort()">
+        <app-icon name="plus" />{{ 'struct.newCohort' | t }}
+      </button>
+      <button type="button" class="btn g" [disabled]="!activeSchool()" (click)="openCreateProgramme()">
+        <app-icon name="plus" />{{ 'struct.newProgramme' | t }}
+      </button>
+    </div>
+  </div>
+</section>
+
+<!-- On-page school selector for multi-school administrators -->
+@if (schoolContext.schools().length > 1) {
+  <div class="school-bar rise" style="--i: 0" role="tablist" [attr.aria-label]="'struct.schoolTabs' | t">
+    @for (s of schoolContext.schools(); track s.id) {
+      <button
+        type="button"
+        role="tab"
+        class="school-pill"
+        [class.on]="schoolContext.currentSchool()?.id === s.id"
+        [attr.aria-selected]="schoolContext.currentSchool()?.id === s.id"
+        (click)="selectSchool(s.id)"
+      >
+        <span class="dot" [style.background]="swatchOf(s.color)" aria-hidden="true"></span>
+        <b>{{ s.label }}</b>
+        <small>{{ s.code }}</small>
+      </button>
+    }
+  </div>
+}
+
+<!-- Colourful Delibero KPI tiles -->
+<div class="g4 kt rise" style="--i: 1">
+  <div class="tile t-blue">
+    <div class="th"><span class="ti"><app-icon name="cap" /></span>{{ 'struct.kpi.cohorts' | t }}</div>
+    <p class="big">{{ cohorts().length }}</p>
+    <p class="ctx">{{ 'struct.kpi.cohortsNote' | t }}</p>
+    <span class="deco" aria-hidden="true"><app-icon name="cap" /></span>
+  </div>
+  <div class="tile t-teal">
+    <div class="th"><span class="ti"><app-icon name="layers" /></span>{{ 'struct.kpi.programmes' | t }}</div>
+    <p class="big">{{ programmes().length }}</p>
+    <p class="ctx">{{ 'struct.kpi.programmesNote' | t }}</p>
+    <span class="deco" aria-hidden="true"><app-icon name="layers" /></span>
+  </div>
+  <div class="tile t-sky">
+    <div class="th"><span class="ti"><app-icon name="grid" /></span>{{ 'struct.kpi.cycles' | t }}</div>
+    <p class="big">{{ cycles().length }}</p>
+    <p class="ctx">{{ 'struct.kpi.cyclesNote' | t }}</p>
+    <span class="deco" aria-hidden="true"><app-icon name="grid" /></span>
+  </div>
+  <div class="tile t-amber">
+    <div class="th"><span class="ti"><app-icon name="sliders" /></span>{{ 'struct.kpi.levels' | t }}</div>
+    <p class="big">{{ levels().length }}</p>
+    <p class="ctx">{{ 'struct.kpi.levelsNote' | t: { specs: specialisations().length } }}</p>
+    <span class="deco" aria-hidden="true"><app-icon name="sliders" /></span>
+  </div>
+</div>
 
 @if (loading()) {
   <section class="sec-card"><p class="state" role="status">{{ 'struct.loading' | t }}</p></section>
@@ -18,7 +76,7 @@
   </section>
 } @else {
   <!-- Cohorts (classes) -->
-  <section class="sec-card rise" style="--i: 1">
+  <section class="sec-card rise" style="--i: 2">
     <div class="sec-head">
       <div>
         <h2>{{ 'struct.cohortsTitle' | t }}</h2>
@@ -30,73 +88,126 @@
     @if (cohorts().length === 0) {
       <div class="state">
         <p>{{ 'struct.cohortsEmpty' | t }}</p>
-        @if (programmes().length > 0) {
-          <button type="button" class="btn" (click)="openCreateCohort()">
+        @if (canCreateCohort()) {
+          <button type="button" class="btn p" (click)="openCreateCohort()">
             <app-icon name="plus" />{{ 'struct.newCohort' | t }}
           </button>
         }
       </div>
     } @else {
-      <div class="tbl-wrap">
-        <table class="tbl">
-          <thead>
-            <tr>
-              <th>{{ 'struct.col.cohort' | t }}</th>
-              <th>{{ 'struct.col.cycle' | t }}</th>
-              <th>{{ 'struct.col.programme' | t }}</th>
-              <th>{{ 'struct.col.specialisation' | t }}</th>
-              <th>{{ 'struct.col.level' | t }}</th>
-              <th class="r">{{ 'struct.col.actions' | t }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (c of cohorts(); track c.id) {
-              <tr>
-                <td><strong>{{ c.label }}</strong></td>
-                <td>{{ cohortCycleDisplay(c) }}</td>
-                <td>{{ c.programmeLabel ?? '-' }}</td>
-                <td>{{ c.specialisationLabel ?? '-' }}</td>
-                <td><span class="tag">{{ levelDisplay(c.level) }}</span></td>
-                <td class="r">
-                  <span class="row-acts">
-                    <button type="button" class="btn sm" (click)="openEditCohort(c)">{{ 'struct.edit' | t }}</button>
-                    <button type="button" class="btn sm danger" (click)="askDelete('cohort', c.id, c.label)">
-                      {{ 'struct.delete' | t }}
-                    </button>
-                  </span>
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
+      <div class="cohort-tools">
+        <div class="sbox">
+          <app-icon name="search" />
+          <input
+            type="search"
+            [placeholder]="'struct.searchCohorts' | t"
+            [attr.aria-label]="'struct.searchCohorts' | t"
+            [value]="cohortSearch()"
+            (input)="onCohortSearch($any($event.target).value)"
+          />
+        </div>
+        <app-select
+          class="flt"
+          [compact]="true"
+          [options]="cycleFilterOptions()"
+          [ngModel]="cycleFilter()"
+          (ngModelChange)="onCycleFilter($event)"
+        />
       </div>
+
+      @if (filteredCohorts().length === 0) {
+        <p class="state">{{ 'struct.cohortsNoMatch' | t }}</p>
+      } @else {
+        <div class="tbl-wrap">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>{{ 'struct.col.cohort' | t }}</th>
+                <th>{{ 'struct.col.cycle' | t }}</th>
+                <th>{{ 'struct.col.programme' | t }}</th>
+                <th>{{ 'struct.col.specialisation' | t }}</th>
+                <th>{{ 'struct.col.level' | t }}</th>
+                <th class="r">{{ 'struct.col.actions' | t }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (c of pagedCohorts(); track c.id) {
+                <tr>
+                  <td><strong>{{ c.label }}</strong></td>
+                  <td>{{ cohortCycleDisplay(c) }}</td>
+                  <td>{{ c.programmeLabel ?? '-' }}</td>
+                  <td>{{ c.specialisationLabel ?? '-' }}</td>
+                  <td><span class="tag blue">{{ levelDisplay(c.level) }}</span></td>
+                  <td class="r">
+                    <span class="row-acts">
+                      <button type="button" class="ib" [title]="'struct.edit' | t" [attr.aria-label]="('struct.edit' | t) + ': ' + c.label" (click)="openEditCohort(c)">
+                        <app-icon name="edit" />
+                      </button>
+                      <button type="button" class="ib dz" [title]="'struct.delete' | t" [attr.aria-label]="('struct.delete' | t) + ': ' + c.label" (click)="askDelete('cohort', c.id, c.label)">
+                        <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
+                        </svg>
+                      </button>
+                    </span>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
     }
-    <p class="sec-foot"><span class="aud"><app-icon name="hist" />{{ 'struct.audited' | t }}</span></p>
+    <div class="sec-foot prog-foot">
+      <span class="aud"><app-icon name="hist" />{{ 'struct.audited' | t }}</span>
+      @if (filteredCohorts().length > 0) {
+        <div class="pg">
+          <span class="num">{{ 'table.showing' | t: { from: rangeFrom(), to: rangeTo(), total: filteredCohorts().length } }}</span>
+          <span class="per-page">
+            <small>{{ 'table.perPage' | t }}</small>
+            <app-select class="sz" [compact]="true" [options]="pageSizeOptions" [ngModel]="'' + pageSize()" (ngModelChange)="setPageSize($event)" />
+          </span>
+          <button class="ib" type="button" [disabled]="safePage() === 0" [attr.aria-label]="'users.page.prev' | t" (click)="goToPage(safePage() - 1)">
+            <app-icon name="cr" style="transform: rotate(180deg)" />
+          </button>
+          <span class="num">{{ 'users.page.of' | t: { page: safePage() + 1, pages: totalPages() } }}</span>
+          <button class="ib" type="button" [disabled]="safePage() + 1 >= totalPages()" [attr.aria-label]="'users.page.next' | t" (click)="goToPage(safePage() + 1)">
+            <app-icon name="cr" />
+          </button>
+        </div>
+      }
+    </div>
   </section>
 
-  <!-- Programmes, Specialisations & Levels -->
-  <section class="grid-3 rise" style="--i: 2">
+  <!-- Cycles, Programmes, Specialisations & Levels -->
+  <section class="grid-2 rise" style="--i: 3">
     <div class="sec-card">
       <div class="sec-head">
         <div>
-          <h2>{{ 'struct.programmesTitle' | t }}</h2>
-          <p>{{ 'struct.programmesLead' | t }}</p>
+          <h2>{{ 'struct.cyclesTitle' | t }} <span class="tag blue">{{ cycles().length }}</span></h2>
+          <p>{{ 'struct.cyclesLead' | t }}</p>
         </div>
-        <button type="button" class="btn sm" (click)="openCreateProgramme()">
+        <button type="button" class="btn sm" [disabled]="!activeSchool()" (click)="openCreateCycle()">
           <app-icon name="plus" />{{ 'struct.add' | t }}
         </button>
       </div>
-      @if (programmes().length === 0) {
-        <p class="state">{{ 'struct.programmesEmpty' | t }}</p>
+      @if (cycles().length === 0) {
+        <p class="state">{{ 'struct.cyclesEmpty' | t }}</p>
       } @else {
         <ul class="item-list">
-          @for (p of programmes(); track p.id) {
+          @for (c of cycles(); track c.id) {
             <li>
-              <strong>{{ p.label }}</strong>
+              <div>
+                <strong>{{ cycleDisplay(c) }}</strong>
+                <small>{{ c.code }}</small>
+              </div>
               <span class="row-acts">
-                <button type="button" class="btn sm" (click)="openEditProgramme(p)">{{ 'struct.edit' | t }}</button>
-                <button type="button" class="btn sm danger" (click)="askDelete('programme', p.id, p.label)">
-                  {{ 'struct.delete' | t }}
+                <button type="button" class="ib" [title]="'struct.edit' | t" [attr.aria-label]="('struct.edit' | t) + ': ' + cycleDisplay(c)" (click)="openEditCycle(c)">
+                  <app-icon name="edit" />
+                </button>
+                <button type="button" class="ib dz" [title]="'struct.delete' | t" [attr.aria-label]="('struct.delete' | t) + ': ' + cycleDisplay(c)" (click)="askDelete('cycle', c.id, cycleDisplay(c))">
+                  <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
+                  </svg>
                 </button>
               </span>
             </li>
@@ -108,7 +219,40 @@
     <div class="sec-card">
       <div class="sec-head">
         <div>
-          <h2>{{ 'struct.specsTitle' | t }}</h2>
+          <h2>{{ 'struct.programmesTitle' | t }} <span class="tag green">{{ programmes().length }}</span></h2>
+          <p>{{ 'struct.programmesLead' | t }}</p>
+        </div>
+        <button type="button" class="btn sm" [disabled]="!activeSchool()" (click)="openCreateProgramme()">
+          <app-icon name="plus" />{{ 'struct.add' | t }}
+        </button>
+      </div>
+      @if (programmes().length === 0) {
+        <p class="state">{{ 'struct.programmesEmpty' | t }}</p>
+      } @else {
+        <ul class="item-list">
+          @for (p of programmes(); track p.id) {
+            <li>
+              <strong>{{ p.label }}</strong>
+              <span class="row-acts">
+                <button type="button" class="ib" [title]="'struct.edit' | t" [attr.aria-label]="('struct.edit' | t) + ': ' + p.label" (click)="openEditProgramme(p)">
+                  <app-icon name="edit" />
+                </button>
+                <button type="button" class="ib dz" [title]="'struct.delete' | t" [attr.aria-label]="('struct.delete' | t) + ': ' + p.label" (click)="askDelete('programme', p.id, p.label)">
+                  <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
+                  </svg>
+                </button>
+              </span>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+
+    <div class="sec-card">
+      <div class="sec-head">
+        <div>
+          <h2>{{ 'struct.specsTitle' | t }} <span class="tag">{{ specialisations().length }}</span></h2>
           <p>{{ 'struct.specsLead' | t }}</p>
         </div>
         <button type="button" class="btn sm" [disabled]="programmes().length === 0" (click)="openCreateSpecialisation()">
@@ -126,9 +270,13 @@
                 <small>{{ s.programmeLabel }}</small>
               </div>
               <span class="row-acts">
-                <button type="button" class="btn sm" (click)="openEditSpecialisation(s)">{{ 'struct.edit' | t }}</button>
-                <button type="button" class="btn sm danger" (click)="askDelete('specialisation', s.id, s.label)">
-                  {{ 'struct.delete' | t }}
+                <button type="button" class="ib" [title]="'struct.edit' | t" [attr.aria-label]="('struct.edit' | t) + ': ' + s.label" (click)="openEditSpecialisation(s)">
+                  <app-icon name="edit" />
+                </button>
+                <button type="button" class="ib dz" [title]="'struct.delete' | t" [attr.aria-label]="('struct.delete' | t) + ': ' + s.label" (click)="askDelete('specialisation', s.id, s.label)">
+                  <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
+                  </svg>
                 </button>
               </span>
             </li>
@@ -140,10 +288,10 @@
     <div class="sec-card">
       <div class="sec-head">
         <div>
-          <h2>{{ 'struct.levelsTitle' | t }}</h2>
+          <h2>{{ 'struct.levelsTitle' | t }} <span class="tag amber">{{ levels().length }}</span></h2>
           <p>{{ 'struct.levelsLead' | t }}</p>
         </div>
-        <button type="button" class="btn sm" (click)="openCreateLevel()">
+        <button type="button" class="btn sm" [disabled]="!activeSchool()" (click)="openCreateLevel()">
           <app-icon name="plus" />{{ 'struct.add' | t }}
         </button>
       </div>
@@ -158,9 +306,13 @@
                 <small>#{{ l.number }}</small>
               </div>
               <span class="row-acts">
-                <button type="button" class="btn sm" (click)="openEditLevel(l)">{{ 'struct.edit' | t }}</button>
-                <button type="button" class="btn sm danger" (click)="askDelete('level', l.id, l.label)">
-                  {{ 'struct.delete' | t }}
+                <button type="button" class="ib" [title]="'struct.edit' | t" [attr.aria-label]="('struct.edit' | t) + ': ' + l.label" (click)="openEditLevel(l)">
+                  <app-icon name="edit" />
+                </button>
+                <button type="button" class="ib dz" [title]="'struct.delete' | t" [attr.aria-label]="('struct.delete' | t) + ': ' + l.label" (click)="askDelete('level', l.id, l.label)">
+                  <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
+                  </svg>
                 </button>
               </span>
             </li>
@@ -171,16 +323,37 @@
   </section>
 }
 
+<!-- Create / Edit Cycle dialog -->
+@if (dialog() === 'cycle') {
+  <div class="mo" appPortal (mousedown)="$event.target === $event.currentTarget ? closeDialog() : null">
+    <form class="dg" role="dialog" aria-modal="true" aria-labelledby="cycle-title" (ngSubmit)="submitCycle()">
+      <h2 id="cycle-title">{{ (editingId() == null ? 'struct.newCycle' : 'struct.editCycle') | t }}</h2>
+      <p class="hint">{{ activeSchool()?.code }} - {{ activeSchool()?.label }}</p>
+      <div class="f">
+        <label for="cycle-label">{{ 'struct.form.label' | t }}</label>
+        <input id="cycle-label" name="cycleLabel" type="text" maxlength="100" [ngModel]="cycleLabel()" (ngModelChange)="cycleLabel.set($event); formError.set(null)" required />
+        @if (formError()) { <p class="fe" role="alert">{{ formError() }}</p> }
+      </div>
+      <div class="bs">
+        <button type="button" class="btn" (click)="closeDialog()">{{ 'common.cancel' | t }}</button>
+        <button type="submit" class="btn p" [disabled]="saving()">
+          {{ (editingId() == null ? 'struct.create' : 'struct.save') | t }}
+        </button>
+      </div>
+    </form>
+  </div>
+}
+
 <!-- Create / Edit Programme dialog -->
 @if (dialog() === 'programme') {
   <div class="mo" appPortal (mousedown)="$event.target === $event.currentTarget ? closeDialog() : null">
     <form class="dg" role="dialog" aria-modal="true" aria-labelledby="prog-title" (ngSubmit)="submitProgramme()">
       <h2 id="prog-title">{{ (editingId() == null ? 'struct.newProgramme' : 'struct.editProgramme') | t }}</h2>
       <p class="hint">{{ activeSchool()?.code }} - {{ activeSchool()?.label }}</p>
-      @if (formError()) { <p class="err" role="alert">{{ formError() }}</p> }
       <div class="f">
         <label for="prog-label">{{ 'struct.form.label' | t }}</label>
-        <input id="prog-label" name="progLabel" type="text" maxlength="150" [ngModel]="progLabel()" (ngModelChange)="progLabel.set($event)" required />
+        <input id="prog-label" name="progLabel" type="text" maxlength="150" [ngModel]="progLabel()" (ngModelChange)="progLabel.set($event); formError.set(null)" required />
+        @if (formError()) { <p class="fe" role="alert">{{ formError() }}</p> }
       </div>
       <div class="bs">
         <button type="button" class="btn" (click)="closeDialog()">{{ 'common.cancel' | t }}</button>
@@ -198,18 +371,21 @@
     <form class="dg" role="dialog" aria-modal="true" aria-labelledby="spec-title" (ngSubmit)="submitSpecialisation()">
       <h2 id="spec-title">{{ (editingId() == null ? 'struct.newSpec' : 'struct.editSpec') | t }}</h2>
       <p class="hint">{{ activeSchool()?.code }} - {{ activeSchool()?.label }}</p>
-      @if (formError()) { <p class="err" role="alert">{{ formError() }}</p> }
       <div class="f">
         <label for="spec-prog">{{ 'struct.col.programme' | t }}</label>
-        <select id="spec-prog" name="specProg" [ngModel]="specProgrammeId()" (ngModelChange)="specProgrammeId.set(+$event)" required>
-          @for (p of programmes(); track p.id) {
-            <option [ngValue]="p.id">{{ p.label }}</option>
-          }
-        </select>
+        <app-select
+          inputId="spec-prog"
+          name="specProg"
+          [searchable]="programmeSelectOptions().length > 5"
+          [options]="programmeSelectOptions()"
+          [ngModel]="specProgrammeId() != null ? '' + specProgrammeId() : ''"
+          (ngModelChange)="specProgrammeId.set($event ? +$event : null); formError.set(null)"
+        />
       </div>
       <div class="f">
         <label for="spec-label">{{ 'struct.form.label' | t }}</label>
-        <input id="spec-label" name="specLabel" type="text" maxlength="150" [ngModel]="specLabel()" (ngModelChange)="specLabel.set($event)" required />
+        <input id="spec-label" name="specLabel" type="text" maxlength="150" [ngModel]="specLabel()" (ngModelChange)="specLabel.set($event); formError.set(null)" required />
+        @if (formError()) { <p class="fe" role="alert">{{ formError() }}</p> }
       </div>
       <div class="bs">
         <button type="button" class="btn" (click)="closeDialog()">{{ 'common.cancel' | t }}</button>
@@ -227,47 +403,55 @@
     <form class="dg wide" role="dialog" aria-modal="true" aria-labelledby="cohort-title" (ngSubmit)="submitCohort()">
       <h2 id="cohort-title">{{ (editingId() == null ? 'struct.newCohort' : 'struct.editCohort') | t }}</h2>
       <p class="hint">{{ activeSchool()?.code }} - {{ activeSchool()?.label }}</p>
-      @if (formError()) { <p class="err" role="alert">{{ formError() }}</p> }
       <div class="r2">
         <div class="f">
           <label for="ch-label">{{ 'struct.form.cohortLabel' | t }}</label>
-          <input id="ch-label" name="cohortLabel" type="text" maxlength="100" placeholder="ING1-SE" [ngModel]="cohortLabel()" (ngModelChange)="cohortLabel.set($event)" required />
+          <input id="ch-label" name="cohortLabel" type="text" maxlength="100" placeholder="ING1-SE" [ngModel]="cohortLabel()" (ngModelChange)="cohortLabel.set($event); formError.set(null)" required />
         </div>
         <div class="f">
           <label for="ch-level">{{ 'struct.col.level' | t }}</label>
-          <select id="ch-level" name="cohortLevel" [ngModel]="cohortLevel()" (ngModelChange)="cohortLevel.set(+$event)" required>
-            @for (l of levels(); track l.id) {
-              <option [ngValue]="l.number">{{ l.label }}</option>
-            }
-          </select>
+          <app-select
+            inputId="ch-level"
+            name="cohortLevel"
+            [options]="levelSelectOptions()"
+            [ngModel]="'' + cohortLevel()"
+            (ngModelChange)="cohortLevel.set(+$event); formError.set(null)"
+          />
         </div>
       </div>
       <div class="r2">
         <div class="f">
           <label for="ch-cycle">{{ 'struct.col.cycle' | t }}</label>
-          <select id="ch-cycle" name="cohortCycle" [ngModel]="cohortCycleId()" (ngModelChange)="cohortCycleId.set(+$event)" required>
-            @for (c of cycles(); track c.id) {
-              <option [ngValue]="c.id">{{ cycleDisplay(c) }}</option>
-            }
-          </select>
+          <app-select
+            inputId="ch-cycle"
+            name="cohortCycle"
+            [options]="cycleSelectOptions()"
+            [ngModel]="cohortCycleId() != null ? '' + cohortCycleId() : ''"
+            (ngModelChange)="cohortCycleId.set($event ? +$event : null); formError.set(null)"
+          />
         </div>
         <div class="f">
           <label for="ch-prog">{{ 'struct.col.programme' | t }}</label>
-          <select id="ch-prog" name="cohortProg" [ngModel]="cohortProgrammeId()" (ngModelChange)="onCohortProgrammeChange($event)" required>
-            @for (p of programmes(); track p.id) {
-              <option [ngValue]="p.id">{{ p.label }}</option>
-            }
-          </select>
+          <app-select
+            inputId="ch-prog"
+            name="cohortProg"
+            [searchable]="programmeSelectOptions().length > 5"
+            [options]="programmeSelectOptions()"
+            [ngModel]="cohortProgrammeId() != null ? '' + cohortProgrammeId() : ''"
+            (ngModelChange)="onCohortProgrammeChange($event); formError.set(null)"
+          />
         </div>
       </div>
       <div class="f">
         <label for="ch-spec">{{ 'struct.col.specialisation' | t }} <em>{{ 'delib.form.optional' | t }}</em></label>
-        <select id="ch-spec" name="cohortSpec" [ngModel]="cohortSpecId()" (ngModelChange)="cohortSpecId.set($event === '' || $event == null ? null : +$event)">
-          <option [ngValue]="null">{{ 'struct.none' | t }}</option>
-          @for (s of cohortSpecOptions(); track s.id) {
-            <option [ngValue]="s.id">{{ s.label }}</option>
-          }
-        </select>
+        <app-select
+          inputId="ch-spec"
+          name="cohortSpec"
+          [options]="specSelectOptions()"
+          [ngModel]="cohortSpecId() != null ? '' + cohortSpecId() : ''"
+          (ngModelChange)="cohortSpecId.set($event ? +$event : null)"
+        />
+        @if (formError()) { <p class="fe" role="alert">{{ formError() }}</p> }
       </div>
       <div class="bs">
         <button type="button" class="btn" (click)="closeDialog()">{{ 'common.cancel' | t }}</button>
@@ -285,17 +469,17 @@
     <form class="dg" role="dialog" aria-modal="true" aria-labelledby="lvl-title" (ngSubmit)="submitLevel()">
       <h2 id="lvl-title">{{ (editingId() == null ? 'struct.newLevel' : 'struct.editLevel') | t }}</h2>
       <p class="hint">{{ activeSchool()?.code }} - {{ activeSchool()?.label }}</p>
-      @if (formError()) { <p class="err" role="alert">{{ formError() }}</p> }
       <div class="r2">
         <div class="f">
           <label for="lvl-num">{{ 'struct.form.levelNumber' | t }}</label>
-          <input id="lvl-num" name="levelNumber" type="number" min="1" step="1" [ngModel]="levelNumber()" (ngModelChange)="levelNumber.set(+$event)" required />
+          <input id="lvl-num" name="levelNumber" type="number" min="1" step="1" [ngModel]="levelNumber()" (ngModelChange)="levelNumber.set(+$event); formError.set(null)" required />
         </div>
         <div class="f">
           <label for="lvl-label">{{ 'struct.form.label' | t }}</label>
-          <input id="lvl-label" name="levelLabel" type="text" maxlength="100" [ngModel]="levelLabel()" (ngModelChange)="levelLabel.set($event)" required />
+          <input id="lvl-label" name="levelLabel" type="text" maxlength="100" [ngModel]="levelLabel()" (ngModelChange)="levelLabel.set($event); formError.set(null)" required />
         </div>
       </div>
+      @if (formError()) { <p class="fe" role="alert">{{ formError() }}</p> }
       <div class="bs">
         <button type="button" class="btn" (click)="closeDialog()">{{ 'common.cancel' | t }}</button>
         <button type="submit" class="btn p" [disabled]="saving()">
@@ -312,10 +496,10 @@
     <div class="dg" role="alertdialog" aria-modal="true" aria-labelledby="del-title">
       <h2 id="del-title">{{ 'struct.confirmDeleteTitle' | t: { name: t.label } }}</h2>
       <p class="hint">{{ 'struct.confirmDeleteText' | t }}</p>
-      @if (deleteError()) { <p class="err" role="alert">{{ deleteError() }}</p> }
+      @if (deleteError()) { <p class="fe" role="alert">{{ deleteError() }}</p> }
       <div class="bs">
         <button type="button" class="btn" (click)="closeDelete()">{{ 'common.cancel' | t }}</button>
-        <button type="button" class="btn danger" [disabled]="deleting()" (click)="confirmDelete()">
+        <button type="button" class="btn danger-solid" [disabled]="deleting()" (click)="confirmDelete()">
           {{ 'struct.delete' | t }}
         </button>
       </div>

@@ -97,8 +97,8 @@ export class MockRoleDashboardApi extends RoleDashboardApi {
     return of({
       ...users,
       schools: [
-        { code: 'SJI', name: 'Saint Jean Ingénieur' },
-        { code: 'SJM', name: 'Saint Jean School of Management' }
+        { code: 'SCH1', name: 'School One' },
+        { code: 'SCH2', name: 'School Two' }
       ],
       academicYear: '2025/2026',
       activeRules: 6,
@@ -107,7 +107,7 @@ export class MockRoleDashboardApi extends RoleDashboardApi {
         { key: 'admin.setup.programmes', done: true, detail: '7' },
         { key: 'admin.setup.units', done: true, detail: '142' },
         { key: 'admin.setup.rules', done: true, detail: '6' },
-        { key: 'admin.setup.templates', done: false, detail: 'SJM' }
+        { key: 'admin.setup.templates', done: false, detail: 'SCH2' }
       ],
       recent: AUDIT_EVENTS.filter((e) => ['audit.action.rule', 'audit.action.user', 'audit.action.import'].includes(e.action))
     }).pipe(delay(250));

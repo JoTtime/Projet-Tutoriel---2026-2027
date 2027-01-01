@@ -16,6 +16,7 @@ export class AdministrationHomeComponent {
   private readonly auth = inject(AuthService);
   /** The pages of the area that the person may open. */
   readonly links = [
+    { path: 'schools', label: 'nav.schools', permissions: ACCESS.schools },
     { path: 'users', label: 'nav.users', permissions: ACCESS.users },
     { path: 'roles', label: 'nav.roles', permissions: ACCESS.roles },
     { path: 'academic-years', label: 'ph.years.title', permissions: ACCESS.referenceData },

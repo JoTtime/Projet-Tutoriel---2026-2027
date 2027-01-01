@@ -61,17 +61,24 @@
 }
 
 @if (open()) {
-  <ul class="pnl" role="listbox" [id]="listId" [style]="panelStyle()">
+  <ul #panelEl class="pnl" appPortal role="listbox" [id]="listId" [style]="panelStyle()">
+    @if (isCapped()) {
+      <li class="cap-hint" role="presentation" (mousedown)="$event.preventDefault()">
+        {{ 'select.recentHint' | t: { shown: shown().length, total: options().length } }}
+      </li>
+    }
     @for (o of shown(); track o.value; let i = $index) {
       <li
         role="option"
         [id]="optionId(i)"
-        [class.act]="i === active()"
+        [class.act]="i === active() && !o.disabled"
         [class.sel]="o.value === value()"
+        [class.dis]="o.disabled"
         [attr.aria-selected]="o.value === value()"
+        [attr.aria-disabled]="o.disabled || null"
         (mousedown)="$event.preventDefault()"
         (click)="pick(o)"
-        (mousemove)="active.set(i)"
+        (mousemove)="!o.disabled ? active.set(i) : null"
       >
         <span class="tx">
           <span class="l1">

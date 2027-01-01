@@ -10,6 +10,18 @@ export const ADMINISTRATION_ROUTES: Routes = [
       import('./administration-home/administration-home.component').then((m) => m.AdministrationHomeComponent)
   },
   {
+    path: 'schools',
+    canActivate: [permissionGuard(ACCESS.schools)],
+    loadComponent: () =>
+      import('./schools/schools.component').then((m) => m.SchoolsComponent)
+  },
+  {
+    path: 'schools/:id',
+    canActivate: [permissionGuard(ACCESS.schools)],
+    loadComponent: () =>
+      import('./schools/school-detail/school-detail.component').then((m) => m.SchoolDetailComponent)
+  },
+  {
     path: 'users',
     canActivate: [permissionGuard(ACCESS.users)],
     loadComponent: () =>

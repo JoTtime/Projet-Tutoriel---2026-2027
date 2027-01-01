@@ -12,7 +12,7 @@ import cm.saintjean.deliberation.identity.entity.Role;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
-/** An account has exactly one role and one school; only the single Administrator account serves both schools. */
+/** An account has exactly one role and one school; only the single Administrator account serves every school. */
 class OneRoleOneSchoolTest {
 
     private static Role role(String code, String... permissions) {
@@ -25,6 +25,7 @@ class OneRoleOneSchoolTest {
     private static Ecole school(String code) {
         Ecole school = mock(Ecole.class);
         when(school.getCode()).thenReturn(code);
+        when(school.isActif()).thenReturn(true);
         return school;
     }
 

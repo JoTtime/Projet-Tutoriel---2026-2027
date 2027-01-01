@@ -10,8 +10,9 @@ import { ACCESS } from '../../core/config/access.config';
 import { I18nService, Lang } from '../../core/i18n/i18n.service';
 import { RoleNamePipe } from '../../core/i18n/role-name.pipe';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
-import { SCHOOLS } from '../../core/models/school.model';
 import { AuthService } from '../../core/services/auth.service';
+import { CurrentSessionService } from '../../core/services/current-session.service';
+import { SchoolContextService } from '../../core/services/school-context.service';
 import { ThemeChoice, ThemeService } from '../../core/services/theme.service';
 import { PortalDirective } from '../../shared/directives/portal.directive';
 import { IconComponent } from '../../shared/components/icon/icon.component';
@@ -35,6 +36,8 @@ const NOTIF_KEY = 'delibero.notif.';
 export class SettingsComponent {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly schoolContext = inject(SchoolContextService);
+  private readonly currentSession = inject(CurrentSessionService);
   readonly i18n = inject(I18nService);
   readonly theme = inject(ThemeService);
 
@@ -68,8 +71,8 @@ export class SettingsComponent {
     { value: 'fr', label: 'Français' }
   ];
 
-  /** Schools of the signed-in administrator, from GET /me. Year, margin and rules have no backend yet: not shown. */
-  readonly schools = signal<{ code: string; name: string }[]>([]);
+  /** Schools of the signed-in account, from GET /me/schools. */
+  readonly schools = computed(() => this.schoolContext.schools().map((s) => ({ code: s.code, name: s.label })));
 
   readonly toast = signal('');
   private timer?: ReturnType<typeof setTimeout>;
@@ -96,12 +99,6 @@ export class SettingsComponent {
     });
     // A page transition would trap the fixed pop-up (see styles.scss).
     effect(() => this.document.documentElement.classList.toggle('modal-open', this.dialog() !== null));
-    if (this.managesSchools) {
-      this.profileApi.me().subscribe({
-        next: (p) => this.schools.set(p.schools.map((code) => ({ code, name: (SCHOOLS as Record<string, string>)[code] ?? code }))),
-        error: () => this.schools.set([])
-      });
-    }
   }
 
   openProfile(): void {
@@ -194,6 +191,8 @@ export class SettingsComponent {
 
   signOut(): void {
     this.auth.logout();
+    this.schoolContext.clear();
+    this.currentSession.clear();
     void this.router.navigateByUrl('/login');
   }
 

@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -27,6 +28,7 @@ import cm.saintjean.deliberation.academic.repository.AnneeAcademiqueRepository;
 import cm.saintjean.deliberation.audit.service.AuditService;
 import cm.saintjean.deliberation.exception.BusinessException;
 import cm.saintjean.deliberation.exception.ConflictException;
+import cm.saintjean.deliberation.identity.service.AdminScope;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -46,6 +48,7 @@ class AcademicYearServiceTest {
     private AnneeAcademiqueRepository years;
     private AuditService audit;
     private OpenDeliberationsCheck deliberations;
+    private AdminScope scope;
     private AcademicYearService service;
 
     @BeforeEach
@@ -54,7 +57,8 @@ class AcademicYearServiceTest {
         audit = mock(AuditService.class);
         deliberations = mock(OpenDeliberationsCheck.class);
         Clock clock = Clock.fixed(TODAY.atStartOfDay(ZoneId.of("Africa/Douala")).toInstant(), ZoneId.of("Africa/Douala"));
-        service = new AcademicYearService(years, audit, List.of(deliberations), clock);
+        scope = mock(AdminScope.class);
+        service = new AcademicYearService(years, audit, scope, List.of(deliberations), clock);
         when(years.save(any(AnneeAcademique.class))).thenAnswer(call -> call.getArgument(0));
         when(years.findFirstByStatut(StatutAnnee.OUVERTE)).thenReturn(Optional.empty());
         when(deliberations.unclosedDeliberations(anyLong())).thenReturn(List.of());
@@ -333,6 +337,26 @@ class AcademicYearServiceTest {
         service.update(1L, new UpdateAcademicYearRequest(
             "2026-2027", LocalDate.of(2026, 10, 1), LocalDate.of(2027, 7, 31), null, null));
 
+        verify(audit, never()).log(anyString(), any(), anyString(), any(), any(), any());
+    }
+
+    /** The years are shared: someone who manages one school must not open or close them for the others. */
+    @Test
+    void someoneWhoManagesOneSchoolReadsTheYearsButChangesNone() {
+        AnneeAcademique annee = year2026(1L);
+        doThrow(new BusinessException("every school")).when(scope).assertManagesEverySchool(anyString());
+
+        assertThrows(BusinessException.class, () -> service.create(new CreateAcademicYearRequest(
+            "2027-2028", LocalDate.of(2027, 10, 1), LocalDate.of(2028, 7, 31), null)));
+        assertThrows(BusinessException.class, () -> service.update(1L, new UpdateAcademicYearRequest(
+            "2026-2027", LocalDate.of(2026, 10, 2), LocalDate.of(2027, 7, 31), null, null)));
+        assertThrows(BusinessException.class, () -> service.updateSemester(1L, 1,
+            new UpdateSemesterRequest("First semester", LocalDate.of(2026, 10, 1), LocalDate.of(2027, 2, 28), null)));
+        assertThrows(BusinessException.class, () -> service.changeStatus(1L, status(StatutAnnee.OUVERTE, null)));
+
+        assertEquals(StatutAnnee.PLANIFIEE, annee.getStatut());
+        assertEquals("2026-2027", service.get(1L).libelle());
+        verify(years, never()).save(any());
         verify(audit, never()).log(anyString(), any(), anyString(), any(), any(), any());
     }
 

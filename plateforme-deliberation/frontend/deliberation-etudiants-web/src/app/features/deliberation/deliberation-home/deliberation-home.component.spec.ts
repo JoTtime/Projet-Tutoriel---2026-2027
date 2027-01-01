@@ -129,4 +129,31 @@ describe('DeliberationHomeComponent', () => {
     expect(component.sessions().length).toBe(1);
     expect(component.openDialog()).toBeFalse();
   });
+
+  it('filters sessions by search query and status, and paginates with selectable page size', () => {
+    const many: DeliberationSession[] = Array.from({ length: 14 }, (_, idx) => ({
+      ...SESSION,
+      id: idx + 1,
+      classLabel: `COH-${idx + 1}`,
+      status: idx < 2 ? 'CLOTUREE' : 'OUVERTE'
+    }));
+    component.sessions.set(many);
+    fixture.detectChanges();
+
+    expect(component.pagedSessions().length).toBe(10);
+    expect(component.totalPages()).toBe(2);
+
+    component.goToPage(1);
+    expect(component.pagedSessions().length).toBe(4);
+
+    component.setPageSize('25');
+    expect(component.pagedSessions().length).toBe(14);
+    expect(component.totalPages()).toBe(1);
+
+    component.onStatusFilterChange('CLOTUREE');
+    expect(component.filteredSessions().length).toBe(2);
+
+    component.onSearchChange('COH-2');
+    expect(component.filteredSessions().map((s) => s.id)).toEqual([2]);
+  });
 });

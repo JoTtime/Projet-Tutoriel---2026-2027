@@ -1,5 +1,7 @@
 package cm.saintjean.deliberation.identity.controller;
 
+import cm.saintjean.deliberation.academic.dto.MySchoolsResponse;
+import cm.saintjean.deliberation.academic.service.SchoolService;
 import cm.saintjean.deliberation.identity.dto.ChangePasswordRequest;
 import cm.saintjean.deliberation.identity.dto.PasswordChangedResponse;
 import cm.saintjean.deliberation.identity.entity.ClientType;
@@ -28,10 +30,13 @@ public class ProfileController {
 
     private final ProfileService profileService;
     private final DashboardService dashboardService;
+    private final SchoolService schoolService;
 
-    public ProfileController(ProfileService profileService, DashboardService dashboardService) {
+    public ProfileController(ProfileService profileService, DashboardService dashboardService,
+                             SchoolService schoolService) {
         this.profileService = profileService;
         this.dashboardService = dashboardService;
+        this.schoolService = schoolService;
     }
 
     @Operation(summary = "My profile")
@@ -64,5 +69,12 @@ public class ProfileController {
     public DashboardResponse dashboard(
         @RequestAttribute(name = JwtAuthenticationFilter.CLIENT_ATTRIBUTE, required = false) ClientType client) {
         return dashboardService.forCurrentUser(client);
+    }
+
+    @Operation(summary = "My schools",
+        description = "The schools of the signed-in account, with their colour and logo, and whether the account manages every school.")
+    @GetMapping("/me/schools")
+    public MySchoolsResponse schools() {
+        return schoolService.mySchools();
     }
 }

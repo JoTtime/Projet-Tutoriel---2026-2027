@@ -4,13 +4,16 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRouteSnapshot, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 
-import { DashboardApi } from '../../core/api/dashboard.api';
 import { ProfileApi } from '../../core/api/profile.api';
+import { fold } from '../../core/i18n/fold';
 import { I18nService, Lang } from '../../core/i18n/i18n.service';
 import { ACCESS } from '../../core/config/access.config';
 import { RoleNamePipe, roleName } from '../../core/i18n/role-name.pipe';
 import { TranslatePipe } from '../../core/i18n/t.pipe';
+import { DeliberationSession } from '../../core/models/deliberation.model';
 import { AuthService } from '../../core/services/auth.service';
+import { CurrentSessionService } from '../../core/services/current-session.service';
+import { SchoolContextService } from '../../core/services/school-context.service';
 import { SelectedYearService } from '../../core/services/selected-year.service';
 import { ThemeChoice, ThemeService } from '../../core/services/theme.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
@@ -43,6 +46,8 @@ export class MainLayoutComponent {
   private readonly host = inject(ElementRef<HTMLElement>);
   readonly theme = inject(ThemeService);
   readonly i18n = inject(I18nService);
+  readonly schoolContext = inject(SchoolContextService);
+  readonly currentSession = inject(CurrentSessionService);
 
   readonly items: NavItem[] = NAV_ITEMS.filter((item) => !item.permissions || this.auth.can(item.permissions));
   readonly bottomItems: NavItem[] = NAV_BOTTOM.filter((item) => !item.permissions || this.auth.can(item.permissions));
@@ -73,7 +78,23 @@ export class MainLayoutComponent {
   /** Only the academic work happens inside one deliberation: the others see their own workspace. */
   readonly roleSpace = this.findRoleSpace();
 
-  readonly session = toSignal(inject(DashboardApi).getCurrentSession());
+  readonly activeSchool = this.schoolContext.currentSchool;
+  readonly schoolMenuOpen = signal(false);
+  readonly sessionMenuOpen = signal(false);
+  readonly sessionQuery = signal('');
+  readonly activeDeliberation = this.currentSession.selected;
+  readonly schoolSessions = this.currentSession.sessions;
+  /** Sessions shown in the top-bar picker: last 5 recent when search is empty, all matches when typing. */
+  readonly filteredSessions = computed(() => {
+    const q = fold(this.sessionQuery());
+    if (!q) {
+      return this.currentSession.recentSessions();
+    }
+    return this.schoolSessions().filter((s) =>
+      fold(`${s.classLabel ?? ''} ${s.programmeLabel} ${s.cycleLabel} ${s.specialisationLabel ?? ''} level ${s.level} niveau ${s.level}`).includes(q)
+    );
+  });
+  readonly sessionSearchInput = viewChild<ElementRef<HTMLInputElement>>('sessionSearchInput');
   private readonly yearContext = inject(SelectedYearService);
   /** The academic year shown everywhere, chosen in the header (the open year by default). */
   readonly selectedYear = this.yearContext.selected;
@@ -107,7 +128,7 @@ export class MainLayoutComponent {
 
   constructor() {
     this.yearContext.load();
-    this.theme.applyBrandFromEmail(this.auth.getEmail());
+    this.schoolContext.load();
     const destroyRef = inject(DestroyRef);
 
     // The name can be changed elsewhere (the mobile app, an administrator): the server's copy wins, read at start
@@ -230,20 +251,60 @@ export class MainLayoutComponent {
     this.closeMenus();
   }
 
+  toggleSchoolMenu(): void {
+    const open = !this.schoolMenuOpen();
+    this.closeMenus();
+    this.schoolMenuOpen.set(open);
+  }
+
+  chooseSchool(id: number): void {
+    this.schoolContext.select(id);
+    this.closeMenus();
+  }
+
+  toggleSessionMenu(): void {
+    if (this.schoolSessions().length <= 1) {
+      return;
+    }
+    const open = !this.sessionMenuOpen();
+    this.closeMenus();
+    this.sessionMenuOpen.set(open);
+    if (open) {
+      setTimeout(() => this.sessionSearchInput()?.nativeElement.focus());
+    }
+  }
+
+  chooseSession(id: number): void {
+    this.currentSession.select(id);
+    this.closeMenus();
+  }
+
+  sessionTag(s: DeliberationSession): string {
+    return this.currentSession.tagOf(s);
+  }
+
+  sessionTitle(s: DeliberationSession): string {
+    const levelLabel = this.i18n.t('delib.level', { n: s.level });
+    return s.classLabel ? `${s.classLabel} · ${levelLabel}` : `${s.programmeLabel}, ${levelLabel}`;
+  }
+
   toggleUserMenu(): void {
-    this.yearMenuOpen.set(false);
-    this.helpOpen.set(false);
-    this.userMenuOpen.update((o) => !o);
+    const open = !this.userMenuOpen();
+    this.closeMenus();
+    this.userMenuOpen.set(open);
   }
 
   toggleHelp(): void {
-    this.yearMenuOpen.set(false);
-    this.userMenuOpen.set(false);
-    this.helpOpen.update((o) => !o);
+    const open = !this.helpOpen();
+    this.closeMenus();
+    this.helpOpen.set(open);
   }
 
   closeMenus(): void {
     this.yearMenuOpen.set(false);
+    this.schoolMenuOpen.set(false);
+    this.sessionMenuOpen.set(false);
+    this.sessionQuery.set('');
     this.userMenuOpen.set(false);
     this.helpOpen.set(false);
   }
@@ -256,6 +317,8 @@ export class MainLayoutComponent {
   }
 
   logout(): void {
+    this.schoolContext.clear();
+    this.currentSession.clear();
     this.auth.logout();
     void this.router.navigateByUrl('/login');
   }

@@ -47,73 +47,115 @@
       }
     </div>
   } @else {
-    <div class="tbl-wrap">
-      <table class="tbl">
-        <thead>
-          <tr>
-            <th>{{ 'delib.col.cohort' | t }}</th>
-            <th>{{ 'delib.col.field' | t }}</th>
-            <th>{{ 'delib.col.level' | t }}</th>
-            <th>{{ 'delib.col.rule' | t }}</th>
-            <th>{{ 'delib.col.jury' | t }}</th>
-            <th>{{ 'delib.col.status' | t }}</th>
-            <th class="r">{{ 'delib.col.actions' | t }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (s of sessions(); track s.id) {
-            <tr class="clk" [class.sel]="detail()?.id === s.id" (click)="openDetail(s)">
-              <td>
-                <strong>{{ s.classLabel ?? s.programmeLabel }}</strong>
-                <small>{{ cycleDisplay(s.cycleCode, s.cycleLabel) }}</small>
-              </td>
-              <td>
-                <strong>{{ s.programmeLabel }}</strong>
-                @if (s.specialisationLabel) {
-                  <small>{{ s.specialisationLabel }}</small>
-                }
-              </td>
-              <td><span class="tag">{{ 'delib.level' | t: { n: s.level } }}</span></td>
-              <td>
-                @if (s.rule; as r) {
-                  <strong>{{ r.code }} <span class="num">v{{ r.version }}</span></strong>
-                  <small>{{ r.label }}</small>
-                } @else {
-                  <span class="muted">{{ 'delib.noRule' | t }}</span>
-                }
-              </td>
-              <td>
-                @if (s.chair; as c) {
-                  <strong>{{ c.firstName }} {{ c.lastName }}</strong>
-                } @else {
-                  <span class="muted">{{ 'delib.noChair' | t }}</span>
-                }
-                <small>{{ memberLabel(s.members.length) }}</small>
-              </td>
-              <td>
-                <span class="tag {{ statusClass(s.status) }}">
-                  {{ 'delib.status.' + s.status | t }}
-                </span>
-              </td>
-              <td class="r">
-                <span class="row-acts" (click)="$event.stopPropagation()">
-                  <button type="button" class="btn sm" (click)="openDetail(s)">
-                    {{ 'delib.details' | t }}
-                  </button>
-                  @if (!readOnly() && s.status === 'OUVERTE') {
-                    <button type="button" class="btn sm" (click)="openEditJuryDialog(s)">
-                      {{ 'delib.editJury' | t }}
-                    </button>
-                  }
-                </span>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
+    <div class="delib-tools">
+      <div class="sbox">
+        <app-icon name="search" />
+        <input
+          type="search"
+          [placeholder]="'delib.search' | t"
+          [attr.aria-label]="'delib.search' | t"
+          [value]="searchQuery()"
+          (input)="onSearchChange($any($event.target).value)"
+        />
+      </div>
+      <app-select
+        class="flt"
+        [compact]="true"
+        [options]="statusFilterOptions()"
+        [ngModel]="statusFilter()"
+        (ngModelChange)="onStatusFilterChange($event)"
+      />
     </div>
+
+    @if (filteredSessions().length === 0) {
+      <p class="state">{{ 'delib.noMatch' | t }}</p>
+    } @else {
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th>{{ 'delib.col.cohort' | t }}</th>
+              <th>{{ 'delib.col.field' | t }}</th>
+              <th>{{ 'delib.col.level' | t }}</th>
+              <th>{{ 'delib.col.rule' | t }}</th>
+              <th>{{ 'delib.col.jury' | t }}</th>
+              <th>{{ 'delib.col.status' | t }}</th>
+              <th class="r">{{ 'delib.col.actions' | t }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (s of pagedSessions(); track s.id) {
+              <tr class="clk" [class.sel]="detail()?.id === s.id" (click)="openDetail(s)">
+                <td>
+                  <strong>{{ s.classLabel ?? s.programmeLabel }}</strong>
+                  <small>{{ cycleDisplay(s.cycleCode, s.cycleLabel) }}</small>
+                </td>
+                <td>
+                  <strong>{{ s.programmeLabel }}</strong>
+                  @if (s.specialisationLabel) {
+                    <small>{{ s.specialisationLabel }}</small>
+                  }
+                </td>
+                <td><span class="tag">{{ 'delib.level' | t: { n: s.level } }}</span></td>
+                <td>
+                  @if (s.rule; as r) {
+                    <strong>{{ r.code }} <span class="num">v{{ r.version }}</span></strong>
+                    <small>{{ r.label }}</small>
+                  } @else {
+                    <span class="muted">{{ 'delib.noRule' | t }}</span>
+                  }
+                </td>
+                <td>
+                  @if (s.chair; as c) {
+                    <strong>{{ c.firstName }} {{ c.lastName }}</strong>
+                  } @else {
+                    <span class="muted">{{ 'delib.noChair' | t }}</span>
+                  }
+                  <small>{{ memberLabel(s.members.length) }}</small>
+                </td>
+                <td>
+                  <span class="tag {{ statusClass(s.status) }}">
+                    {{ 'delib.status.' + s.status | t }}
+                  </span>
+                </td>
+                <td class="r">
+                  <span class="row-acts" (click)="$event.stopPropagation()">
+                    <button type="button" class="btn sm" (click)="openDetail(s)">
+                      {{ 'delib.details' | t }}
+                    </button>
+                    @if (!readOnly() && s.status === 'OUVERTE') {
+                      <button type="button" class="btn sm" (click)="openEditJuryDialog(s)">
+                        {{ 'delib.editJury' | t }}
+                      </button>
+                    }
+                  </span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
   }
-  <p class="sec-foot"><span class="aud"><app-icon name="hist" />{{ 'delib.audited' | t }}</span></p>
+  <div class="sec-foot delib-foot">
+    <span class="aud"><app-icon name="hist" />{{ 'delib.audited' | t }}</span>
+    @if (filteredSessions().length > 0) {
+      <div class="pg">
+        <span class="num">{{ 'table.showing' | t: { from: rangeFrom(), to: rangeTo(), total: filteredSessions().length } }}</span>
+        <span class="per-page">
+          <small>{{ 'table.perPage' | t }}</small>
+          <app-select class="sz" [compact]="true" [options]="pageSizeOptions" [ngModel]="'' + pageSize()" (ngModelChange)="setPageSize($event)" />
+        </span>
+        <button class="ib" type="button" [disabled]="safePage() === 0" [attr.aria-label]="'users.page.prev' | t" (click)="goToPage(safePage() - 1)">
+          <app-icon name="cr" style="transform: rotate(180deg)" />
+        </button>
+        <span class="num">{{ 'users.page.of' | t: { page: safePage() + 1, pages: totalPages() } }}</span>
+        <button class="ib" type="button" [disabled]="safePage() + 1 >= totalPages()" [attr.aria-label]="'users.page.next' | t" (click)="goToPage(safePage() + 1)">
+          <app-icon name="cr" />
+        </button>
+      </div>
+    }
+  </div>
 </section>
 
 <!-- Detail side pane -->
@@ -238,28 +280,17 @@
         </div>
         <div class="f">
           <label for="dl-cohort">{{ 'delib.form.cohort' | t }}</label>
-          <select
-            id="dl-cohort"
+          <app-select
+            inputId="dl-cohort"
             name="cohort"
-            [ngModel]="chosenClassId()"
+            [searchable]="true"
+            recentKey="delib-cohort"
+            [defaultLimit]="5"
+            [placeholder]="'delib.form.selectCohort' | t"
+            [options]="cohortSelectOptions()"
+            [ngModel]="chosenClassId() != null ? '' + chosenClassId() : ''"
             (ngModelChange)="onCohortChange($event)"
-            required
-          >
-            <option [ngValue]="null">{{ 'delib.form.selectCohort' | t }}</option>
-            @for (c of cohorts(); track c.classId) {
-              <option
-                [ngValue]="c.classId"
-                [disabled]="c.sessionId !== null || c.activeRule === null"
-              >
-                {{ c.classLabel }} - {{ c.programmeLabel }} ({{ 'delib.level' | t: { n: c.level } }})
-                @if (c.sessionId !== null) {
-                  · {{ 'delib.form.cohortOpened' | t }}
-                } @else if (c.activeRule === null) {
-                  · {{ 'delib.form.cohortNoRule' | t }}
-                }
-              </option>
-            }
-          </select>
+          />
         </div>
       </div>
 
@@ -279,18 +310,15 @@
         @if (chairCandidates().length === 0) {
           <p class="muted">{{ 'delib.form.noChairEligible' | t }}</p>
         } @else {
-          <select
-            id="dl-chair"
+          <app-select
+            inputId="dl-chair"
             name="chair"
-            [ngModel]="chairId()"
+            [searchable]="true"
+            [placeholder]="'delib.form.selectChair' | t"
+            [options]="chairSelectOptions()"
+            [ngModel]="chairId() != null ? '' + chairId() : ''"
             (ngModelChange)="onChairChange($event)"
-            required
-          >
-            <option [ngValue]="null">{{ 'delib.form.selectChair' | t }}</option>
-            @for (u of chairCandidates(); track u.id) {
-              <option [ngValue]="u.id">{{ u.firstName }} {{ u.lastName }} ({{ u.email }})</option>
-            }
-          </select>
+          />
         }
       </div>
 
@@ -407,18 +435,15 @@
 
       <div class="f">
         <label for="ej-chair">{{ 'delib.form.chair' | t }}</label>
-        <select
-          id="ej-chair"
+        <app-select
+          inputId="ej-chair"
           name="chair"
-          [ngModel]="chairId()"
+          [searchable]="true"
+          [placeholder]="'delib.form.selectChair' | t"
+          [options]="chairSelectOptions()"
+          [ngModel]="chairId() != null ? '' + chairId() : ''"
           (ngModelChange)="onChairChange($event)"
-          required
-        >
-          <option [ngValue]="null">{{ 'delib.form.selectChair' | t }}</option>
-          @for (u of chairCandidates(); track u.id) {
-            <option [ngValue]="u.id">{{ u.firstName }} {{ u.lastName }} ({{ u.email }})</option>
-          }
-        </select>
+        />
       </div>
 
       <div class="f">

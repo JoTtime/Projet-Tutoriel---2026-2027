@@ -11,10 +11,70 @@
       <div><small>{{ 'shell.workspace' | t }}</small><b>{{ rs.label | t }}</b></div>
       <ng-container [ngTemplateOutlet]="yearPicker" />
     </div>
-  } @else if (session(); as s) {
+  } @else {
     <div class="ses">
-      <em>{{ s.tag }}</em>
-      <div><small>{{ 'shell.currentSession' | t }}</small><b>{{ s.programme }}, {{ s.level }}</b></div>
+      @if (activeDeliberation(); as s) {
+        <em>{{ sessionTag(s) }}</em>
+        <div class="menu-anchor ses-anchor">
+          @if (schoolSessions().length > 1) {
+            <button
+              type="button"
+              class="ses-pick"
+              aria-haspopup="menu"
+              [attr.aria-expanded]="sessionMenuOpen()"
+              [attr.aria-label]="'shell.session.choose' | t"
+              (click)="toggleSessionMenu()"
+            >
+              <span><small>{{ 'shell.currentSession' | t }}</small><b>{{ sessionTitle(s) }}</b></span>
+              <app-icon name="cd" />
+            </button>
+            @if (sessionMenuOpen()) {
+              <div class="pop sessions" role="menu" [attr.aria-label]="'shell.session.title' | t">
+                <div class="pop-search">
+                  <app-icon name="search" />
+                  <input
+                    #sessionSearchInput
+                    type="search"
+                    [placeholder]="'shell.session.search' | t"
+                    [attr.aria-label]="'shell.session.search' | t"
+                    [value]="sessionQuery()"
+                    (input)="sessionQuery.set($any($event.target).value)"
+                    (click)="$event.stopPropagation()"
+                  />
+                </div>
+                <p class="lbl">
+                  @if (!sessionQuery().trim() && schoolSessions().length > 5) {
+                    {{ 'shell.session.recent' | t: { shown: filteredSessions().length, total: schoolSessions().length } }}
+                  } @else {
+                    {{ 'shell.session.title' | t }}
+                  }
+                </p>
+                <div class="ses-list">
+                  @for (item of filteredSessions(); track item.id) {
+                    <button type="button" role="menuitemradio" [attr.aria-checked]="item.id === s.id" (click)="chooseSession(item.id)">
+                      <span class="st-tag">{{ sessionTag(item) }}</span>
+                      <span><b>{{ sessionTitle(item) }}</b><small>{{ item.cycleLabel }}</small></span>
+                      <span class="tick">
+                        @if (item.id === s.id) {
+                          <app-icon name="ok" />
+                        }
+                      </span>
+                    </button>
+                  } @empty {
+                    <p class="none">{{ 'shell.session.noMatch' | t: { text: sessionQuery().trim() } }}</p>
+                  }
+                </div>
+                <a class="manage" routerLink="/deliberation" (click)="closeMenus()"><app-icon name="gavel" />{{ 'shell.session.all' | t }}</a>
+              </div>
+            }
+          } @else {
+            <div><small>{{ 'shell.currentSession' | t }}</small><b>{{ sessionTitle(s) }}</b></div>
+          }
+        </div>
+      } @else {
+        <em>{{ activeSchool()?.code ?? 'DEL' }}</em>
+        <div><small>{{ 'shell.currentSession' | t }}</small><b>{{ 'shell.session.none' | t }}</b></div>
+      }
       <ng-container [ngTemplateOutlet]="yearPicker" />
     </div>
   }
@@ -69,7 +129,61 @@
   </ng-template>
 
   <div class="usr">
-    <span class="school-tag" [attr.title]="theme.schoolName()">{{ theme.schoolTag() }}</span>
+    @if (activeSchool(); as school) {
+      @if (schoolContext.hasMultiple()) {
+        <div class="menu-anchor">
+          <button
+            type="button"
+            class="school-tag school-btn"
+            aria-haspopup="menu"
+            [attr.aria-expanded]="schoolMenuOpen()"
+            [attr.title]="school.label"
+            [attr.aria-label]="'shell.school.choose' | t: { name: school.label }"
+            (click)="toggleSchoolMenu()"
+          >
+            @if (school.logo) {
+              <img class="sc-logo" [src]="school.logo" alt="" width="16" height="16" />
+            } @else {
+              <span class="sc-dot" [attr.data-c]="school.color.toLowerCase()" aria-hidden="true"></span>
+            }
+            <span>{{ school.code }}</span>
+            <app-icon name="cd" />
+          </button>
+          @if (schoolMenuOpen()) {
+            <div class="pop schools" role="menu" [attr.aria-label]="'shell.school.title' | t">
+              <p class="lbl">{{ 'shell.school.title' | t }}</p>
+              @for (item of schoolContext.schools(); track item.id) {
+                <button type="button" role="menuitemradio" [attr.aria-checked]="item.id === school.id" (click)="chooseSchool(item.id)">
+                  @if (item.logo) {
+                    <img class="sc-logo lg" [src]="item.logo" alt="" width="24" height="24" />
+                  } @else {
+                    <span class="sc-mono" [attr.data-c]="item.color.toLowerCase()">{{ item.code.slice(0, 3) }}</span>
+                  }
+                  <span class="sc-info">
+                    <b>{{ item.label }}</b>
+                    <small>{{ item.code }}@if (!item.active) { · {{ 'users.status.deactivated' | t }} }</small>
+                  </span>
+                  <span class="tick">
+                    @if (item.id === school.id) {
+                      <app-icon name="ok" />
+                    }
+                  </span>
+                </button>
+              }
+            </div>
+          }
+        </div>
+      } @else {
+        <span class="school-tag" [attr.title]="school.label">
+          @if (school.logo) {
+            <img class="sc-logo" [src]="school.logo" alt="" width="16" height="16" />
+          } @else {
+            <span class="sc-dot" [attr.data-c]="school.color.toLowerCase()" aria-hidden="true"></span>
+          }
+          {{ school.label }}
+        </span>
+      }
+    }
     <app-notification-bell />
 
     <div class="menu-anchor">
@@ -133,7 +247,12 @@
 
 <nav class="side" #side [class.wide]="!collapsed()" [style.backdrop-filter]="sideGlass()" [style.-webkit-backdrop-filter]="sideGlass()" [attr.aria-label]="'shell.mainNav' | t">
   <a class="brand" routerLink="/" [attr.aria-label]="'shell.homeAria' | t">
-    <img src="assets/images/iusj-badge.png" alt="Institut Universitaire Saint Jean" width="52" height="52" /><span class="lb">Delibero</span>
+    @if (activeSchool()?.logo; as logoUrl) {
+      <img [src]="logoUrl" [alt]="activeSchool()?.label ?? 'Delibero'" width="48" height="48" />
+    } @else {
+      <img src="assets/images/iusj-badge.png" [alt]="activeSchool()?.label ?? 'Delibero'" width="48" height="48" />
+    }
+    <span class="lb">{{ activeSchool()?.code ?? 'Delibero' }}</span>
   </a>
   <span class="ind" aria-hidden="true"></span>
   @for (group of groups; track group.section) {
@@ -147,7 +266,8 @@
         [attr.aria-current]="rla.isActive ? 'page' : null"
         [attr.aria-label]="item.label | t"
       >
-        <app-icon [name]="item.icon" /><span class="lb">{{ item.label | t }}</span><span class="tip">{{ item.label | t }}</span>
+        <app-icon [name]="item.icon" /><span class="lb">{{ item.label | t }}</span>
+        <span class="tip" aria-hidden="true"><small>{{ group.section | t }}</small><b>{{ item.label | t }}</b></span>
       </a>
     }
   }
@@ -155,7 +275,8 @@
   <div class="foot">
     @for (item of bottomItems; track item.path) {
       <a [routerLink]="item.path" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: !!item.exact }" [attr.aria-label]="item.label | t">
-        <app-icon [name]="item.icon" /><span class="lb">{{ item.label | t }}</span><span class="tip">{{ item.label | t }}</span>
+        <app-icon [name]="item.icon" /><span class="lb">{{ item.label | t }}</span>
+        <span class="tip" aria-hidden="true"><b>{{ item.label | t }}</b></span>
       </a>
     }
     <button
@@ -168,6 +289,7 @@
     >
       <app-icon [name]="theme.isDark() ? 'moon' : 'sun'" /><span class="lb">{{ 'shell.darkMode' | t }}</span>
       <span class="sw" aria-hidden="true"><i></i></span>
+      <span class="tip" aria-hidden="true"><b>{{ 'shell.darkMode' | t }}</b></span>
     </button>
     <button
       type="button"
@@ -177,6 +299,7 @@
       (click)="toggleSidebar()"
     >
       <app-icon name="panel" /><span class="lb">{{ 'shell.collapse' | t }}</span>
+      <span class="tip" aria-hidden="true"><b>{{ (collapsed() ? 'shell.expand' : 'shell.collapse') | t }}</b></span>
     </button>
   </div>
 </nav>

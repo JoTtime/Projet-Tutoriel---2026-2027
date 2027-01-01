@@ -126,10 +126,11 @@ public class UserService {
         }
         Set<Ecole> schools = resolveEcoles(request.ecoles());
         scope.assertWithin(schools);
+        assertSchoolsActive(schools, Set.of());
         Set<Role> newRoles = resolveRoles(request.roles());
         assertOneRoleOneSchool(newRoles, schools);
         assertRolesUsable(newRoles, schools, Set.of());
-        assertEmailMatchesSchool(email, schools);
+        assertEmailMatchesSchool(email, schools, ecoles.findAll());
 
         // A3: random temporary password, stored only as a hash, sent by e-mail, never shown to the administrator.
         String temporaryPassword = PasswordPolicy.generateTemporary();
@@ -164,9 +165,10 @@ public class UserService {
         Set<Role> newRoles = resolveRoles(request.roles());
         Set<Ecole> requestedSchools = resolveEcoles(request.ecoles());
         scope.assertWithin(requestedSchools);
+        assertSchoolsActive(requestedSchools, user.getEcoles());
         assertOneRoleOneSchool(newRoles, requestedSchools);
         assertRolesUsable(newRoles, requestedSchools, user.getRoles());
-        assertEmailMatchesSchool(email, requestedSchools);
+        assertEmailMatchesSchool(email, requestedSchools, ecoles.findAll());
         assertAdminRoleNotGranted(newRoles, user);
         boolean losesAdmin = isAdministrator(user.getRoles()) && !isAdministrator(newRoles);
         if (losesAdmin) {
@@ -277,7 +279,7 @@ public class UserService {
 
     /**
      * A person has exactly one role and belongs to exactly one school. The only exception is the single
-     * Administrator account, which serves both schools (see assertAdminRoleNotGranted).
+     * Administrator account, which serves every school (see assertAdminRoleNotGranted).
      */
     static void assertOneRoleOneSchool(Set<Role> roles, Set<Ecole> schools) {
         if (roles.size() != 1) {
@@ -285,6 +287,16 @@ public class UserService {
         }
         if (!isAdministrator(roles) && schools.size() != 1) {
             throw new BusinessException("A user belongs to exactly one school");
+        }
+    }
+
+    /** A deactivated school accepts no new accounts; an account that already belongs to it may still be edited. */
+    private static void assertSchoolsActive(Set<Ecole> requested, Set<Ecole> alreadyHeld) {
+        for (Ecole school : requested) {
+            boolean kept = alreadyHeld.stream().anyMatch(existing -> existing.getCode().equalsIgnoreCase(school.getCode()));
+            if (!school.isActif() && !kept) {
+                throw new BusinessException("The school '" + school.getCode() + "' is deactivated: choose an active school");
+            }
         }
     }
 
@@ -301,20 +313,20 @@ public class UserService {
     }
 
     /** The school of an account must agree with its institutional e-mail domain (see SchoolEmailDomain). */
-    static void assertEmailMatchesSchool(String email, Set<Ecole> schools) {
-        SchoolEmailDomain.mismatch(email, schools).ifPresent(problem -> {
+    static void assertEmailMatchesSchool(String email, Set<Ecole> schools, Collection<Ecole> every) {
+        SchoolEmailDomain.mismatch(email, schools, every).ifPresent(problem -> {
             throw new BusinessException(Character.toUpperCase(problem.charAt(0)) + problem.substring(1));
         });
     }
 
     /**
-     * There is one administrator account for both schools: the Administrator role cannot be given to a new account
+     * There is one administrator account for every school: the Administrator role cannot be given to a new account
      * nor added to an existing one. An account that already has it keeps it.
      */
     private void assertAdminRoleNotGranted(Set<Role> newRoles, Utilisateur existing) {
         if (isAdministrator(newRoles) && (existing == null || !isAdministrator(existing.getRoles()))) {
             throw new BusinessException("The Administrator role cannot be given to another account: "
-                + "there is a single administrator for both schools");
+                + "there is a single administrator for every school");
         }
     }
 

@@ -216,12 +216,19 @@
   </div>
 
   <div class="sec">
-    <h2>{{ 'dash.other.title' | t }}</h2>
+    <div>
+      <h2>{{ 'dash.other.title' | t }}</h2>
+      @if (totalOtherDeliberations() > d.otherDeliberations.length) {
+        <p class="sub" style="margin-top: 4px">
+          {{ 'dash.other.preview' | t: { shown: d.otherDeliberations.length, total: totalOtherDeliberations() } }}
+        </p>
+      }
+    </div>
     <a class="lk" routerLink="/deliberation">{{ 'dash.other.all' | t }} <app-icon name="arr" /></a>
   </div>
   <div class="od">
     @for (o of d.otherDeliberations; track o.id) {
-      <a class="card" routerLink="/deliberation">
+      <a class="card" routerLink="/deliberation" (click)="pickOtherSession(o.id)">
         <div class="hd"><b>{{ o.title }}</b><app-icon name="ext" /></div>
         <p>{{ o.rule }}</p>
         <div class="sg" [attr.aria-label]="'dash.other.steps' | t: { done: o.stepsDone }">

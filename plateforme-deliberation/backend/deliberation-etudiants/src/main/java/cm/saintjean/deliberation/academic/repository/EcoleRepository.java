@@ -7,4 +7,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface EcoleRepository extends JpaRepository<Ecole, Long> {
 
     Optional<Ecole> findByCode(String code);
+
+    long countByActifTrue();
 }

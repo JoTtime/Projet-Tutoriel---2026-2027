@@ -13,4 +13,10 @@ public interface CycleRepository extends JpaRepository<Cycle, Long> {
     @EntityGraph(attributePaths = {"ecole"})
     @Query("select c from Cycle c where c.ecole.id in :schoolIds order by c.ecole.code, c.code")
     List<Cycle> findBySchoolIds(@Param("schoolIds") Collection<Long> schoolIds);
+
+    boolean existsByEcoleIdAndCodeIgnoreCase(Long ecoleId, String code);
+
+    boolean existsByEcoleIdAndLibelleIgnoreCase(Long ecoleId, String libelle);
+
+    boolean existsByEcoleIdAndLibelleIgnoreCaseAndIdNot(Long ecoleId, String libelle, Long id);
 }

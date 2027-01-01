@@ -13,6 +13,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import cm.saintjean.deliberation.academic.entity.Ecole;
 import cm.saintjean.deliberation.audit.service.AuditService;
 import cm.saintjean.deliberation.exception.AuthException;
 import cm.saintjean.deliberation.identity.dto.LoginRequest;
@@ -24,6 +25,7 @@ import cm.saintjean.deliberation.identity.entity.Utilisateur;
 import cm.saintjean.deliberation.identity.repository.SessionUtilisateurRepository;
 import cm.saintjean.deliberation.identity.repository.UtilisateurRepository;
 import cm.saintjean.deliberation.security.JwtService;
+import cm.saintjean.deliberation.security.UserPrincipal;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
@@ -233,6 +235,27 @@ class AuthServiceTest {
     void temporaryPasswordIsReportedSoTheClientAsksForANewOne() {
         admin.setDoitChangerMdp(true);
         assertTrue(service.login(new LoginRequest("admin", PASSWORD, ClientType.WEB)).mustChangePassword());
+    }
+
+    @Test
+    void accountInDeactivatedSchoolOnlyCannotSignInAndPrincipalIsDisabled() {
+        Ecole inactive = new Ecole("OLD", "Old School");
+        inactive.setActif(false);
+        jury.setEcoles(new HashSet<>(Set.of(inactive)));
+
+        assertFalse(jury.isInActiveSchool());
+        assertFalse(UserPrincipal.from(jury).isEnabled());
+        AuthException ex = assertThrows(AuthException.class,
+            () -> service.login(new LoginRequest("mbarga", PASSWORD, ClientType.MOBILE)));
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatus());
+        assertEquals(AuthException.ACCOUNT_DISABLED, ex.getCode());
+        assertEquals("Your school is deactivated. Contact administrator", ex.getMessage());
+
+        // Belonging to at least one active school keeps access
+        Ecole active = new Ecole("NEW", "New School");
+        jury.getEcoles().add(active);
+        assertTrue(jury.isInActiveSchool());
+        assertTrue(UserPrincipal.from(jury).isEnabled());
     }
 
     // ------------------------------------------------------------------ helpers

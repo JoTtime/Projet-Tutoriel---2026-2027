@@ -1,0 +1,543 @@
+<nav class="bc" [attr.aria-label]="'common.breadcrumb' | t">
+  <a routerLink="/administration">{{ 'nav.administration' | t }}</a><app-icon name="cr" /><b>{{ 'nav.schools' | t }}</b>
+</nav>
+
+<section class="hero schools rise" style="--i: 0">
+  <div>
+    <h1>{{ 'nav.schools' | t }}</h1>
+    <p>{{ 'schools.lead' | t }}</p>
+    <div class="acts">
+      <button class="btn w" type="button" [disabled]="schools() === null" (click)="edit(null)">
+        <app-icon name="plus" />{{ 'schools.new' | t }}
+      </button>
+    </div>
+  </div>
+</section>
+
+<div class="g4 kt rise" style="--i: 1">
+  <div class="tile t-blue">
+    <div class="th"><span class="ti"><app-icon name="building" /></span>{{ 'schools.kpi.total' | t }}</div>
+    <p class="big">{{ stats().total }}</p>
+    <p class="ctx">{{ 'schools.kpi.totalNote' | t }}</p>
+    <span class="deco" aria-hidden="true"><app-icon name="building" /></span>
+  </div>
+  <div class="tile t-teal">
+    <div class="th"><span class="ti"><app-icon name="ok" /></span>{{ 'schools.kpi.active' | t }}</div>
+    <p class="big">{{ stats().active }}</p>
+    <p class="ctx">{{ 'schools.kpi.activeNote' | t }}</p>
+    <span class="deco" aria-hidden="true"><app-icon name="shield" /></span>
+  </div>
+  <div class="tile t-sky">
+    <div class="th"><span class="ti"><app-icon name="layers" /></span>{{ 'schools.kpi.structure' | t }}</div>
+    <p class="big">{{ stats().programmes }}</p>
+    <p class="ctx">{{ 'schools.kpi.structureNote' | t: { cohorts: stats().cohorts } }}</p>
+    <span class="deco" aria-hidden="true"><app-icon name="layers" /></span>
+  </div>
+  <div class="tile t-amber">
+    <div class="th"><span class="ti"><app-icon name="users" /></span>{{ 'schools.kpi.accounts' | t }}</div>
+    <p class="big">{{ stats().exclusiveUsers }}</p>
+    <p class="ctx">{{ 'schools.kpi.accountsNote' | t: { inactive: stats().inactive } }}</p>
+    <span class="deco" aria-hidden="true"><app-icon name="users" /></span>
+  </div>
+</div>
+
+@if (loadFailed()) {
+  <div class="tb fail" role="alert">
+    <p>{{ 'schools.err.load' | t }}</p>
+    <button class="btn" type="button" (click)="reload()">{{ 'schools.retry' | t }}</button>
+  </div>
+} @else if (schools(); as list) {
+  <div class="tools rise" style="--i: 2">
+    <div class="sbox">
+      <app-icon name="search" />
+      <input
+        type="search"
+        [placeholder]="'schools.search' | t"
+        [attr.aria-label]="'schools.search' | t"
+        [value]="search()"
+        (input)="onSearchInput($any($event.target).value)"
+      />
+    </div>
+  </div>
+
+  <div class="tb rise" style="--i: 2">
+    <div class="tr h">
+      <span>{{ 'schools.col.school' | t }}</span>
+      <span>{{ 'schools.col.color' | t }}</span>
+      <span>{{ 'schools.col.config' | t }}</span>
+      <span>{{ 'schools.view.contacts' | t }}</span>
+      <span>{{ 'schools.col.people' | t }}</span>
+      <span></span>
+    </div>
+    @for (school of pagedRows(); track school.id) {
+      <div class="tr" [class.off]="!school.active">
+        <div class="sc-id">
+          @if (school.logo) {
+            <img class="sc-avatar" [src]="school.logo" [alt]="school.label" width="40" height="40" />
+          } @else {
+            <span class="sc-mono" [style.background]="swatchOf(school.color)" aria-hidden="true">{{ initialsOf(school) }}</span>
+          }
+          <div class="who">
+            <b>{{ school.label }}</b>
+            <div class="tags">
+              <span class="tg">{{ school.code }}</span>
+              <span class="tag sm-tag" [class.green]="school.active" [class.amber]="!school.active">
+                {{ (school.active ? 'schools.status.active' : 'schools.status.inactive') | t }}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="sc-col">
+          <span class="swatch" [style.background]="swatchOf(school.color)" aria-hidden="true"></span>
+          <span>{{ 'schoolColor.' + school.color | t }}</span>
+        </div>
+
+        <div class="sc-cfg">
+          <span class="num">{{ 'schools.counts' | t: { programmes: school.programmes, cohorts: school.cohorts } }}</span>
+          @if (school.emailDomain) {
+            <small>{{ school.emailDomain }}</small>
+          } @else {
+            <small>{{ 'schools.view.noDomain' | t }}</small>
+          }
+        </div>
+
+        <div class="sc-cfg">
+          <span>{{ school.email || ('schools.view.notSet' | t) }}</span>
+          @if (school.phone) {
+            <small>{{ school.phone }}</small>
+          }
+        </div>
+
+        <div class="ppl num">
+          {{ school.exclusiveUsers === 0 ? ('schools.people.zero' | t) : i18n.plural('schools.people', school.exclusiveUsers) }}
+        </div>
+
+        <div class="act">
+          <button class="btn vw" type="button" [attr.aria-label]="('schools.view' | t) + ': ' + school.label" (click)="view(school)">
+            <app-icon name="eye" />{{ 'schools.view' | t }}
+          </button>
+          @if (school.editable) {
+            <button class="ib" type="button" [title]="'schools.edit' | t" [attr.aria-label]="('schools.edit' | t) + ': ' + school.label" (click)="edit(school)">
+              <app-icon name="edit" />
+            </button>
+            <button
+              class="ib"
+              type="button"
+              [class.dz]="school.active"
+              [title]="(school.active ? 'schools.deactivate' : 'schools.reactivate') | t"
+              [attr.aria-label]="((school.active ? 'schools.deactivate' : 'schools.reactivate') | t) + ': ' + school.label"
+              (click)="toggleActive(school)"
+            >
+              <app-icon name="pwr" />
+            </button>
+          }
+        </div>
+      </div>
+    } @empty {
+      <p class="nothing">{{ (list.length === 0 ? 'schools.none' : 'schools.noMatch') | t: { text: search().trim() } }}</p>
+    }
+    @if (rows().length > 0) {
+      <div class="tf">
+        <span class="num">{{ 'table.showing' | t: { from: rangeFrom(), to: rangeTo(), total: rows().length } }}</span>
+        <span class="pg">
+          <span class="per-page">
+            <small>{{ 'table.perPage' | t }}</small>
+            <app-select class="sz" [compact]="true" [options]="pageSizeOptions" [ngModel]="'' + pageSize()" (ngModelChange)="setPageSize($event)" />
+          </span>
+          <button class="ib" type="button" [disabled]="safePage() === 0" [attr.aria-label]="'users.page.prev' | t" (click)="goToPage(safePage() - 1)">
+            <app-icon name="cr" style="transform: rotate(180deg)" />
+          </button>
+          <span class="num">{{ 'users.page.of' | t: { page: safePage() + 1, pages: totalPages() } }}</span>
+          <button class="ib" type="button" [disabled]="safePage() + 1 >= totalPages()" [attr.aria-label]="'users.page.next' | t" (click)="goToPage(safePage() + 1)">
+            <app-icon name="cr" />
+          </button>
+        </span>
+      </div>
+    }
+  </div>
+}
+
+<!-- View modal (centered with blurred backdrop) OR Create/Edit side panel -->
+<div appPortal>
+  @if (panel(); as mode) {
+    @if (mode === 'view') {
+      @let school = current()!;
+      <div class="mo sc-blur" animate.leave="veil-out" (mousedown)="$event.target === $event.currentTarget ? close() : null">
+        <section class="pn sc-modal" role="dialog" aria-modal="true" aria-labelledby="school-title">
+          <div class="sc-modal-inner">
+            <header class="sc-mhead" [style.--sc-accent]="swatchOf(school.color)">
+              <div class="vh">
+                @if (school.logo) {
+                  <img class="sc-avatar xl" [src]="school.logo" [alt]="school.label" width="60" height="60" />
+                } @else {
+                  <span class="sc-mono xl" [style.background]="swatchOf(school.color)" aria-hidden="true">{{ initialsOf(school) }}</span>
+                }
+                <div>
+                  <div class="tags">
+                    <span class="m-code">{{ school.code }}</span>
+                    <span class="tag sm-tag" [class.green]="school.active" [class.amber]="!school.active">
+                      {{ (school.active ? 'schools.status.active' : 'schools.status.inactive') | t }}
+                    </span>
+                  </div>
+                  <h2 id="school-title" tabindex="-1" #panelTitle>{{ school.label }}</h2>
+                </div>
+              </div>
+              <button class="m-close" type="button" [title]="'schools.close' | t" [attr.aria-label]="'schools.close' | t" (click)="close()">
+                <app-icon name="x" />
+              </button>
+            </header>
+
+            <div class="sc-mbody">
+              <div class="stats">
+                <a class="st-card link" [routerLink]="['/administration/schools', school.id]" fragment="structure" (click)="leave()">
+                  <span class="st-ic" [style.background]="swatchOf(school.color)"><app-icon name="layers" /></span>
+                  <div><strong class="num">{{ school.programmes }}</strong><small>{{ 'schools.view.programmes' | t }}</small></div>
+                  <app-icon class="st-go" name="cr" />
+                </a>
+                <a class="st-card link" [routerLink]="['/administration/schools', school.id]" fragment="cohorts" (click)="leave()">
+                  <span class="st-ic" style="background: #1679b0"><app-icon name="cap" /></span>
+                  <div><strong class="num">{{ school.cohorts }}</strong><small>{{ 'schools.view.cohorts' | t }}</small></div>
+                  <app-icon class="st-go" name="cr" />
+                </a>
+                <a class="st-card link" [routerLink]="['/administration/schools', school.id]" fragment="accounts" (click)="leave()">
+                  <span class="st-ic" style="background: #00805a"><app-icon name="users" /></span>
+                  <div><strong class="num">{{ school.exclusiveUsers }}</strong><small>{{ 'schools.view.exclusive' | t }}</small></div>
+                  <app-icon class="st-go" name="cr" />
+                </a>
+              </div>
+
+              <div class="sc-cards">
+                <div class="info-box">
+                  <h3><app-icon name="sliders" />{{ 'schools.view.settings' | t }}</h3>
+                  <dl class="kv">
+                    <div>
+                      <dt>{{ 'schools.form.code' | t }}</dt>
+                      <dd><b>{{ school.code }}</b></dd>
+                    </div>
+                    <div>
+                      <dt>{{ 'schools.form.color' | t }}</dt>
+                      <dd class="sc-col">
+                        <span class="swatch" [style.background]="swatchOf(school.color)" aria-hidden="true"></span>
+                        <span>{{ 'schoolColor.' + school.color | t }}</span>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>{{ 'schools.form.domain' | t }}</dt>
+                      <dd [class.muted]="!school.emailDomain">{{ school.emailDomain || ('schools.view.noDomain' | t) }}</dd>
+                    </div>
+                  </dl>
+                </div>
+
+                <div class="info-box">
+                  <h3><app-icon name="mail" />{{ 'schools.view.contacts' | t }}</h3>
+                  <dl class="kv">
+                    <div>
+                      <dt>{{ 'schools.form.email' | t }}</dt>
+                      <dd [class.muted]="!school.email">{{ school.email || ('schools.view.notSet' | t) }}</dd>
+                    </div>
+                    <div>
+                      <dt>{{ 'schools.form.phone' | t }}</dt>
+                      <dd [class.muted]="!school.phone">{{ school.phone || ('schools.view.notSet' | t) }}</dd>
+                    </div>
+                    <div>
+                      <dt>{{ 'schools.form.address' | t }}</dt>
+                      <dd [class.muted]="!school.address">{{ school.address || ('schools.view.notSet' | t) }}</dd>
+                    </div>
+                  </dl>
+                </div>
+              </div>
+            </div>
+
+            <footer class="sc-mfoot">
+              <a class="btn view-all" [routerLink]="['/administration/schools', school.id]" (click)="leave()">
+                {{ 'schools.view.viewAll' | t }} <app-icon name="arr" />
+              </a>
+              @if (school.editable) {
+                <button class="btn" type="button" (click)="toggleActive(school)">
+                  <app-icon name="pwr" />{{ (school.active ? 'schools.deactivate' : 'schools.reactivate') | t }}
+                </button>
+                <button class="btn p" type="button" (click)="edit(school)">
+                  <app-icon name="edit" />{{ 'schools.edit' | t }}
+                </button>
+              } @else {
+                <button class="btn p" type="button" (click)="close()">{{ 'schools.close' | t }}</button>
+              }
+            </footer>
+          </div>
+        </section>
+      </div>
+    } @else {
+      <div class="veil sc-blur" animate.leave="veil-out" (mousedown)="$event.target === $event.currentTarget ? close() : null">
+        <form class="pn" role="dialog" aria-modal="true" aria-labelledby="school-title" (ngSubmit)="save()" novalidate>
+          <header>
+            <div>
+              <h2 id="school-title">{{ (current() ? 'schools.editTitle' : 'schools.new') | t }}</h2>
+              <p class="fact">{{ (current() ? 'schools.form.editHint' : 'schools.form.createHint') | t }}</p>
+            </div>
+            <button class="ib" type="button" [title]="'schools.close' | t" [attr.aria-label]="'schools.close' | t" (click)="close()">
+              <app-icon name="x" />
+            </button>
+          </header>
+
+          <div class="bd">
+            <div class="fl">
+              <label for="school-name">{{ 'schools.form.name' | t }}</label>
+              <input
+                id="school-name"
+                #nameField
+                name="name"
+                maxlength="150"
+                autocomplete="off"
+                [placeholder]="'schools.form.namePlaceholder' | t"
+                [attr.aria-invalid]="nameError() ? true : null"
+                [attr.aria-describedby]="nameError() ? 'school-name-error' : null"
+                [ngModel]="name()"
+                (ngModelChange)="onNameInput($event)"
+                (blur)="name().trim() ? checkName() : null"
+              />
+              @if (nameError()) {
+                <p class="fe" id="school-name-error" role="alert">{{ nameError() }}</p>
+              }
+            </div>
+
+            <div class="fl">
+              <label for="school-code">{{ 'schools.form.code' | t }}</label>
+              <input
+                id="school-code"
+                name="code"
+                maxlength="10"
+                autocomplete="off"
+                [placeholder]="'schools.form.codePlaceholder' | t"
+                [attr.aria-invalid]="codeError() ? true : null"
+                [attr.aria-describedby]="codeError() ? 'school-code-error' : 'school-code-hint'"
+                [ngModel]="code()"
+                (ngModelChange)="onCodeInput($event)"
+                (blur)="code().trim() ? checkCode() : null"
+              />
+              <small class="fh" id="school-code-hint">{{ 'schools.form.codeHint' | t }}</small>
+              @if (codeError()) {
+                <p class="fe" id="school-code-error" role="alert">{{ codeError() }}</p>
+              }
+            </div>
+
+            @if (!current()) {
+              <fieldset class="fl start-mode">
+                <legend>{{ 'schools.form.startMode' | t }}</legend>
+                <div class="mode-grid" role="radiogroup" [attr.aria-label]="'schools.form.startMode' | t">
+                  <button
+                    type="button"
+                    role="radio"
+                    class="mode-card"
+                    [class.on]="startMode() === 'empty'"
+                    [attr.aria-checked]="startMode() === 'empty'"
+                    (click)="setStartMode('empty')"
+                  >
+                    <b>{{ 'schools.form.startEmpty' | t }}</b>
+                    <small>{{ 'schools.form.startEmptyHint' | t }}</small>
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    class="mode-card"
+                    [class.on]="startMode() === 'copy'"
+                    [attr.aria-checked]="startMode() === 'copy'"
+                    [disabled]="(schools()?.length ?? 0) === 0"
+                    (click)="setStartMode('copy')"
+                  >
+                    <b>{{ 'schools.form.startCopy' | t }}</b>
+                    <small>{{ 'schools.form.startCopyHint' | t }}</small>
+                  </button>
+                </div>
+
+                @if (startMode() === 'copy') {
+                  <div class="copy-box">
+                    <label for="school-copy">{{ 'schools.form.copyFrom' | t }}</label>
+                    <app-select
+                      inputId="school-copy"
+                      name="copyFromId"
+                      [searchable]="true"
+                      recentKey="school-copy"
+                      [defaultLimit]="5"
+                      [options]="copySourceOptions()"
+                      [ngModel]="copyFromId() != null ? '' + copyFromId() : ''"
+                      (ngModelChange)="onCopySourceChange($event)"
+                    />
+                    <p class="fh">{{ 'schools.form.copyNote' | t }}</p>
+                    @if (copyError()) {
+                      <p class="fe" role="alert">{{ copyError() }}</p>
+                    }
+                  </div>
+                }
+              </fieldset>
+            }
+
+            <fieldset class="fl color-set">
+              <legend>{{ 'schools.form.color' | t }}</legend>
+              <div class="color-grid" role="radiogroup" [attr.aria-label]="'schools.form.color' | t">
+                @for (c of colors; track c) {
+                  <button
+                    type="button"
+                    role="radio"
+                    class="color-opt"
+                    [class.on]="color() === c"
+                    [attr.aria-checked]="color() === c"
+                    (click)="color.set(c)"
+                  >
+                    <span class="swatch" [style.background]="swatchOf(c)" aria-hidden="true"></span>
+                    <span>{{ 'schoolColor.' + c | t }}</span>
+                  </button>
+                }
+              </div>
+              <div class="color-preview" aria-hidden="true">
+                <span class="pv-btn" [style.background]="previewPalette().accent">{{ 'schools.form.previewButton' | t }}</span>
+                <span class="pv-tag" [style.background]="previewPalette().navy">{{ 'schools.form.previewTag' | t }}</span>
+              </div>
+            </fieldset>
+
+            <div class="fl">
+              <label for="school-logo">{{ 'schools.form.logo' | t }}</label>
+              <div class="logo-row">
+                @if (logoPreview(); as src) {
+                  <img class="sc-avatar lg" [src]="src" alt="" width="52" height="52" />
+                } @else {
+                  <span class="sc-mono lg" [style.background]="swatchOf(color())" aria-hidden="true">
+                    {{ initialsOf({ code: code(), label: name() || 'SC' }) }}
+                  </span>
+                }
+                <div class="logo-actions">
+                  <input
+                    #logoInput
+                    id="school-logo"
+                    type="file"
+                    class="visually-hidden"
+                    accept="image/png,image/jpeg,image/webp"
+                    (change)="onLogoSelected($event)"
+                  />
+                  <button class="btn" type="button" (click)="logoInput.click()">
+                    <app-icon name="up" />{{ 'schools.form.logoChoose' | t }}
+                  </button>
+                  @if (logoPreview()) {
+                    <button class="btn" type="button" (click)="removeLogo()">{{ 'schools.form.logoRemove' | t }}</button>
+                  }
+                </div>
+              </div>
+              <small class="fh">{{ 'schools.form.logoHint' | t }}</small>
+              @if (logoError()) {
+                <p class="fe" role="alert">{{ logoError() }}</p>
+              }
+            </div>
+
+            <div class="fl">
+              <label for="school-domain">{{ 'schools.form.domain' | t }}</label>
+              <input
+                id="school-domain"
+                name="emailDomain"
+                maxlength="120"
+                autocomplete="off"
+                [placeholder]="'schools.form.domainPlaceholder' | t"
+                [attr.aria-invalid]="domainError() ? true : null"
+                [ngModel]="emailDomain()"
+                (ngModelChange)="emailDomain.set($event); domainError.set(''); saveError.set('')"
+                (blur)="checkDomain()"
+              />
+              <small class="fh">{{ 'schools.form.domainHint' | t }}</small>
+              @if (domainError()) {
+                <p class="fe" role="alert">{{ domainError() }}</p>
+              }
+            </div>
+
+            <h3 class="sec-sub">{{ 'schools.form.contacts' | t }}</h3>
+
+            <div class="fl">
+              <label for="school-email">{{ 'schools.form.email' | t }}</label>
+              <input
+                id="school-email"
+                name="email"
+                type="email"
+                maxlength="150"
+                autocomplete="off"
+                [placeholder]="'schools.form.emailPlaceholder' | t"
+                [attr.aria-invalid]="emailError() ? true : null"
+                [ngModel]="email()"
+                (ngModelChange)="email.set($event); emailError.set(''); saveError.set('')"
+                (blur)="checkEmail()"
+              />
+              @if (emailError()) {
+                <p class="fe" role="alert">{{ emailError() }}</p>
+              }
+            </div>
+
+            <div class="fl">
+              <label for="school-phone">{{ 'schools.form.phone' | t }}</label>
+              <input
+                id="school-phone"
+                name="phone"
+                type="tel"
+                maxlength="40"
+                autocomplete="off"
+                [placeholder]="'schools.form.phonePlaceholder' | t"
+                [ngModel]="phone()"
+                (ngModelChange)="phone.set($event); saveError.set('')"
+              />
+            </div>
+
+            <div class="fl">
+              <label for="school-address">{{ 'schools.form.address' | t }}</label>
+              <input
+                id="school-address"
+                name="address"
+                maxlength="255"
+                autocomplete="off"
+                [placeholder]="'schools.form.addressPlaceholder' | t"
+                [ngModel]="address()"
+                (ngModelChange)="address.set($event); saveError.set('')"
+              />
+            </div>
+          </div>
+
+          <footer>
+            @if (leaving()) {
+              <p class="fact" role="alert">{{ 'roles.leave.text' | t }}</p>
+              <button class="btn" type="button" (click)="leave()">{{ 'roles.leave.confirm' | t }}</button>
+              <button class="btn p" type="button" (click)="stay()">{{ 'roles.leave.stay' | t }}</button>
+            } @else {
+              @if (saveError()) {
+                <p class="fe" role="alert">{{ saveError() }}</p>
+              }
+              <button class="btn" type="button" (click)="close()">{{ 'common.cancel' | t }}</button>
+              <button class="btn p" type="submit" [disabled]="saving()">
+                {{ (current() ? 'users.form.save' : 'schools.create') | t }}
+              </button>
+            }
+          </footer>
+        </form>
+      </div>
+    }
+  }
+</div>
+
+@if (pending(); as school) {
+  <div class="mo sc-blur" appPortal (mousedown)="$event.target === $event.currentTarget ? cancelPending() : null">
+    <div class="dg ask" role="alertdialog" aria-modal="true" aria-labelledby="pending-title" aria-describedby="pending-text">
+      <h2 id="pending-title">{{ refusal()?.title ?? ('schools.deactivate.title' | t: { name: school.label }) }}</h2>
+      <p id="pending-text" aria-live="polite">{{ refusal()?.text ?? deactivateText(school) }}</p>
+      <div class="bs">
+        @if (refusal()) {
+          <button class="btn p" type="button" (click)="cancelPending()">{{ 'schools.close' | t }}</button>
+        } @else {
+          <button class="btn" type="button" (click)="cancelPending()">{{ 'common.cancel' | t }}</button>
+          <button class="btn p" type="button" [disabled]="saving()" (click)="confirmDeactivate()">
+            {{ 'schools.deactivate.confirm' | t }}
+          </button>
+        }
+      </div>
+    </div>
+  </div>
+}
+
+<div class="toast-zone" role="status" appPortal>
+  @if (toast()) {
+    <div class="toast" animate.enter="toast-in" animate.leave="toast-out"><app-icon name="ok" />{{ toast() }}</div>
+  }
+</div>

@@ -13,13 +13,23 @@ const OPTIONS: SelectOption[] = [
 @Component({
   imports: [ReactiveFormsModule, SelectComponent],
   template: `<div (keydown.escape)="escaped = true">
-    <app-select inputId="r" [formControl]="control" [options]="options" [searchable]="searchable()" placeholder="Choose a role" />
+    <app-select
+      inputId="r"
+      [formControl]="control"
+      [options]="options"
+      [searchable]="searchable()"
+      [recentKey]="recentKey()"
+      [defaultLimit]="defaultLimit()"
+      placeholder="Choose a role"
+    />
   </div>`
 })
 class HostComponent {
   control = new FormControl<string>('', { nonNullable: true });
   options = OPTIONS;
   readonly searchable = signal(false);
+  readonly recentKey = signal<string | null>(null);
+  readonly defaultLimit = signal<number>(0);
   escaped = false;
 }
 
@@ -27,7 +37,7 @@ describe('SelectComponent', () => {
   let fixture: ComponentFixture<HostComponent>;
   let host: HostComponent;
   const trigger = (): HTMLButtonElement => fixture.nativeElement.querySelector('button.trg');
-  const items = (): HTMLElement[] => Array.from(fixture.nativeElement.querySelectorAll('li[role="option"]'));
+  const items = (): HTMLElement[] => Array.from(document.querySelectorAll('ul.pnl li[role="option"]'));
   const key = (k: string): void => {
     trigger().dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
     fixture.detectChanges();
@@ -38,6 +48,8 @@ describe('SelectComponent', () => {
     host = fixture.componentInstance;
     fixture.detectChanges();
   });
+
+  afterEach(() => fixture.destroy());
 
   it('shows the placeholder, then the chosen label and badge', () => {
     expect(trigger().textContent).toContain('Choose a role');
@@ -132,7 +144,7 @@ describe('SelectComponent', () => {
     it('says when nothing matches, and Enter then chooses nothing', () => {
       type('zzz');
       expect(items().length).toBe(0);
-      expect(fixture.nativeElement.querySelector('.nores').textContent).toContain('zzz');
+      expect(document.querySelector('ul.pnl .nores')!.textContent).toContain('zzz');
       press('ArrowDown');
       press('Enter');
       expect(host.control.value).toBe('');
@@ -146,6 +158,34 @@ describe('SelectComponent', () => {
       expect(host.escaped).withContext('closes the list, not the form around it').toBeFalse();
       expect(field().value).toBe('Jury Member');
       expect(host.control.value).toBe('JURY');
+    });
+
+    it('limits initial results to 5 recent items and shows all matches as the user types', () => {
+      localStorage.removeItem('delibero.recent.test-long');
+      host.options = Array.from({ length: 12 }, (_, idx) => ({
+        value: `OPT_${idx + 1}`,
+        label: `Cohort ${idx + 1}`
+      }));
+      host.recentKey.set('test-long');
+      host.defaultLimit.set(5);
+      fixture.detectChanges();
+
+      field().click();
+      fixture.detectChanges();
+      expect(items().length).toBe(5);
+
+      type('Cohort 11');
+      expect(items().map((li) => li.querySelector('b')!.textContent)).toEqual(['Cohort 11']);
+      items()[0].click();
+      fixture.detectChanges();
+      expect(host.control.value).toBe('OPT_11');
+
+      // Re-opening puts the recently chosen item first in the default 5
+      field().click();
+      fixture.detectChanges();
+      expect(items().length).toBe(5);
+      expect(items()[0].querySelector('b')!.textContent).toBe('Cohort 11');
+      localStorage.removeItem('delibero.recent.test-long');
     });
   });
 });

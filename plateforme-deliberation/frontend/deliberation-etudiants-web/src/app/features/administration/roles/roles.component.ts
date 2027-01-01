@@ -13,9 +13,10 @@ import { RoleNamePipe, roleName } from '../../../core/i18n/role-name.pipe';
 import { TranslatePipe } from '../../../core/i18n/t.pipe';
 import { Permission } from '../../../core/models/permission.model';
 import { PermissionGroup, RoleInfo } from '../../../core/models/role-info.model';
-import { SCHOOLS } from '../../../core/models/school.model';
+import { SchoolContextService } from '../../../core/services/school-context.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { SelectComponent, SelectOption } from '../../../shared/components/select/select.component';
 import { PortalDirective } from '../../../shared/directives/portal.directive';
 
 /** What one role allows in one area. */
@@ -35,7 +36,7 @@ const SHOWN = 3;
  */
 @Component({
   selector: 'app-roles',
-  imports: [FormsModule, RouterLink, IconComponent, PageHeaderComponent, PortalDirective, TranslatePipe, RoleNamePipe],
+  imports: [FormsModule, RouterLink, IconComponent, PageHeaderComponent, SelectComponent, PortalDirective, TranslatePipe, RoleNamePipe],
   templateUrl: './roles.component.html',
   // the table, the small dialogs and the row buttons are those of the Users page
   styleUrls: ['../users/users.component.scss', './roles.component.scss'],
@@ -44,6 +45,7 @@ const SHOWN = 3;
 })
 export class RolesComponent {
   private readonly api = inject(RoleApi);
+  private readonly schoolContext = inject(SchoolContextService);
   private readonly document = inject(DOCUMENT);
   readonly i18n = inject(I18nService);
   private readonly nameField = viewChild<ElementRef<HTMLInputElement>>('nameField');
@@ -56,6 +58,14 @@ export class RolesComponent {
 
   // ---- list
   readonly search = signal('');
+  readonly pageIndex = signal(0);
+  readonly pageSize = signal(10);
+  readonly pageSizeOptions: SelectOption[] = [
+    { value: '10', label: '10' },
+    { value: '25', label: '25' },
+    { value: '50', label: '50' },
+    { value: '100', label: '100' }
+  ];
   /** The roles whose name, or what they can do, contains what is typed. */
   readonly rows = computed(() => {
     const wanted = fold(this.search());
@@ -70,6 +80,28 @@ export class RolesComponent {
       })
       .filter((row) => row.found);
   });
+  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.rows().length / this.pageSize())));
+  readonly safePage = computed(() => Math.min(this.pageIndex(), this.totalPages() - 1));
+  readonly pagedRows = computed(() => {
+    const start = this.safePage() * this.pageSize();
+    return this.rows().slice(start, start + this.pageSize());
+  });
+  readonly rangeFrom = computed(() => (this.rows().length === 0 ? 0 : this.safePage() * this.pageSize() + 1));
+  readonly rangeTo = computed(() => Math.min(this.rows().length, (this.safePage() + 1) * this.pageSize()));
+
+  setPageSize(value: string): void {
+    const n = Number(value);
+    if (Number.isInteger(n) && n > 0) {
+      this.pageSize.set(n);
+      this.pageIndex.set(0);
+    }
+  }
+
+  goToPage(page: number): void {
+    if (page >= 0 && page < this.totalPages()) {
+      this.pageIndex.set(page);
+    }
+  }
 
   // ---- side panel: read a role, or the form
   readonly panel = signal<'view' | 'form' | null>(null);
@@ -114,7 +146,7 @@ export class RolesComponent {
   readonly ownerNote = computed(() =>
     (this.roles() ?? []).some((role) => role.school === null && role.editable)
       ? this.i18n.t('roles.owner.default')
-      : this.i18n.t('roles.owner.school', { school: this.mySchools().map(schoolName).join(', ') })
+      : this.i18n.t('roles.owner.school', { school: this.mySchools().map((code) => this.schoolContext.schoolName(code)).join(', ') })
   );
 
   // ---- deactivation or deletion, waiting for the confirmation
@@ -174,7 +206,7 @@ export class RolesComponent {
   }
 
   schoolOf(role: RoleInfo): string {
-    return schoolName(role.school ?? '');
+    return this.schoolContext.schoolName(role.school ?? '');
   }
 
   // ------------------------------------------------------------------ side panel
@@ -410,10 +442,6 @@ function toggled<T>(set: ReadonlySet<T>, value: T): Set<T> {
 
 function lowerFirst(text: string): string {
   return text.charAt(0).toLowerCase() + text.slice(1);
-}
-
-function schoolName(code: string): string {
-  return (SCHOOLS as Record<string, string>)[code] ?? code;
 }
 
 function statusOf(err: unknown): number {

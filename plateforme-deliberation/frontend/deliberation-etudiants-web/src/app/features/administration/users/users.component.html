@@ -76,24 +76,33 @@
           (input)="onSearch($any($event.target).value)"
         />
       </div>
-      <select [attr.aria-label]="'users.col.role' | t" [value]="roleFilter()" (change)="setRole($any($event.target).value)">
-        <option value="">{{ 'users.filter.allRoles' | t }}</option>
-        @for (r of roles(); track r.id) {
-          <option [value]="r.code">{{ nameOf(r) }}</option>
-        }
-      </select>
-      <select [attr.aria-label]="'users.form.schools' | t" [value]="schoolFilter()" (change)="setSchool($any($event.target).value)">
-        <option value="">{{ 'users.filter.allSchools' | t }}</option>
-        @for (s of schools(); track s[0]) {
-          <option [value]="s[0]">{{ s[1] }}</option>
-        }
-      </select>
-      <select [attr.aria-label]="'users.col.status' | t" [value]="statusFilter()" (change)="setStatus($any($event.target).value)">
-        <option value="">{{ 'users.filter.allStatuses' | t }}</option>
-        <option value="active">{{ 'users.status.active' | t }}</option>
-        <option value="deactivated">{{ 'users.status.deactivated' | t }}</option>
-        <option value="never">{{ 'users.filter.never' | t }}</option>
-      </select>
+      <app-select
+        class="flt"
+        [compact]="true"
+        [searchable]="true"
+        recentKey="filter-role"
+        [defaultLimit]="5"
+        [options]="roleFilterOptions()"
+        [ngModel]="roleFilter()"
+        (ngModelChange)="setRole($event)"
+      />
+      <app-select
+        class="flt"
+        [compact]="true"
+        [searchable]="true"
+        recentKey="filter-school"
+        [defaultLimit]="5"
+        [options]="schoolFilterOptions()"
+        [ngModel]="schoolFilter()"
+        (ngModelChange)="setSchool($event)"
+      />
+      <app-select
+        class="flt"
+        [compact]="true"
+        [options]="statusFilterOptions()"
+        [ngModel]="statusFilter()"
+        (ngModelChange)="setStatus($event)"
+      />
     </div>
 
     <div class="tb" #table>
@@ -145,6 +154,10 @@
       <div class="tf">
         <span>{{ 'users.showing' | t: { shown: users().length, total: total() } }}</span>
         <span class="pg">
+          <span class="per-page">
+            <small>{{ 'table.perPage' | t }}</small>
+            <app-select class="sz" [compact]="true" [options]="pageSizeOptions" [ngModel]="'' + pageSize()" (ngModelChange)="setPageSize($event)" />
+          </span>
           <button class="ib" type="button" [disabled]="pageIndex() === 0" [attr.aria-label]="'users.page.prev' | t" (click)="goTo(pageIndex() - 1)">
             <app-icon name="cr" style="transform: rotate(180deg)" />
           </button>
@@ -201,7 +214,7 @@
       </div>
       <div class="f">
         <label for="em">{{ 'users.form.email' | t }}</label>
-        <input id="em" type="email" formControlName="email" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="name@saintjean.cm" [attr.aria-invalid]="errors().email ? true : null" [attr.aria-describedby]="errors().email ? 'err-email' : null" />
+        <input id="em" type="email" formControlName="email" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="name@university.edu" [attr.aria-invalid]="errors().email ? true : null" [attr.aria-describedby]="errors().email ? 'err-email' : null" />
         @if (errors().email) {
           <p class="fe" id="err-email" role="alert">{{ errors().email }}</p>
         } @else {
@@ -210,7 +223,7 @@
       </div>
       <div class="f">
         <label id="rl-label" for="rl">{{ 'users.form.role' | t }}</label>
-        <app-select inputId="rl" labelledBy="rl-label" formControlName="role" [searchable]="true" [options]="roleOptions()" [placeholder]="'users.form.rolePlaceholder' | t" [invalid]="!!errors().role" [describedBy]="errors().role ? 'err-role' : ''" />
+        <app-select inputId="rl" labelledBy="rl-label" formControlName="role" [searchable]="true" recentKey="user-role" [defaultLimit]="5" [options]="roleOptions()" [placeholder]="'users.form.rolePlaceholder' | t" [invalid]="!!errors().role" [describedBy]="errors().role ? 'err-role' : ''" />
         @if (errors().role) {
           <p class="fe" id="err-role" role="alert">{{ errors().role }}</p>
         } @else {
@@ -219,7 +232,7 @@
       </div>
       <div class="f">
         <label id="sc-label" for="sc">{{ 'users.form.school' | t }}</label>
-        <app-select inputId="sc" labelledBy="sc-label" formControlName="school" [options]="schoolOptions()" [placeholder]="'users.form.schoolPlaceholder' | t" [invalid]="!!errors().school" [describedBy]="errors().school ? 'err-school' : ''" />
+        <app-select inputId="sc" labelledBy="sc-label" formControlName="school" [searchable]="true" recentKey="user-school" [defaultLimit]="5" [options]="schoolOptions()" [placeholder]="'users.form.schoolPlaceholder' | t" [invalid]="!!errors().school" [describedBy]="errors().school ? 'err-school' : ''" />
         @if (errors().school) {
           <p class="fe" id="err-school" role="alert">{{ errors().school }}</p>
         } @else {

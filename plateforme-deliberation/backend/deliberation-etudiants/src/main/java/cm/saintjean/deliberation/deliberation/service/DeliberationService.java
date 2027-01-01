@@ -186,6 +186,10 @@ public class DeliberationService {
         if (!scope.contains(school)) {
             throw new NotFoundException("Cohort " + request.classeId() + " not found");
         }
+        if (!school.isActif()) {
+            throw new BusinessException("School '" + school.getCode()
+                + "' is deactivated: no deliberation session can be opened");
+        }
 
         Filiere filiere = classe.resolvedFiliere();
         if (filiere == null) {

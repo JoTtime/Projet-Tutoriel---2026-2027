@@ -6,9 +6,10 @@ import { Permission } from '../models/permission.model';
  * every operation; this list only hides what a person cannot use.
  */
 export const ACCESS = {
-  administration: ['MANAGE_USERS', 'MANAGE_ROLES', 'MANAGE_REFERENCE_DATA', 'MANAGE_RULES'],
+  administration: ['MANAGE_USERS', 'MANAGE_ROLES', 'MANAGE_SCHOOLS', 'MANAGE_REFERENCE_DATA', 'MANAGE_RULES'],
   users: ['MANAGE_USERS'],
   roles: ['MANAGE_ROLES'],
+  schools: ['MANAGE_SCHOOLS'],
   referenceData: ['MANAGE_REFERENCE_DATA'],
   rules: ['MANAGE_RULES'],
   academic: ['IMPORT_MARKS', 'CORRECT_MARK'],

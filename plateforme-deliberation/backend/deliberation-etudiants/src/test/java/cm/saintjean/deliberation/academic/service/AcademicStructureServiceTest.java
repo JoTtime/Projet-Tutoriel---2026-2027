@@ -12,8 +12,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import cm.saintjean.deliberation.academic.dto.CreateCohortRequest;
+import cm.saintjean.deliberation.academic.dto.CreateCycleRequest;
 import cm.saintjean.deliberation.academic.dto.CreateLevelRequest;
 import cm.saintjean.deliberation.academic.dto.CreateProgrammeRequest;
+import cm.saintjean.deliberation.academic.dto.UpdateCycleRequest;
 import cm.saintjean.deliberation.academic.dto.UpdateLevelRequest;
 import cm.saintjean.deliberation.academic.dto.UpdateProgrammeRequest;
 import cm.saintjean.deliberation.academic.entity.Classe;
@@ -79,10 +81,12 @@ class AcademicStructureServiceTest {
         when(sji.getId()).thenReturn(1L);
         when(sji.getCode()).thenReturn("SJI");
         when(sji.getLibelle()).thenReturn("Saint Jean Ingénieur");
+        when(sji.isActif()).thenReturn(true);
 
         sjm = mock(Ecole.class);
         when(sjm.getId()).thenReturn(2L);
         when(sjm.getCode()).thenReturn("SJM");
+        when(sjm.isActif()).thenReturn(true);
 
         ingCycle = mock(Cycle.class);
         when(ingCycle.getId()).thenReturn(10L);
@@ -242,5 +246,55 @@ class AcademicStructureServiceTest {
 
         assertThrows(ConflictException.class, () -> service.deleteLevel(40L));
         verify(levels, never()).delete(any());
+    }
+
+    @Test
+    void refusesCreatingProgrammeLevelOrCohortInDeactivatedSchool() {
+        when(sji.isActif()).thenReturn(false);
+
+        assertThrows(BusinessException.class, () -> service.createCycle(new CreateCycleRequest(1L, "Doctorat")));
+        assertThrows(BusinessException.class, () -> service.createProgramme(new CreateProgrammeRequest(1L, "New Prog")));
+        assertThrows(BusinessException.class, () -> service.createLevel(new CreateLevelRequest(1L, 6, "Level 6")));
+        assertThrows(BusinessException.class, () -> service.createCohort(
+            new CreateCohortRequest("ING2-SE", 10L, 20L, null, 1)));
+    }
+
+    @Test
+    void createsRenamesAndDeletesCycleWithGeneratedCodeAndAudit() {
+        when(cycles.save(any(Cycle.class))).thenAnswer(call -> {
+            Cycle c = call.getArgument(0);
+            if (c.getId() == null) {
+                ReflectionTestUtils.setField(c, "id", 15L);
+            }
+            return c;
+        });
+        when(cycles.existsByEcoleIdAndCodeIgnoreCase(1L, "CYCLE_PREPARATOIRE_S")).thenReturn(true);
+
+        var created = service.createCycle(new CreateCycleRequest(1L, " Cycle Préparatoire Supérieur "));
+        assertEquals("CYCLE_PREPARATOIRE_2", created.code());
+        assertEquals("Cycle Préparatoire Supérieur", created.libelle());
+        verify(audit).logInSchool(eq(1L), eq("Cycle"), eq(15L), eq("CREATE"), isNull(), any(), isNull());
+
+        Cycle realCycle = new Cycle(sji, "DOCTORAT", "Doctorat");
+        ReflectionTestUtils.setField(realCycle, "id", 16L);
+        when(cycles.findById(16L)).thenReturn(Optional.of(realCycle));
+
+        var renamed = service.updateCycle(16L, new UpdateCycleRequest("Doctorat en Sciences"));
+        assertEquals("DOCTORAT", renamed.code());
+        assertEquals("Doctorat en Sciences", renamed.libelle());
+        verify(audit).logInSchool(eq(1L), eq("Cycle"), eq(16L), eq("UPDATE"), any(), any(), isNull());
+
+        service.deleteCycle(16L);
+        verify(cycles).delete(realCycle);
+        verify(audit).logInSchool(eq(1L), eq("Cycle"), eq(16L), eq("DELETE"), any(), isNull(), isNull());
+    }
+
+    @Test
+    void refusesDeletingCycleUsedByCohortDeliberationOrPassingRule() {
+        when(jdbc.queryForObject(eq("SELECT count(*) FROM regle_passage WHERE cycle_id = ?"), eq(Long.class), eq(10L)))
+            .thenReturn(1L);
+
+        assertThrows(ConflictException.class, () -> service.deleteCycle(10L));
+        verify(cycles, never()).delete(any());
     }
 }

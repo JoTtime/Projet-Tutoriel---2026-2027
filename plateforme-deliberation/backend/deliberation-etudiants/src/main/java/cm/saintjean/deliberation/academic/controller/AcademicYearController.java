@@ -26,8 +26,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Academic years (PB-10, F01, UC-04), shared by SJI and SJM. The permission VIEW_STATISTICS, held by every
- * role of Table 7, reads them; only the permission MANAGE_REFERENCE_DATA changes them.
+ * Academic years (PB-10, F01, UC-04), shared by every school. The permission VIEW_STATISTICS, held by every
+ * role of Table 7, reads them; only MANAGE_REFERENCE_DATA changes them, on an account that has every school.
  */
 @RestController
 @RequestMapping("/api/v1/academic-years")

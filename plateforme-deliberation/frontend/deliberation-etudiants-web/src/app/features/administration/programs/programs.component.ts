@@ -1,8 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 
 import { AcademicStructureApi } from '../../../core/api/academic-structure.api';
+import { SCHOOL_COLOR_TOKENS } from '../../../core/config/school-colors';
+import { fold } from '../../../core/i18n/fold';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../core/i18n/t.pipe';
 import {
@@ -13,25 +16,27 @@ import {
   SchoolOption,
   SpecialisationOption
 } from '../../../core/models/academic-structure.model';
-import { ThemeService } from '../../../core/services/theme.service';
+import { SchoolColor } from '../../../core/models/school.model';
+import { SchoolContextService } from '../../../core/services/school-context.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
-import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { SelectComponent, SelectOption } from '../../../shared/components/select/select.component';
 import { PortalDirective } from '../../../shared/directives/portal.directive';
 
-type DialogMode = 'cohort' | 'programme' | 'specialisation' | 'level' | null;
+type DialogMode = 'cohort' | 'cycle' | 'programme' | 'specialisation' | 'level' | null;
 type DeleteTarget =
   | { kind: 'cohort'; id: number; label: string }
+  | { kind: 'cycle'; id: number; label: string }
   | { kind: 'programme'; id: number; label: string }
   | { kind: 'specialisation'; id: number; label: string }
   | { kind: 'level'; id: number; label: string };
 
 /**
- * Admin CRUD for programmes, specialisations and cohorts (classes) (PB-11 slice).
- * Strictly scoped to the active school workspace (e.g., SJI only on the SJI dashboard).
+ * Admin CRUD for programmes, specialisations, levels and cohorts (classes) (PB-11 / PB-64).
+ * Follows the currently active school selected in the top bar.
  */
 @Component({
   selector: 'app-programs',
-  imports: [FormsModule, PageHeaderComponent, IconComponent, TranslatePipe, PortalDirective],
+  imports: [FormsModule, RouterLink, IconComponent, SelectComponent, TranslatePipe, PortalDirective],
   templateUrl: './programs.component.html',
   styleUrl: './programs.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -39,7 +44,7 @@ type DeleteTarget =
 })
 export class ProgramsComponent {
   private readonly api = inject(AcademicStructureApi);
-  private readonly theme = inject(ThemeService);
+  readonly schoolContext = inject(SchoolContextService);
   readonly i18n = inject(I18nService);
 
   readonly loading = signal(true);
@@ -52,11 +57,72 @@ export class ProgramsComponent {
   readonly levels = signal<LevelOption[]>([]);
   readonly cohorts = signal<CohortRecord[]>([]);
 
+  // ---- cohorts search, filter & pagination
+  readonly cohortSearch = signal('');
+  readonly cycleFilter = signal('');
+  readonly pageIndex = signal(0);
+  readonly pageSize = signal(10);
+  readonly pageSizeOptions: SelectOption[] = [
+    { value: '10', label: '10' },
+    { value: '25', label: '25' },
+    { value: '50', label: '50' },
+    { value: '100', label: '100' }
+  ];
+
+  readonly cycleFilterOptions = computed<SelectOption[]>(() => [
+    { value: '', label: this.i18n.t('struct.filter.allCycles') },
+    ...this.cycles().map((c) => ({ value: String(c.id), label: this.cycleDisplay(c), badge: c.code }))
+  ]);
+
+  readonly filteredCohorts = computed(() => {
+    const q = fold(this.cohortSearch());
+    const cy = this.cycleFilter();
+    return this.cohorts().filter((c) => {
+      if (cy && String(c.cycleId) !== cy) {
+        return false;
+      }
+      if (!q) {
+        return true;
+      }
+      const text = fold(
+        `${c.label} ${this.cohortCycleDisplay(c)} ${c.programmeLabel ?? ''} ${c.specialisationLabel ?? ''} ${this.levelDisplay(c.level)}`
+      );
+      return text.includes(q);
+    });
+  });
+
+  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filteredCohorts().length / this.pageSize())));
+  readonly safePage = computed(() => Math.min(this.pageIndex(), this.totalPages() - 1));
+  readonly pagedCohorts = computed(() => {
+    const start = this.safePage() * this.pageSize();
+    return this.filteredCohorts().slice(start, start + this.pageSize());
+  });
+  readonly rangeFrom = computed(() => (this.filteredCohorts().length === 0 ? 0 : this.safePage() * this.pageSize() + 1));
+  readonly rangeTo = computed(() => Math.min(this.filteredCohorts().length, (this.safePage() + 1) * this.pageSize()));
+
+  // ---- styled dropdown options for dialogs
+  readonly programmeSelectOptions = computed<SelectOption[]>(() =>
+    this.programmes().map((p) => ({ value: String(p.id), label: p.label }))
+  );
+  readonly cycleSelectOptions = computed<SelectOption[]>(() =>
+    this.cycles().map((c) => ({ value: String(c.id), label: this.cycleDisplay(c), badge: c.code }))
+  );
+  readonly levelSelectOptions = computed<SelectOption[]>(() =>
+    this.levels().map((l) => ({ value: String(l.number), label: l.label, badge: `#${l.number}` }))
+  );
+  readonly specSelectOptions = computed<SelectOption[]>(() => [
+    { value: '', label: this.i18n.t('struct.none') },
+    ...this.cohortSpecOptions().map((s) => ({ value: String(s.id), label: s.label }))
+  ]);
+
   // ---- create/edit modal state
   readonly dialog = signal<DialogMode>(null);
   readonly editingId = signal<number | null>(null);
   readonly saving = signal(false);
   readonly formError = signal<string | null>(null);
+
+  // cycle form
+  readonly cycleLabel = signal('');
 
   // programme form
   readonly progLabel = signal('');
@@ -84,6 +150,10 @@ export class ProgramsComponent {
     return this.specialisations().filter((s) => s.programmeId === progId);
   });
 
+  readonly canCreateCohort = computed(
+    () => !!this.activeSchool() && this.cycles().length > 0 && this.programmes().length > 0 && this.levels().length > 0
+  );
+
   // ---- delete confirmation state
   readonly deleteTarget = signal<DeleteTarget | null>(null);
   readonly deleteError = signal<string | null>(null);
@@ -94,13 +164,15 @@ export class ProgramsComponent {
   private toastTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
-    this.load();
+    effect(() => {
+      const code = this.schoolContext.currentSchool()?.code;
+      this.load(code);
+    });
   }
 
-  load(): void {
+  load(schoolCode: string | undefined = this.schoolContext.currentSchool()?.code): void {
     this.loading.set(true);
     this.loadFailed.set(false);
-    const schoolCode = this.theme.schoolTag();
     this.api.getStructure(schoolCode).subscribe({
       next: (data) => {
         this.activeSchool.set(data.schools[0] ?? null);
@@ -114,6 +186,84 @@ export class ProgramsComponent {
       error: () => {
         this.loading.set(false);
         this.loadFailed.set(true);
+      }
+    });
+  }
+
+  swatchOf(color: SchoolColor): string {
+    return SCHOOL_COLOR_TOKENS[color]?.swatch ?? SCHOOL_COLOR_TOKENS.BLUE.swatch;
+  }
+
+  selectSchool(schoolId: number): void {
+    this.pageIndex.set(0);
+    this.cohortSearch.set('');
+    this.cycleFilter.set('');
+    this.schoolContext.select(schoolId);
+  }
+
+  onCohortSearch(value: string): void {
+    this.cohortSearch.set(value);
+    this.pageIndex.set(0);
+  }
+
+  onCycleFilter(value: string): void {
+    this.cycleFilter.set(value);
+    this.pageIndex.set(0);
+  }
+
+  setPageSize(value: string): void {
+    const n = Number(value);
+    if (Number.isInteger(n) && n > 0) {
+      this.pageSize.set(n);
+      this.pageIndex.set(0);
+    }
+  }
+
+  goToPage(page: number): void {
+    if (page >= 0 && page < this.totalPages()) {
+      this.pageIndex.set(page);
+    }
+  }
+
+  // ---- Cycle create/edit
+
+  openCreateCycle(): void {
+    this.editingId.set(null);
+    this.cycleLabel.set('');
+    this.formError.set(null);
+    this.dialog.set('cycle');
+  }
+
+  openEditCycle(c: CycleOption): void {
+    this.editingId.set(c.id);
+    this.cycleLabel.set(c.label);
+    this.formError.set(null);
+    this.dialog.set('cycle');
+  }
+
+  submitCycle(): void {
+    const school = this.activeSchool();
+    const label = this.cycleLabel().trim();
+    const id = this.editingId();
+    if (!school || !label) {
+      this.formError.set(this.i18n.t('struct.err.nameRequired'));
+      return;
+    }
+    this.saving.set(true);
+    this.formError.set(null);
+    const request$ = id == null ? this.api.createCycle(school.id, label) : this.api.updateCycle(id, label);
+    request$.subscribe({
+      next: (saved) => {
+        this.saving.set(false);
+        this.dialog.set(null);
+        this.editingId.set(null);
+        this.load();
+        const key = id == null ? 'struct.toast.cycleCreated' : 'struct.toast.cycleUpdated';
+        this.showToast(this.i18n.t(key, { name: saved.label }));
+      },
+      error: (err) => {
+        this.saving.set(false);
+        this.formError.set(this.errorMessage(err, 'struct.err.saveFailed'));
       }
     });
   }
@@ -293,7 +443,7 @@ export class ProgramsComponent {
     const programmeId = this.cohortProgrammeId();
     const level = Number(this.cohortLevel());
     const id = this.editingId();
-    if (!label || !cycleId || !programmeId || !Number.isInteger(level) || level < 1 || level > 5) {
+    if (!label || !cycleId || !programmeId || !Number.isInteger(level) || level < 1) {
       this.formError.set(this.i18n.t('struct.err.cohortRequired'));
       return;
     }
@@ -348,11 +498,13 @@ export class ProgramsComponent {
     const request$ =
       target.kind === 'cohort'
         ? this.api.deleteCohort(target.id)
-        : target.kind === 'programme'
-          ? this.api.deleteProgramme(target.id)
-          : target.kind === 'level'
-            ? this.api.deleteLevel(target.id)
-            : this.api.deleteSpecialisation(target.id);
+        : target.kind === 'cycle'
+          ? this.api.deleteCycle(target.id)
+          : target.kind === 'programme'
+            ? this.api.deleteProgramme(target.id)
+            : target.kind === 'level'
+              ? this.api.deleteLevel(target.id)
+              : this.api.deleteSpecialisation(target.id);
 
     request$.subscribe({
       next: () => {

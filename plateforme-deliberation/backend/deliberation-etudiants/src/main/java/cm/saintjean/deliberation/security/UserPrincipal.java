@@ -51,7 +51,8 @@ public class UserPrincipal implements UserDetails {
         for (Role role : user.getRoles()) {
             permissions.addAll(role.getPermissions());
         }
-        return new UserPrincipal(user.getId(), user.getLogin(), user.getMotDePasse(), user.isActif(),
+        return new UserPrincipal(user.getId(), user.getLogin(), user.getMotDePasse(),
+            user.isActif() && user.isInActiveSchool(),
             !user.isLocked(Instant.now()), user.roleCodes(), permissions, user.getVersionJeton(),
             user.isDoitChangerMdp());
     }

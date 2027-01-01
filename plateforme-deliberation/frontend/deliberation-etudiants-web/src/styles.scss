@@ -1,13 +1,18 @@
 /* Global styles of the web app. Tokens (colours, fonts, decision states) come from
    ../shared/delibero-tokens.css, loaded before this file (angular.json "styles"). */
+@use 'styles/school-brands';
 
 * {
   box-sizing: border-box;
 }
 
-/* Page background of the web app: a light blue that stands apart from the white cards (light theme, school colours) */
+/* Page background of the web app: stands subtly apart from the white cards and lets liquid glass refract cleanly */
 html:not([data-theme='dark']):not([data-brand]) {
   --bg: #e3eaf8;
+}
+
+html:not([data-theme='dark'])[data-brand='red'] {
+  --bg: #f1eff2;
 }
 
 html,
