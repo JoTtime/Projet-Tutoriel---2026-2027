@@ -4,13 +4,13 @@
 
 <section class="hero audit rise" style="--i: 0">
   <div>
-    <span class="ro-badge"><app-icon name="lock" />{{ 'audit.hero.readOnly' | t }}</span>
     <h1>{{ 'audit.dash.title' | t }}</h1>
     <p>{{ 'audit.hero.lead' | t }}</p>
     <div class="acts">
       <button type="button" class="btn w" [disabled]="exporting()" (click)="exportLog()">
         <app-icon name="dl" />{{ (exporting() ? 'audit.exporting' : 'audit.dash.export') | t }}
       </button>
+      <span class="ro-badge"><app-icon name="lock" />{{ 'audit.hero.readOnly' | t }}</span>
     </div>
   </div>
 </section>
@@ -20,21 +20,25 @@
     <div class="th"><span class="ti"><app-icon name="hist" /></span>{{ 'audit.stat.total' | t }}</div>
     <p class="big">{{ summary()?.total ?? total() }}</p>
     <p class="ctx">{{ 'audit.stat.totalNote' | t }}</p>
+    <span class="deco" aria-hidden="true"><app-icon name="hist" /></span>
   </div>
   <div class="tile t-teal">
     <div class="th"><span class="ti"><app-icon name="clock" /></span>{{ 'audit.stat.last7' | t }}</div>
     <p class="big">{{ summary()?.last7Days ?? 0 }}</p>
     <p class="ctx">{{ 'audit.stat.last7Note' | t }}</p>
+    <span class="deco" aria-hidden="true"><app-icon name="clock" /></span>
   </div>
   <div class="tile t-amber">
     <div class="th"><span class="ti"><app-icon name="warn" /></span>{{ 'audit.stat.sensitive' | t }}</div>
     <p class="big">{{ summary()?.sensitiveCount ?? 0 }}</p>
     <p class="ctx">{{ 'audit.stat.sensitiveNote' | t: { violations: summary()?.securityViolations ?? 0 } }}</p>
+    <span class="deco" aria-hidden="true"><app-icon name="shield" /></span>
   </div>
   <div class="tile t-sky">
     <div class="th"><span class="ti"><app-icon name="users" /></span>{{ 'audit.stat.actors' | t }}</div>
     <p class="big">{{ summary()?.activeActors ?? 0 }}</p>
     <p class="ctx">{{ 'audit.stat.actorsNote' | t }}</p>
+    <span class="deco" aria-hidden="true"><app-icon name="users" /></span>
   </div>
 </div>
 
@@ -134,7 +138,7 @@
                 }
               </td>
               <td>
-                <span class="chip" [class.amber]="e.sensitive" [class.blue]="!e.sensitive">
+                <span class="chip" [class.amber]="actionTone(e) === 'amber'" [class.blue]="actionTone(e) === 'blue'">
                   {{ actionLabel(e.action) }}
                 </span>
               </td>

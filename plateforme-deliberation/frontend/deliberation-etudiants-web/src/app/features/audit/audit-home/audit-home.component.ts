@@ -262,18 +262,33 @@ export class AuditHomeComponent {
     return label === key ? entity : label;
   }
 
+  /** Chip tone: amber for sensitive/security alerts, blue for data mutations, neutral slate for routine/auth events. */
+  actionTone(entry: AuditLogEntry): 'amber' | 'blue' | '' {
+    if (entry.sensitive) {
+      return 'amber';
+    }
+    if (['CREATE', 'UPDATE', 'IMPORT', 'OPEN', 'CLOSE', 'ARCHIVE', 'ACTIVATE', 'UPDATE_LOGO'].includes(entry.action)) {
+      return 'blue';
+    }
+    return '';
+  }
+
   targetTitle(entry: AuditLogEntry): string {
     const base = this.entityLabel(entry.entity);
     const snap = entry.after ?? entry.before;
     const hint =
+      (typeof snap?.['operation'] === 'string' && snap['operation']) ||
       (typeof snap?.['libelle'] === 'string' && snap['libelle']) ||
       (typeof snap?.['code'] === 'string' && snap['code']) ||
       (typeof snap?.['email'] === 'string' && snap['email']) ||
       (typeof snap?.['login'] === 'string' && snap['login']) ||
-      (typeof snap?.['operation'] === 'string' && snap['operation']) ||
       '';
     if (hint) {
       return `${base} · ${hint}`;
+    }
+    if (entry.entity === 'Utilisateur' && entry.actor) {
+      const client = typeof snap?.['client'] === 'string' ? ` (${snap['client']})` : '';
+      return `${entry.actor}${client}`;
     }
     return entry.entityId != null ? `${base} #${entry.entityId}` : base;
   }

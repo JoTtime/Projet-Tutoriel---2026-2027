@@ -68,7 +68,7 @@
       </div>
       <div class="sec-body">
       <ul class="acts-list">
-          @for (a of d.byAction; track a.action; let i = $index) {
+          @for (a of d.byAction.slice(0, 6); track a.action; let i = $index) {
             <li [class.warn]="i === 2 || i === 3">
               <span class="ai"><app-icon [name]="icons[a.action] ?? 'hist'" /></span>
               <span class="t">{{ actionLabel(a.action) }}</span>

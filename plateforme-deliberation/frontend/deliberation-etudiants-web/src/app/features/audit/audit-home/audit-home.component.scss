@@ -5,11 +5,12 @@
 .hero.audit {
   display: flex;
   align-items: center;
-  padding: 26px 28px;
-  min-height: 196px;
+  padding: 26px 30px;
+  min-height: 176px;
   background:
     var(--hero-veil),
-    linear-gradient(135deg, var(--blue), var(--navy));
+    url('/assets/images/campus.jpg') center 52% / cover no-repeat,
+    var(--navy);
 
   p {
     max-width: 540px;
@@ -17,28 +18,33 @@
   }
 }
 
+.kt {
+  margin-top: 16px;
+  margin-bottom: 18px;
+}
+
 .ro-badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
-  margin-bottom: 10px;
-  border-radius: 999px;
+  padding: 8px 14px;
+  border-radius: 12px;
   background: rgba(255, 255, 255, 0.16);
   border: 1px solid rgba(255, 255, 255, 0.28);
   color: #fff;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
 
   ::ng-deep .i {
-    width: 13px;
-    height: 13px;
+    width: 14px;
+    height: 14px;
   }
 }
 
 .acts {
   display: flex;
+  align-items: center;
   gap: 10px;
   margin-top: 18px;
   flex-wrap: wrap;
