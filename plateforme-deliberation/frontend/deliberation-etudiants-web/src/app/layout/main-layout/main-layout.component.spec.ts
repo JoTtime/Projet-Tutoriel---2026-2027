@@ -101,4 +101,16 @@ describe('MainLayoutComponent', () => {
     options[1].click();
     expect(selectSpy).toHaveBeenCalledWith(2);
   });
+
+  it('keeps the collapsed sidebar overflow visible so hover tooltips are never clipped', () => {
+    const el: HTMLElement = fixture.nativeElement;
+    const side = el.querySelector<HTMLElement>('nav.side')!;
+    fixture.componentInstance.collapsed.set(true);
+    fixture.detectChanges();
+
+    expect(side.classList.contains('wide')).toBeFalse();
+    expect(getComputedStyle(side).overflowX).toBe('visible');
+    const firstTip = side.querySelector('a .tip');
+    expect(firstTip?.textContent?.trim().length).toBeGreaterThan(0);
+  });
 });
