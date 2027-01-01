@@ -263,6 +263,19 @@ export class AuditDashboardComponent {
     return translated === key ? key.replace(/^audit\.act\./, '') : translated;
   }
 
+  objectLabel(raw: string): string {
+    const sep = raw.indexOf(' · ');
+    const head = sep >= 0 ? raw.slice(0, sep) : raw;
+    const hash = head.indexOf(' #');
+    const entity = hash >= 0 ? head.slice(0, hash) : head;
+    const key = `audit.ent.${entity}`;
+    const translated = this.i18n.t(key);
+    if (translated === key) {
+      return raw;
+    }
+    return translated + raw.slice(entity.length);
+  }
+
   readonly byActionMax = computed(() => Math.max(1, ...(this.data()?.byAction.map((a) => a.count) ?? [1])));
 
   dayLabel(i: number): string {

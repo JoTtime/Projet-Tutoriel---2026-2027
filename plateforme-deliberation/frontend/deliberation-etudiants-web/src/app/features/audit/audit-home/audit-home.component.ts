@@ -10,6 +10,7 @@ import { I18nService } from '../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../core/i18n/t.pipe';
 import { AuditLogEntry, AuditSummary } from '../../../core/models/audit.model';
 import { SchoolContextService } from '../../../core/services/school-context.service';
+import { DateRangeComponent, DateRangeValue } from '../../../shared/components/date-range/date-range.component';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { SelectComponent, SelectOption } from '../../../shared/components/select/select.component';
 import { PortalDirective } from '../../../shared/directives/portal.directive';
@@ -20,7 +21,7 @@ import { PortalDirective } from '../../../shared/directives/portal.directive';
  */
 @Component({
   selector: 'app-audit-home',
-  imports: [FormsModule, RouterLink, IconComponent, SelectComponent, TranslatePipe, PortalDirective],
+  imports: [FormsModule, RouterLink, DateRangeComponent, IconComponent, SelectComponent, TranslatePipe, PortalDirective],
   templateUrl: './audit-home.component.html',
   styleUrl: './audit-home.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -55,6 +56,8 @@ export class AuditHomeComponent {
   readonly actionFilter = signal('');
   readonly entityFilter = signal('');
   readonly schoolFilter = signal('');
+  readonly fromDate = signal('');
+  readonly toDate = signal('');
   readonly sensitiveOnly = signal(false);
   private searchTimer?: ReturnType<typeof setTimeout>;
   private readonly load$ = new Subject<void>();
@@ -121,6 +124,8 @@ export class AuditHomeComponent {
               action: this.actionFilter() || undefined,
               entity: this.entityFilter() || undefined,
               school: this.schoolFilter() || undefined,
+              from: this.fromIso(),
+              to: this.toIso(),
               sensitive: this.sensitiveOnly() || undefined,
               page: this.pageIndex(),
               size: this.pageSize()
@@ -188,6 +193,35 @@ export class AuditHomeComponent {
     this.reload();
   }
 
+  setDateRange(range: DateRangeValue): void {
+    this.fromDate.set(range.from);
+    this.toDate.set(range.to);
+    this.pageIndex.set(0);
+    this.load$.next();
+  }
+
+  clearDates(): void {
+    this.setDateRange({ from: '', to: '' });
+  }
+
+  private fromIso(): string | undefined {
+    const raw = this.fromDate().trim();
+    if (!raw) {
+      return undefined;
+    }
+    const d = new Date(`${raw}T00:00:00`);
+    return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+  }
+
+  private toIso(): string | undefined {
+    const raw = this.toDate().trim();
+    if (!raw) {
+      return undefined;
+    }
+    const d = new Date(`${raw}T23:59:59.999`);
+    return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+  }
+
   toggleSensitive(): void {
     this.sensitiveOnly.update((v) => !v);
     this.pageIndex.set(0);
@@ -228,6 +262,8 @@ export class AuditHomeComponent {
         action: this.actionFilter() || undefined,
         entity: this.entityFilter() || undefined,
         school: this.schoolFilter() || undefined,
+        from: this.fromIso(),
+        to: this.toIso(),
         sensitive: this.sensitiveOnly() || undefined
       })
       .subscribe({

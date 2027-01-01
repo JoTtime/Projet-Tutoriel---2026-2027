@@ -80,13 +80,14 @@ export class HttpRoleDashboardApi extends RoleDashboardApi {
             (typeof snap?.['email'] === 'string' && snap['email']) ||
             (typeof snap?.['login'] === 'string' && snap['login']) ||
             '';
+          const entityPrefix = e.entity;
           const object = hint
-            ? `${e.entity} · ${hint}`
+            ? `${entityPrefix} · ${hint}`
             : e.entity === 'Utilisateur' && e.actor
               ? e.actor
               : e.entityId != null
-                ? `${e.entity} #${e.entityId}`
-                : e.entity;
+                ? `${entityPrefix} #${e.entityId}`
+                : entityPrefix;
           return {
             at: e.date,
             actor: e.actor ?? e.actorLogin ?? 'System',

@@ -87,6 +87,12 @@
           (ngModelChange)="setSchool($event)"
         />
       }
+      <app-date-range
+        [from]="fromDate()"
+        [to]="toDate()"
+        [placeholder]="'dateRange.placeholder' | t"
+        (rangeChange)="setDateRange($event)"
+      />
       <button
         type="button"
         class="sens-btn"

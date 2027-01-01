@@ -131,7 +131,7 @@
               <td class="muted">{{ ago(e) }}</td>
               <td>{{ e.actor }}</td>
               <td><span class="chip" [class.amber]="e.sensitive">{{ actionLabel(e.action) }}</span></td>
-              <td><strong>{{ e.object }}</strong>@if (e.reason) {<small>{{ e.reason }}</small>}</td>
+              <td><strong>{{ objectLabel(e.object) }}</strong>@if (e.reason) {<small>{{ e.reason }}</small>}</td>
             </tr>
           } @empty {
             <tr>

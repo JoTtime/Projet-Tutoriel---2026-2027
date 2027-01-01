@@ -163,6 +163,13 @@ describe('AuditHomeComponent', () => {
     component.onSearch('Coordinator');
     tick(280);
     expect(api.lastQuery?.q).toBe('Coordinator');
+
+    component.setDateRange({ from: '2026-12-21', to: '2026-12-30' });
+    expect(api.lastQuery?.from).toBeTruthy();
+    expect(api.lastQuery?.to).toBeTruthy();
+    component.clearDates();
+    expect(api.lastQuery?.from).toBeUndefined();
+    expect(api.lastQuery?.to).toBeUndefined();
     flush();
   }));
 
