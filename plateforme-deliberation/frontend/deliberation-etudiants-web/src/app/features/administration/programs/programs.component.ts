@@ -18,9 +18,10 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
 import { PortalDirective } from '../../../shared/directives/portal.directive';
 
-type DialogMode = 'cohort' | 'programme' | 'specialisation' | 'level' | null;
+type DialogMode = 'cohort' | 'cycle' | 'programme' | 'specialisation' | 'level' | null;
 type DeleteTarget =
   | { kind: 'cohort'; id: number; label: string }
+  | { kind: 'cycle'; id: number; label: string }
   | { kind: 'programme'; id: number; label: string }
   | { kind: 'specialisation'; id: number; label: string }
   | { kind: 'level'; id: number; label: string };
@@ -58,6 +59,9 @@ export class ProgramsComponent {
   readonly saving = signal(false);
   readonly formError = signal<string | null>(null);
 
+  // cycle form
+  readonly cycleLabel = signal('');
+
   // programme form
   readonly progLabel = signal('');
 
@@ -83,6 +87,10 @@ export class ProgramsComponent {
     }
     return this.specialisations().filter((s) => s.programmeId === progId);
   });
+
+  readonly canCreateCohort = computed(
+    () => !!this.activeSchool() && this.cycles().length > 0 && this.programmes().length > 0 && this.levels().length > 0
+  );
 
   // ---- delete confirmation state
   readonly deleteTarget = signal<DeleteTarget | null>(null);
@@ -116,6 +124,49 @@ export class ProgramsComponent {
       error: () => {
         this.loading.set(false);
         this.loadFailed.set(true);
+      }
+    });
+  }
+
+  // ---- Cycle create/edit
+
+  openCreateCycle(): void {
+    this.editingId.set(null);
+    this.cycleLabel.set('');
+    this.formError.set(null);
+    this.dialog.set('cycle');
+  }
+
+  openEditCycle(c: CycleOption): void {
+    this.editingId.set(c.id);
+    this.cycleLabel.set(c.label);
+    this.formError.set(null);
+    this.dialog.set('cycle');
+  }
+
+  submitCycle(): void {
+    const school = this.activeSchool();
+    const label = this.cycleLabel().trim();
+    const id = this.editingId();
+    if (!school || !label) {
+      this.formError.set(this.i18n.t('struct.err.nameRequired'));
+      return;
+    }
+    this.saving.set(true);
+    this.formError.set(null);
+    const request$ = id == null ? this.api.createCycle(school.id, label) : this.api.updateCycle(id, label);
+    request$.subscribe({
+      next: (saved) => {
+        this.saving.set(false);
+        this.dialog.set(null);
+        this.editingId.set(null);
+        this.load();
+        const key = id == null ? 'struct.toast.cycleCreated' : 'struct.toast.cycleUpdated';
+        this.showToast(this.i18n.t(key, { name: saved.label }));
+      },
+      error: (err) => {
+        this.saving.set(false);
+        this.formError.set(this.errorMessage(err, 'struct.err.saveFailed'));
       }
     });
   }
@@ -295,7 +346,7 @@ export class ProgramsComponent {
     const programmeId = this.cohortProgrammeId();
     const level = Number(this.cohortLevel());
     const id = this.editingId();
-    if (!label || !cycleId || !programmeId || !Number.isInteger(level) || level < 1 || level > 5) {
+    if (!label || !cycleId || !programmeId || !Number.isInteger(level) || level < 1) {
       this.formError.set(this.i18n.t('struct.err.cohortRequired'));
       return;
     }
@@ -350,11 +401,13 @@ export class ProgramsComponent {
     const request$ =
       target.kind === 'cohort'
         ? this.api.deleteCohort(target.id)
-        : target.kind === 'programme'
-          ? this.api.deleteProgramme(target.id)
-          : target.kind === 'level'
-            ? this.api.deleteLevel(target.id)
-            : this.api.deleteSpecialisation(target.id);
+        : target.kind === 'cycle'
+          ? this.api.deleteCycle(target.id)
+          : target.kind === 'programme'
+            ? this.api.deleteProgramme(target.id)
+            : target.kind === 'level'
+              ? this.api.deleteLevel(target.id)
+              : this.api.deleteSpecialisation(target.id);
 
     request$.subscribe({
       next: () => {

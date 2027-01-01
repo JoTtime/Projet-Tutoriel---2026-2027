@@ -47,6 +47,9 @@ describe('ProgramsComponent', () => {
   beforeEach(async () => {
     api = jasmine.createSpyObj('AcademicStructureApi', [
       'getStructure',
+      'createCycle',
+      'updateCycle',
+      'deleteCycle',
       'createProgramme',
       'updateProgramme',
       'deleteProgramme',
@@ -61,6 +64,9 @@ describe('ProgramsComponent', () => {
       'deleteCohort'
     ]);
     api.getStructure.and.returnValue(of(STRUCTURE));
+    api.createCycle.and.returnValue(of({ id: 11, schoolId: 1, schoolCode: 'SJI', code: 'MASTER', label: 'Master' }));
+    api.updateCycle.and.returnValue(of({ id: 10, schoolId: 1, schoolCode: 'SJI', code: 'INGENIEUR', label: 'Engineering' }));
+    api.deleteCycle.and.returnValue(of(undefined));
     api.createLevel.and.returnValue(of({ id: 42, schoolId: 1, schoolCode: 'SJI', number: 3, label: 'Level 3' }));
     api.updateLevel.and.returnValue(of({ id: 40, schoolId: 1, schoolCode: 'SJI', number: 1, label: 'Year 1' }));
     api.deleteLevel.and.returnValue(of(undefined));
@@ -106,6 +112,22 @@ describe('ProgramsComponent', () => {
 
     expect(api.getStructure).toHaveBeenCalledWith('SJM');
     expect(component.activeSchool()?.code).toBe('SJM');
+  });
+
+  it('creates, renames and deletes a cycle', () => {
+    component.openCreateCycle();
+    component.cycleLabel.set('Master');
+    component.submitCycle();
+    expect(api.createCycle).toHaveBeenCalledWith(1, 'Master');
+
+    component.openEditCycle(STRUCTURE.cycles[0]);
+    component.cycleLabel.set('Engineering');
+    component.submitCycle();
+    expect(api.updateCycle).toHaveBeenCalledWith(10, 'Engineering');
+
+    component.askDelete('cycle', 10, 'Ingénieur');
+    component.confirmDelete();
+    expect(api.deleteCycle).toHaveBeenCalledWith(10);
   });
 
   it('creates, updates and deletes a level', () => {

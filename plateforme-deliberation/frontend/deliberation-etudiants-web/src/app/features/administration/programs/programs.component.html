@@ -2,7 +2,7 @@
   <button type="button" class="btn" [disabled]="!activeSchool()" (click)="openCreateProgramme()">
     <app-icon name="plus" />{{ 'struct.newProgramme' | t }}
   </button>
-  <button type="button" class="btn p" [disabled]="!activeSchool() || programmes().length === 0" (click)="openCreateCohort()">
+  <button type="button" class="btn p" [disabled]="!canCreateCohort()" (click)="openCreateCohort()">
     <app-icon name="plus" />{{ 'struct.newCohort' | t }}
   </button>
 </app-page-header>
@@ -30,7 +30,7 @@
     @if (cohorts().length === 0) {
       <div class="state">
         <p>{{ 'struct.cohortsEmpty' | t }}</p>
-        @if (programmes().length > 0) {
+        @if (canCreateCohort()) {
           <button type="button" class="btn" (click)="openCreateCohort()">
             <app-icon name="plus" />{{ 'struct.newCohort' | t }}
           </button>
@@ -74,8 +74,40 @@
     <p class="sec-foot"><span class="aud"><app-icon name="hist" />{{ 'struct.audited' | t }}</span></p>
   </section>
 
-  <!-- Programmes, Specialisations & Levels -->
-  <section class="grid-3 rise" style="--i: 2">
+  <!-- Cycles, Programmes, Specialisations & Levels -->
+  <section class="grid-2 rise" style="--i: 2">
+    <div class="sec-card">
+      <div class="sec-head">
+        <div>
+          <h2>{{ 'struct.cyclesTitle' | t }}</h2>
+          <p>{{ 'struct.cyclesLead' | t }}</p>
+        </div>
+        <button type="button" class="btn sm" [disabled]="!activeSchool()" (click)="openCreateCycle()">
+          <app-icon name="plus" />{{ 'struct.add' | t }}
+        </button>
+      </div>
+      @if (cycles().length === 0) {
+        <p class="state">{{ 'struct.cyclesEmpty' | t }}</p>
+      } @else {
+        <ul class="item-list">
+          @for (c of cycles(); track c.id) {
+            <li>
+              <div>
+                <strong>{{ cycleDisplay(c) }}</strong>
+                <small>{{ c.code }}</small>
+              </div>
+              <span class="row-acts">
+                <button type="button" class="btn sm" (click)="openEditCycle(c)">{{ 'struct.edit' | t }}</button>
+                <button type="button" class="btn sm danger" (click)="askDelete('cycle', c.id, cycleDisplay(c))">
+                  {{ 'struct.delete' | t }}
+                </button>
+              </span>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+
     <div class="sec-card">
       <div class="sec-head">
         <div>
@@ -169,6 +201,27 @@
       }
     </div>
   </section>
+}
+
+<!-- Create / Edit Cycle dialog -->
+@if (dialog() === 'cycle') {
+  <div class="mo" appPortal (mousedown)="$event.target === $event.currentTarget ? closeDialog() : null">
+    <form class="dg" role="dialog" aria-modal="true" aria-labelledby="cycle-title" (ngSubmit)="submitCycle()">
+      <h2 id="cycle-title">{{ (editingId() == null ? 'struct.newCycle' : 'struct.editCycle') | t }}</h2>
+      <p class="hint">{{ activeSchool()?.code }} - {{ activeSchool()?.label }}</p>
+      <div class="f">
+        <label for="cycle-label">{{ 'struct.form.label' | t }}</label>
+        <input id="cycle-label" name="cycleLabel" type="text" maxlength="100" [ngModel]="cycleLabel()" (ngModelChange)="cycleLabel.set($event); formError.set(null)" required />
+        @if (formError()) { <p class="fe" role="alert">{{ formError() }}</p> }
+      </div>
+      <div class="bs">
+        <button type="button" class="btn" (click)="closeDialog()">{{ 'common.cancel' | t }}</button>
+        <button type="submit" class="btn p" [disabled]="saving()">
+          {{ (editingId() == null ? 'struct.create' : 'struct.save') | t }}
+        </button>
+      </div>
+    </form>
+  </div>
 }
 
 <!-- Create / Edit Programme dialog -->

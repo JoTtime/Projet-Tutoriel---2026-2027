@@ -6,6 +6,7 @@ import { API_BASE_URL } from '../config/api.config';
 import {
   AcademicStructure,
   CohortRecord,
+  CycleOption,
   LevelOption,
   ProgrammeOption,
   SpecialisationOption
@@ -22,6 +23,9 @@ export interface CohortPayload {
 @Injectable({ providedIn: 'root', useFactory: () => inject(HttpAcademicStructureApi) })
 export abstract class AcademicStructureApi {
   abstract getStructure(schoolCode?: string): Observable<AcademicStructure>;
+  abstract createCycle(schoolId: number, label: string): Observable<CycleOption>;
+  abstract updateCycle(id: number, label: string): Observable<CycleOption>;
+  abstract deleteCycle(id: number): Observable<void>;
   abstract createProgramme(schoolId: number, label: string): Observable<ProgrammeOption>;
   abstract updateProgramme(id: number, label: string): Observable<ProgrammeOption>;
   abstract deleteProgramme(id: number): Observable<void>;
@@ -70,19 +74,34 @@ export class HttpAcademicStructureApi extends AcademicStructureApi {
     return this.http.get<BackendStructure>(this.url, { params }).pipe(
       map((res) => ({
         schools: res.schools.map((s) => ({ id: s.id, code: s.code, label: s.libelle })),
-        cycles: res.cycles.map((c) => ({
-          id: c.id,
-          schoolId: c.ecoleId,
-          schoolCode: c.ecoleCode,
-          code: c.code,
-          label: c.libelle
-        })),
+        cycles: res.cycles.map(toCycle),
         programmes: res.programmes.map(toProgramme),
         specialisations: res.specialisations.map(toSpecialisation),
         levels: (res.levels ?? []).map(toLevel),
         cohorts: res.cohorts.map(toCohort)
       }))
     );
+  }
+
+  createCycle(schoolId: number, label: string): Observable<CycleOption> {
+    return this.http
+      .post<BackendStructure['cycles'][number]>(`${this.url}/cycles`, {
+        ecoleId: schoolId,
+        libelle: label.trim()
+      })
+      .pipe(map(toCycle));
+  }
+
+  updateCycle(id: number, label: string): Observable<CycleOption> {
+    return this.http
+      .put<BackendStructure['cycles'][number]>(`${this.url}/cycles/${id}`, {
+        libelle: label.trim()
+      })
+      .pipe(map(toCycle));
+  }
+
+  deleteCycle(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.url}/cycles/${id}`);
   }
 
   createProgramme(schoolId: number, label: string): Observable<ProgrammeOption> {
@@ -176,6 +195,10 @@ function toCohortBody(payload: CohortPayload) {
     specialiteId: payload.specialisationId,
     niveau: payload.level
   };
+}
+
+function toCycle(c: BackendStructure['cycles'][number]): CycleOption {
+  return { id: c.id, schoolId: c.ecoleId, schoolCode: c.ecoleCode, code: c.code, label: c.libelle };
 }
 
 function toProgramme(p: BackendStructure['programmes'][number]): ProgrammeOption {
