@@ -5,6 +5,7 @@ import { forkJoin } from 'rxjs';
 
 import { ACCESS } from '../../../core/config/access.config';
 import { DeliberationApi } from '../../../core/api/deliberation.api';
+import { fold } from '../../../core/i18n/fold';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../core/i18n/t.pipe';
 import {
@@ -18,6 +19,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { SelectedYearService } from '../../../core/services/selected-year.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { PageHeaderComponent } from '../../../shared/components/page-header/page-header.component';
+import { SelectComponent, SelectOption } from '../../../shared/components/select/select.component';
 import { PortalDirective } from '../../../shared/directives/portal.directive';
 
 /**
@@ -26,7 +28,7 @@ import { PortalDirective } from '../../../shared/directives/portal.directive';
  */
 @Component({
   selector: 'app-deliberation-home',
-  imports: [FormsModule, PageHeaderComponent, IconComponent, TranslatePipe, PortalDirective],
+  imports: [FormsModule, PageHeaderComponent, IconComponent, SelectComponent, TranslatePipe, PortalDirective],
   templateUrl: './deliberation-home.component.html',
   styleUrl: './deliberation-home.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,10 +53,81 @@ export class DeliberationHomeComponent {
   readonly loading = signal(false);
   readonly loadFailed = signal(false);
 
+  // ---- search, filter & pagination
+  readonly searchQuery = signal('');
+  readonly statusFilter = signal<DeliberationStatus | ''>('');
+  readonly pageIndex = signal(0);
+  readonly pageSize = signal(10);
+  readonly pageSizeOptions: SelectOption[] = [
+    { value: '10', label: '10' },
+    { value: '25', label: '25' },
+    { value: '50', label: '50' },
+    { value: '100', label: '100' }
+  ];
+  readonly statusFilterOptions = computed<SelectOption[]>(() => [
+    { value: '', label: this.i18n.t('delib.filter.allStatuses') },
+    ...(['OUVERTE', 'PRE_DELIBEREE', 'EN_RATTRAPAGE', 'CLOTUREE', 'ROUVERTE', 'ARCHIVEE'] as DeliberationStatus[]).map(
+      (st) => ({ value: st, label: this.i18n.t(`delib.status.${st}`) })
+    )
+  ]);
+
+  readonly filteredSessions = computed(() => {
+    const q = fold(this.searchQuery());
+    const st = this.statusFilter();
+    return this.sessions().filter((s) => {
+      if (st && s.status !== st) {
+        return false;
+      }
+      if (!q) {
+        return true;
+      }
+      const chair = s.chair ? `${s.chair.firstName} ${s.chair.lastName}` : '';
+      const members = s.members.map((m) => `${m.firstName} ${m.lastName}`).join(' ');
+      const haystack = fold(
+        `${s.classLabel ?? ''} ${s.programmeLabel} ${s.specialisationLabel ?? ''} ${s.cycleLabel} ${s.rule?.code ?? ''} ${chair} ${members} level ${s.level} niveau ${s.level}`
+      );
+      return haystack.includes(q);
+    });
+  });
+
+  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filteredSessions().length / this.pageSize())));
+  readonly safePage = computed(() => Math.min(this.pageIndex(), this.totalPages() - 1));
+  readonly pagedSessions = computed(() => {
+    const start = this.safePage() * this.pageSize();
+    return this.filteredSessions().slice(start, start + this.pageSize());
+  });
+  readonly rangeFrom = computed(() => (this.filteredSessions().length === 0 ? 0 : this.safePage() * this.pageSize() + 1));
+  readonly rangeTo = computed(() => Math.min(this.filteredSessions().length, (this.safePage() + 1) * this.pageSize()));
+
   // ---- reference options for open/edit dialogs
   readonly cohorts = signal<CohortOption[]>([]);
   readonly eligibleUsers = signal<EligibleJuryUser[]>([]);
   readonly chairCandidates = computed(() => this.eligibleUsers().filter((u) => u.canChair));
+  readonly cohortSelectOptions = computed<SelectOption[]>(() =>
+    this.cohorts().map((c) => {
+      const level = this.i18n.t('delib.level', { n: c.level });
+      const statusHint =
+        c.sessionId !== null
+          ? this.i18n.t('delib.form.cohortOpened')
+          : c.activeRule === null
+            ? this.i18n.t('delib.form.cohortNoRule')
+            : `${c.programmeLabel ?? ''} · ${c.cycleLabel}`;
+      return {
+        value: String(c.classId),
+        label: `${c.classLabel} (${level})`,
+        hint: statusHint,
+        badge: c.cycleCode,
+        disabled: c.sessionId !== null || c.activeRule === null
+      };
+    })
+  );
+  readonly chairSelectOptions = computed<SelectOption[]>(() =>
+    this.chairCandidates().map((u) => ({
+      value: String(u.id),
+      label: `${u.firstName} ${u.lastName}`,
+      hint: u.email ?? undefined
+    }))
+  );
 
   // ---- open session dialog
   readonly openDialog = signal(false);
@@ -136,6 +209,30 @@ export class DeliberationHomeComponent {
         this.loadFailed.set(true);
       }
     });
+  }
+
+  onSearchChange(value: string): void {
+    this.searchQuery.set(value);
+    this.pageIndex.set(0);
+  }
+
+  onStatusFilterChange(value: string): void {
+    this.statusFilter.set(value as DeliberationStatus | '');
+    this.pageIndex.set(0);
+  }
+
+  setPageSize(value: string): void {
+    const n = Number(value);
+    if (Number.isInteger(n) && n > 0) {
+      this.pageSize.set(n);
+      this.pageIndex.set(0);
+    }
+  }
+
+  goToPage(page: number): void {
+    if (page >= 0 && page < this.totalPages()) {
+      this.pageIndex.set(page);
+    }
   }
 
   // ---- open session dialog actions

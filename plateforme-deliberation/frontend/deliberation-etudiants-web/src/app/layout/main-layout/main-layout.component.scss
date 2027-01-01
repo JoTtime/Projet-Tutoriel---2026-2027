@@ -915,43 +915,12 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
       ::ng-deep .i {
         transform: scale(1.08);
       }
-
-      .sec-hint {
-        opacity: 1;
-        transform: translateX(0);
-      }
     }
 
     &.here {
       color: #fff;
       background: transparent;
-
-      .sec-hint {
-        color: rgba(255, 255, 255, 0.85);
-        background: rgba(255, 255, 255, 0.18);
-      }
     }
-  }
-
-  .sec-hint {
-    display: none;
-    margin-left: auto;
-    padding: 2px 7px;
-    border-radius: 6px;
-    background: var(--surface-2);
-    color: var(--muted);
-    font-size: 9.5px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    opacity: 0;
-    transform: translateX(4px);
-    pointer-events: none;
-    transition: opacity 0.16s, transform 0.18s $ease;
-  }
-
-  &.wide .sec-hint {
-    display: inline-flex;
   }
 
   .lb {

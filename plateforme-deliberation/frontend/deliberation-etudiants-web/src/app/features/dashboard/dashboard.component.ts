@@ -79,9 +79,21 @@ export class DashboardComponent {
         academicYear: real.academicYearLabel,
         chairName: chair
       },
-      otherDeliberations: others.length > 0 ? others : base.otherDeliberations
+      otherDeliberations: others.length > 0 ? others.slice(0, 4) : base.otherDeliberations.slice(0, 4)
     };
   });
+
+  readonly totalOtherDeliberations = computed(() => {
+    const real = this.currentSession.selected();
+    if (!real) {
+      return this.baseData()?.otherDeliberations.length ?? 0;
+    }
+    return Math.max(0, this.currentSession.sessions().length - 1);
+  });
+
+  pickOtherSession(id: number): void {
+    this.currentSession.select(id);
+  }
   readonly toast = signal('');
   private toastTimer?: ReturnType<typeof setTimeout>;
 

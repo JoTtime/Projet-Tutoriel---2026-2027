@@ -265,10 +265,8 @@
         #rla="routerLinkActive"
         [attr.aria-current]="rla.isActive ? 'page' : null"
         [attr.aria-label]="item.label | t"
-        [attr.title]="(group.section | t) + ' · ' + (item.label | t)"
       >
         <app-icon [name]="item.icon" /><span class="lb">{{ item.label | t }}</span>
-        <span class="sec-hint" aria-hidden="true">{{ group.section | t }}</span>
         <span class="tip" aria-hidden="true"><small>{{ group.section | t }}</small><b>{{ item.label | t }}</b></span>
       </a>
     }

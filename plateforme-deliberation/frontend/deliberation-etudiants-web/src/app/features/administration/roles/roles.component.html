@@ -25,7 +25,7 @@
       <span>{{ 'roles.col.can' | t }}</span>
       <span>{{ 'roles.col.people' | t }}</span><span></span>
     </div>
-    @for (row of rows(); track row.role.id) {
+    @for (row of pagedRows(); track row.role.id) {
       @let role = row.role;
       <div class="tr" [class.off]="!role.active">
         <div class="who">
@@ -79,6 +79,24 @@
       </div>
     } @empty {
       <p class="nothing">{{ (list.length === 0 ? 'roles.none' : 'roles.noMatch') | t: { text: search().trim() } }}</p>
+    }
+    @if (rows().length > 0) {
+      <div class="tf">
+        <span class="num">{{ 'table.showing' | t: { from: rangeFrom(), to: rangeTo(), total: rows().length } }}</span>
+        <span class="pg">
+          <span class="per-page">
+            <small>{{ 'table.perPage' | t }}</small>
+            <app-select class="sz" [compact]="true" [options]="pageSizeOptions" [ngModel]="'' + pageSize()" (ngModelChange)="setPageSize($event)" />
+          </span>
+          <button class="ib" type="button" [disabled]="safePage() === 0" [attr.aria-label]="'users.page.prev' | t" (click)="goToPage(safePage() - 1)">
+            <app-icon name="cr" style="transform: rotate(180deg)" />
+          </button>
+          <span class="num">{{ 'users.page.of' | t: { page: safePage() + 1, pages: totalPages() } }}</span>
+          <button class="ib" type="button" [disabled]="safePage() + 1 >= totalPages()" [attr.aria-label]="'users.page.next' | t" (click)="goToPage(safePage() + 1)">
+            <app-icon name="cr" />
+          </button>
+        </span>
+      </div>
     }
   </div>
 }
