@@ -2,13 +2,16 @@ package cm.saintjean.deliberation.academic.controller;
 
 import cm.saintjean.deliberation.academic.dto.AcademicStructureResponse;
 import cm.saintjean.deliberation.academic.dto.AcademicStructureResponse.CohortResponse;
+import cm.saintjean.deliberation.academic.dto.AcademicStructureResponse.CycleOption;
 import cm.saintjean.deliberation.academic.dto.AcademicStructureResponse.LevelOption;
 import cm.saintjean.deliberation.academic.dto.AcademicStructureResponse.ProgrammeOption;
 import cm.saintjean.deliberation.academic.dto.AcademicStructureResponse.SpecialisationOption;
 import cm.saintjean.deliberation.academic.dto.CreateCohortRequest;
+import cm.saintjean.deliberation.academic.dto.CreateCycleRequest;
 import cm.saintjean.deliberation.academic.dto.CreateLevelRequest;
 import cm.saintjean.deliberation.academic.dto.CreateProgrammeRequest;
 import cm.saintjean.deliberation.academic.dto.CreateSpecialisationRequest;
+import cm.saintjean.deliberation.academic.dto.UpdateCycleRequest;
 import cm.saintjean.deliberation.academic.dto.UpdateLevelRequest;
 import cm.saintjean.deliberation.academic.dto.UpdateProgrammeRequest;
 import cm.saintjean.deliberation.academic.service.AcademicStructureService;
@@ -49,6 +52,31 @@ public class AcademicStructureController {
     @PreAuthorize(MANAGE)
     public AcademicStructureResponse getStructure(@RequestParam(required = false) String ecoleCode) {
         return service.getStructure(ecoleCode);
+    }
+
+    // ---- Cycles
+
+    @Operation(summary = "Create an academic cycle in the caller's school")
+    @PostMapping("/cycles")
+    @PreAuthorize(MANAGE)
+    public ResponseEntity<CycleOption> createCycle(@Valid @RequestBody CreateCycleRequest request) {
+        CycleOption created = service.createCycle(request);
+        return ResponseEntity.created(URI.create("/api/v1/academic-structure/cycles/" + created.id())).body(created);
+    }
+
+    @Operation(summary = "Rename an academic cycle of the caller's school")
+    @PutMapping("/cycles/{id}")
+    @PreAuthorize(MANAGE)
+    public CycleOption updateCycle(@PathVariable Long id, @Valid @RequestBody UpdateCycleRequest request) {
+        return service.updateCycle(id, request);
+    }
+
+    @Operation(summary = "Delete an unused academic cycle of the caller's school")
+    @DeleteMapping("/cycles/{id}")
+    @PreAuthorize(MANAGE)
+    public ResponseEntity<Void> deleteCycle(@PathVariable Long id) {
+        service.deleteCycle(id);
+        return ResponseEntity.noContent().build();
     }
 
     // ---- Programmes

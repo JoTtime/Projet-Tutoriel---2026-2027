@@ -8,9 +8,11 @@ import cm.saintjean.deliberation.academic.dto.AcademicStructureResponse.Programm
 import cm.saintjean.deliberation.academic.dto.AcademicStructureResponse.SchoolOption;
 import cm.saintjean.deliberation.academic.dto.AcademicStructureResponse.SpecialisationOption;
 import cm.saintjean.deliberation.academic.dto.CreateCohortRequest;
+import cm.saintjean.deliberation.academic.dto.CreateCycleRequest;
 import cm.saintjean.deliberation.academic.dto.CreateLevelRequest;
 import cm.saintjean.deliberation.academic.dto.CreateProgrammeRequest;
 import cm.saintjean.deliberation.academic.dto.CreateSpecialisationRequest;
+import cm.saintjean.deliberation.academic.dto.UpdateCycleRequest;
 import cm.saintjean.deliberation.academic.dto.UpdateLevelRequest;
 import cm.saintjean.deliberation.academic.dto.UpdateProgrammeRequest;
 import cm.saintjean.deliberation.academic.entity.Classe;
@@ -30,9 +32,11 @@ import cm.saintjean.deliberation.exception.BusinessException;
 import cm.saintjean.deliberation.exception.ConflictException;
 import cm.saintjean.deliberation.exception.NotFoundException;
 import cm.saintjean.deliberation.identity.service.AdminScope;
+import java.text.Normalizer;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -48,6 +52,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AcademicStructureService {
 
+    static final String ENTITY_CYCLE = "Cycle";
     static final String ENTITY_PROGRAMME = "Filiere";
     static final String ENTITY_SPECIALISATION = "Specialite";
     static final String ENTITY_LEVEL = "Niveau";
@@ -128,6 +133,58 @@ public class AcademicStructureService {
             .toList();
         return new AcademicStructureResponse(schoolOptions, cycleOptions, programmeOptions,
             specialisationOptions, levelOptions, cohortResponses);
+    }
+
+    // ------------------------------------------------------------------ Cycles
+
+    @Transactional
+    public CycleOption createCycle(CreateCycleRequest request) {
+        Ecole school = schools.findById(request.ecoleId())
+            .orElseThrow(() -> new NotFoundException("School " + request.ecoleId() + " not found"));
+        assertSchoolAccess(school, "School", request.ecoleId());
+        assertSchoolActive(school);
+        String label = request.libelle().trim();
+        if (cycles.existsByEcoleIdAndLibelleIgnoreCase(school.getId(), label)) {
+            throw new ConflictException("Cycle '" + label + "' already exists in " + school.getCode());
+        }
+        String code = freeCycleCode(school.getId(), label);
+        Cycle saved = cycles.save(new Cycle(school, code, label));
+        audit.logInSchool(school.getId(), ENTITY_CYCLE, saved.getId(), "CREATE", null,
+            Map.of("ecole", school.getCode(), "code", saved.getCode(), "libelle", saved.getLibelle()), null);
+        return toCycle(saved);
+    }
+
+    @Transactional
+    public CycleOption updateCycle(Long id, UpdateCycleRequest request) {
+        Cycle cycle = findAccessibleCycle(id);
+        Ecole school = cycle.getEcole();
+        String label = request.libelle().trim();
+        if (cycles.existsByEcoleIdAndLibelleIgnoreCaseAndIdNot(school.getId(), label, id)) {
+            throw new ConflictException("Cycle '" + label + "' already exists in " + school.getCode());
+        }
+        Map<String, Object> before = Map.of("ecole", school.getCode(), "code", cycle.getCode(),
+            "libelle", cycle.getLibelle());
+        cycle.rename(label);
+        Cycle saved = cycles.save(cycle);
+        audit.logInSchool(school.getId(), ENTITY_CYCLE, saved.getId(), "UPDATE", before,
+            Map.of("ecole", school.getCode(), "code", saved.getCode(), "libelle", saved.getLibelle()), null);
+        return toCycle(saved);
+    }
+
+    @Transactional
+    public void deleteCycle(Long id) {
+        Cycle cycle = findAccessibleCycle(id);
+        Ecole school = cycle.getEcole();
+        if (hasReferences("SELECT count(*) FROM classe WHERE cycle_id = ?", id)
+            || hasReferences("SELECT count(*) FROM deliberation WHERE cycle_id = ?", id)
+            || hasReferences("SELECT count(*) FROM regle_passage WHERE cycle_id = ?", id)) {
+            throw new ConflictException("Cycle '" + cycle.getLibelle()
+                + "' is used by cohorts, deliberations or progression rules and cannot be deleted");
+        }
+        Map<String, Object> before = Map.of("ecole", school.getCode(), "code", cycle.getCode(),
+            "libelle", cycle.getLibelle());
+        cycles.delete(cycle);
+        audit.logInSchool(school.getId(), ENTITY_CYCLE, id, "DELETE", before, null, null);
     }
 
     // ------------------------------------------------------------------ Programmes
@@ -420,6 +477,25 @@ public class AcademicStructureService {
                 + "WHERE cy.ecole_id = ? AND r.niveau_depart = ?",
             Long.class, schoolId, (int) numero);
         return ruleCount != null && ruleCount > 0;
+    }
+
+    private String freeCycleCode(Long schoolId, String label) {
+        String base = Normalizer.normalize(label, Normalizer.Form.NFD).replaceAll("\\p{M}+", "")
+            .toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]+", "_").replaceAll("^_+|_+$", "");
+        if (base.isEmpty()) {
+            base = "CYCLE";
+        }
+        String candidate = base.length() > 20 ? base.substring(0, 20) : base;
+        for (int n = 2; cycles.existsByEcoleIdAndCodeIgnoreCase(schoolId, candidate); n++) {
+            String suffix = "_" + n;
+            int maxBase = 20 - suffix.length();
+            candidate = (base.length() > maxBase ? base.substring(0, maxBase) : base) + suffix;
+        }
+        return candidate;
+    }
+
+    private static CycleOption toCycle(Cycle c) {
+        return new CycleOption(c.getId(), c.getEcole().getId(), c.getEcole().getCode(), c.getCode(), c.getLibelle());
     }
 
     private static LevelOption toLevel(Niveau n) {
