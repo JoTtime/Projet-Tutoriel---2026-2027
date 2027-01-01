@@ -1,0 +1,90 @@
+<button
+  type="button"
+  class="trg"
+  [class.open]="open()"
+  [class.has]="hasValue()"
+  aria-haspopup="dialog"
+  [attr.aria-expanded]="open()"
+  (click)="toggle()"
+>
+  <app-icon name="clock" class="cal-ic" />
+  <span class="lbl">{{ triggerLabel() }}</span>
+  @if (hasValue()) {
+    <span
+      role="button"
+      tabindex="0"
+      class="clr"
+      [attr.aria-label]="'audit.filter.clearDates' | t"
+      (click)="clear($event)"
+      (keydown.enter)="clear($event)"
+    >
+      <app-icon name="x" />
+    </span>
+  } @else {
+    <app-icon name="cd" class="car" />
+  }
+</button>
+
+@if (open()) {
+  <div #panelEl class="pnl" appPortal role="dialog" [attr.aria-label]="'audit.filter.dateRange' | t" [style]="panelStyle()">
+    <div class="presets">
+      <button type="button" (click)="applyPreset('today')">{{ 'dateRange.today' | t }}</button>
+      <button type="button" (click)="applyPreset('last7')">{{ 'dateRange.last7' | t }}</button>
+      <button type="button" (click)="applyPreset('last30')">{{ 'dateRange.last30' | t }}</button>
+      <button type="button" (click)="applyPreset('month')">{{ 'dateRange.thisMonth' | t }}</button>
+    </div>
+
+    <div class="head">
+      <button type="button" class="nav" [attr.aria-label]="'dateRange.prevMonth' | t" (click)="prevMonth()">
+        <app-icon name="cr" style="transform: rotate(180deg)" />
+      </button>
+      <strong>{{ monthTitle() }}</strong>
+      <button type="button" class="nav" [attr.aria-label]="'dateRange.nextMonth' | t" (click)="nextMonth()">
+        <app-icon name="cr" />
+      </button>
+    </div>
+
+    <div class="wk" aria-hidden="true">
+      @for (w of weekdays(); track $index) {
+        <span>{{ w }}</span>
+      }
+    </div>
+
+    <div class="grid" [class.dragging]="dragging()" role="grid">
+      @for (d of days(); track d.iso) {
+        <button
+          type="button"
+          class="day"
+          [class.out]="!d.inMonth"
+          [class.today]="d.isToday"
+          [class.start]="isStart(d.iso)"
+          [class.end]="isEnd(d.iso)"
+          [class.mid]="isInRange(d.iso)"
+          [class.single]="isStart(d.iso) && isEnd(d.iso)"
+          [attr.aria-label]="formatShort(d.iso)"
+          [attr.aria-pressed]="isStart(d.iso) || isEnd(d.iso) || isInRange(d.iso)"
+          (mousedown)="onDayMouseDown(d, $event)"
+          (mouseenter)="onDayEnter(d)"
+        >
+          <span>{{ d.day }}</span>
+        </button>
+      }
+    </div>
+
+    <div class="foot">
+      <small class="hint">
+        @if (previewRange().start) {
+          {{ formatShort(previewRange().start) }} → {{ formatShort(previewRange().end) }}
+        } @else {
+          {{ 'dateRange.dragHint' | t }}
+        }
+      </small>
+      <div class="f-acts">
+        @if (hasValue()) {
+          <button type="button" class="lk-btn" (click)="clear()">{{ 'users.form.clearSelection' | t }}</button>
+        }
+        <button type="button" class="done-btn" (click)="close()">{{ 'audit.detail.close' | t }}</button>
+      </div>
+    </div>
+  </div>
+}

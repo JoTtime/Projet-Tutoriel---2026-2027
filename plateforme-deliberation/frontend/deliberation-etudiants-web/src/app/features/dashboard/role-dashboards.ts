@@ -34,7 +34,23 @@ const ACTION_ICONS: Record<string, string | undefined> = {
   'audit.action.parameters': 'sliders',
   'audit.action.rule': 'layers',
   'audit.action.import': 'up',
-  'audit.action.user': 'uplus'
+  'audit.action.user': 'uplus',
+  'audit.act.CREATE': 'uplus',
+  'audit.act.UPDATE': 'edit',
+  'audit.act.DELETE': 'warn',
+  'audit.act.DEACTIVATE': 'warn',
+  'audit.act.ACTIVATE': 'ok',
+  'audit.act.IMPORT': 'up',
+  'audit.act.OPEN': 'gavel',
+  'audit.act.CLOSE': 'lock',
+  'audit.act.REOPEN': 'repeat',
+  'audit.act.UPDATE_JURY': 'users',
+  'audit.act.LOGIN': 'key',
+  'audit.act.LOGOUT': 'out',
+  'audit.act.LOGIN_FAILED': 'warn',
+  'audit.act.ACCOUNT_LOCKED': 'lock',
+  'audit.act.PASSWORD_RESET': 'lock',
+  'audit.act.SECURITY_VIOLATION': 'shield'
 };
 
 /** "2 h ago", "yesterday", "3 days ago". */
@@ -196,21 +212,69 @@ export class AuditDashboardComponent {
 
   readonly chart = computed(() => {
     const d = this.data();
-    if (!d) {
-      return { line: '', area: '', max: 1, n: 1, spark: '', sparkArea: '' };
+    if (!d || d.perDay.length === 0) {
+      return {
+        line: '',
+        area: '',
+        max: 10,
+        mid: 5,
+        n: 1,
+        spark: '',
+        sparkArea: '',
+        peakCount: 0,
+        peakIndex: -1,
+        activeDays: 0,
+        last7: 0
+      };
     }
-    const max = Math.ceil(Math.max(...d.perDay) / 10) * 10;
+    const max = Math.max(10, Math.ceil(Math.max(...d.perDay) / 10) * 10);
     const n = d.perDay.length;
-    const pts = d.perDay.map((v, i) => [i + 0.5, 100 - (v / max) * 92] as const);
+    const pts = d.perDay.map((v, i) => [i + 0.5, 100 - (v / max) * 90] as const);
+    let peakCount = 0;
+    let peakIndex = -1;
+    let activeDays = 0;
+    d.perDay.forEach((v, i) => {
+      if (v > 0) {
+        activeDays++;
+      }
+      if (v > peakCount) {
+        peakCount = v;
+        peakIndex = i;
+      }
+    });
+    const last7 = d.perDay.slice(-7).reduce((sum, v) => sum + v, 0);
     return {
       max,
+      mid: Math.round(max / 2),
       n,
       line: smoothPath(pts),
       area: smoothPath(pts, true, 100),
       spark: smoothPath(pts),
-      sparkArea: smoothPath(pts, true, 100)
+      sparkArea: smoothPath(pts, true, 100),
+      peakCount,
+      peakIndex,
+      activeDays,
+      last7
     };
   });
+
+  actionLabel(key: string): string {
+    const translated = this.i18n.t(key);
+    return translated === key ? key.replace(/^audit\.act\./, '') : translated;
+  }
+
+  objectLabel(raw: string): string {
+    const sep = raw.indexOf(' · ');
+    const head = sep >= 0 ? raw.slice(0, sep) : raw;
+    const hash = head.indexOf(' #');
+    const entity = hash >= 0 ? head.slice(0, hash) : head;
+    const key = `audit.ent.${entity}`;
+    const translated = this.i18n.t(key);
+    if (translated === key) {
+      return raw;
+    }
+    return translated + raw.slice(entity.length);
+  }
 
   readonly byActionMax = computed(() => Math.max(1, ...(this.data()?.byAction.map((a) => a.count) ?? [1])));
 

@@ -1,44 +1,315 @@
-<app-page-header title="ph.audit.title" subtitle="ph.audit.sub" [readOnly]="true">
-  <button type="button" class="btn" (click)="exportLog()"><app-icon name="dl" />{{ 'audit.dash.export' | t }}</button>
-</app-page-header>
+<nav class="bc" [attr.aria-label]="'common.breadcrumb' | t">
+  <a routerLink="/">{{ 'nav.dashboard' | t }}</a><app-icon name="cr" /><b>{{ 'nav.audit' | t }}</b>
+</nav>
 
-<section class="sec-card rise" style="--i: 1">
-  <div class="sec-head">
-    <div class="filters" role="group" [attr.aria-label]="'audit.col.action' | t">
-      @for (a of actions; track a) {
-        <button type="button" class="filter" [class.on]="action() === a" [attr.aria-pressed]="action() === a" (click)="action.set(a)">
-          {{ (a || 'audit.all') | t }} <b>{{ count(a) }}</b>
-        </button>
-      }
+<section class="hero audit rise" style="--i: 0">
+  <div>
+    <h1>{{ 'audit.dash.title' | t }}</h1>
+    <p>{{ 'audit.hero.lead' | t }}</p>
+    <div class="acts">
+      <button type="button" class="btn w" [disabled]="exporting()" (click)="exportLog()">
+        <app-icon name="dl" />{{ (exporting() ? 'audit.exporting' : 'audit.dash.export') | t }}
+      </button>
+      <span class="ro-badge"><app-icon name="lock" />{{ 'audit.hero.readOnly' | t }}</span>
     </div>
   </div>
-  <div class="tbl-wrap">
-    <table class="tbl">
-      <thead>
-        <tr>
-          <th>{{ 'audit.col.when' | t }}</th>
-          <th>{{ 'audit.col.by' | t }}</th>
-          <th>{{ 'audit.col.action' | t }}</th>
-          <th>{{ 'audit.col.object' | t }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (e of events(); track e.at) {
-          <tr>
-            <td class="muted">{{ i18n.timeAgo(e.at) }}</td>
-            <td>{{ e.actor }}</td>
-            <td><span class="chip" [class.amber]="e.sensitive">{{ e.action | t }}</span></td>
-            <td><strong>{{ e.object }}</strong>@if (e.reason) {<small>{{ e.reason }}</small>}</td>
-          </tr>
-        }
-      </tbody>
-    </table>
-  </div>
-  <p class="sec-foot"><span>{{ 'audit.footer' | t }}</span><span>{{ 'audit.legend' | t }}</span></p>
 </section>
 
-<div class="toast-zone" role="status">
+<div class="g4 kt rise" style="--i: 1">
+  <div class="tile t-blue">
+    <div class="th"><span class="ti"><app-icon name="hist" /></span>{{ 'audit.stat.total' | t }}</div>
+    <p class="big">{{ summary()?.total ?? total() }}</p>
+    <p class="ctx">{{ 'audit.stat.totalNote' | t }}</p>
+    <span class="deco" aria-hidden="true"><app-icon name="hist" /></span>
+  </div>
+  <div class="tile t-teal">
+    <div class="th"><span class="ti"><app-icon name="clock" /></span>{{ 'audit.stat.last7' | t }}</div>
+    <p class="big">{{ summary()?.last7Days ?? 0 }}</p>
+    <p class="ctx">{{ 'audit.stat.last7Note' | t }}</p>
+    <span class="deco" aria-hidden="true"><app-icon name="clock" /></span>
+  </div>
+  <div class="tile t-amber">
+    <div class="th"><span class="ti"><app-icon name="warn" /></span>{{ 'audit.stat.sensitive' | t }}</div>
+    <p class="big">{{ summary()?.sensitiveCount ?? 0 }}</p>
+    <p class="ctx">{{ 'audit.stat.sensitiveNote' | t: { violations: summary()?.securityViolations ?? 0 } }}</p>
+    <span class="deco" aria-hidden="true"><app-icon name="shield" /></span>
+  </div>
+  <div class="tile t-sky">
+    <div class="th"><span class="ti"><app-icon name="users" /></span>{{ 'audit.stat.actors' | t }}</div>
+    <p class="big">{{ summary()?.activeActors ?? 0 }}</p>
+    <p class="ctx">{{ 'audit.stat.actorsNote' | t }}</p>
+    <span class="deco" aria-hidden="true"><app-icon name="users" /></span>
+  </div>
+</div>
+
+<section class="sec-card rise" style="--i: 2">
+  <div class="sec-head">
+    <div class="tools">
+      <div class="sbox">
+        <app-icon name="search" />
+        <input
+          type="search"
+          [placeholder]="'audit.search' | t"
+          [attr.aria-label]="'audit.search' | t"
+          [value]="searchText()"
+          (input)="onSearch($any($event.target).value)"
+        />
+      </div>
+      <app-select
+        class="flt"
+        [compact]="true"
+        [searchable]="true"
+        recentKey="audit-action"
+        [defaultLimit]="5"
+        [options]="actionOptions()"
+        [ngModel]="actionFilter()"
+        (ngModelChange)="setAction($event)"
+      />
+      <app-select
+        class="flt"
+        [compact]="true"
+        [searchable]="true"
+        recentKey="audit-entity"
+        [defaultLimit]="5"
+        [options]="entityOptions()"
+        [ngModel]="entityFilter()"
+        (ngModelChange)="setEntity($event)"
+      />
+      @if (hasMultipleSchools()) {
+        <app-select
+          class="flt"
+          [compact]="true"
+          [searchable]="true"
+          recentKey="audit-school"
+          [defaultLimit]="5"
+          [options]="schoolOptions()"
+          [ngModel]="schoolFilter()"
+          (ngModelChange)="setSchool($event)"
+        />
+      }
+      <app-date-range
+        [from]="fromDate()"
+        [to]="toDate()"
+        [placeholder]="'dateRange.placeholder' | t"
+        (rangeChange)="setDateRange($event)"
+      />
+      <button
+        type="button"
+        class="sens-btn"
+        [class.on]="sensitiveOnly()"
+        [attr.aria-pressed]="sensitiveOnly()"
+        (click)="toggleSensitive()"
+      >
+        <app-icon name="shield" />{{ 'audit.filter.sensitiveOnly' | t }}
+      </button>
+    </div>
+  </div>
+
+  @if (loading() && entries().length === 0) {
+    <p class="state" role="status">{{ 'audit.loading' | t }}</p>
+  } @else if (loadFailed()) {
+    <div class="state" role="alert">
+      <p>{{ 'audit.loadFailed' | t }}</p>
+      <button type="button" class="btn" (click)="reload()"><app-icon name="repeat" />{{ 'audit.retry' | t }}</button>
+    </div>
+  } @else if (entries().length === 0) {
+    <div class="state">
+      <strong>{{ 'audit.empty' | t }}</strong>
+      <p>{{ 'audit.emptyHint' | t }}</p>
+    </div>
+  } @else {
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th>{{ 'audit.col.when' | t }}</th>
+            <th>{{ 'audit.col.by' | t }}</th>
+            <th>{{ 'audit.col.action' | t }}</th>
+            <th>{{ 'audit.col.object' | t }}</th>
+            <th>{{ 'audit.col.school' | t }}</th>
+            <th class="r"></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (e of entries(); track e.id) {
+            <tr class="clk" (click)="inspect(e)">
+              <td class="when" [title]="formatDateTime(e.date)">
+                <span>{{ i18n.timeAgo(e.date) }}</span>
+                <small>{{ formatDateTime(e.date) }}</small>
+              </td>
+              <td>
+                <strong>{{ e.actor || ('audit.detail.system' | t) }}</strong>
+                @if (e.actorLogin) {
+                  <small>{{ e.actorLogin }}</small>
+                }
+              </td>
+              <td>
+                <span class="chip" [class.amber]="actionTone(e) === 'amber'" [class.blue]="actionTone(e) === 'blue'">
+                  {{ actionLabel(e.action) }}
+                </span>
+              </td>
+              <td>
+                <strong>{{ targetTitle(e) }}</strong>
+                @if (e.reason) {
+                  <small>{{ e.reason }}</small>
+                }
+              </td>
+              <td>
+                @if (e.schoolCode) {
+                  <span class="sc-pill">{{ e.schoolCode }}</span>
+                } @else {
+                  <span class="muted">—</span>
+                }
+              </td>
+              <td class="r">
+                <button
+                  type="button"
+                  class="ib"
+                  [title]="'audit.view' | t"
+                  [attr.aria-label]="'audit.view' | t"
+                  (click)="$event.stopPropagation(); inspect(e)"
+                >
+                  <app-icon name="eye" />
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  <div class="sec-foot audit-foot">
+    <span class="imm"><app-icon name="lock" />{{ 'audit.footer' | t }}</span>
+    <span class="pg">
+      @if (total() > 0) {
+        <span class="num">{{ 'table.showing' | t: { from: rangeFrom(), to: rangeTo(), total: total() } }}</span>
+      }
+      <span class="per-page">
+        <small>{{ 'table.perPage' | t }}</small>
+        <app-select class="sz" [compact]="true" [options]="pageSizeOptions" [ngModel]="'' + pageSize()" (ngModelChange)="setPageSize($event)" />
+      </span>
+      <button class="ib" type="button" [disabled]="pageIndex() === 0" [attr.aria-label]="'users.page.prev' | t" (click)="goTo(pageIndex() - 1)">
+        <app-icon name="cr" style="transform: rotate(180deg)" />
+      </button>
+      <span class="num">{{ 'users.page.of' | t: { page: pageIndex() + 1, pages: totalPages() } }}</span>
+      <button class="ib" type="button" [disabled]="pageIndex() + 1 >= totalPages()" [attr.aria-label]="'users.page.next' | t" (click)="goTo(pageIndex() + 1)">
+        <app-icon name="cr" />
+      </button>
+    </span>
+  </div>
+</section>
+
+<!-- Detail modal with blurred liquid-glass backdrop -->
+@if (selected(); as d) {
+  <div class="mo" appPortal (mousedown)="$event.target === $event.currentTarget ? selected.set(null) : null">
+    <div class="dg" role="dialog" aria-modal="true" aria-labelledby="audit-detail-title">
+      <header class="dg-head">
+        <div>
+          <span class="chip" [class.amber]="d.sensitive" [class.blue]="!d.sensitive">{{ actionLabel(d.action) }}</span>
+          <h2 id="audit-detail-title">{{ 'audit.detail.title' | t: { id: d.id } }}</h2>
+          <p class="dg-sub">{{ targetTitle(d) }}</p>
+        </div>
+        <button type="button" class="close-btn" [attr.aria-label]="'audit.detail.close' | t" (click)="selected.set(null)">
+          <app-icon name="x" />
+        </button>
+      </header>
+
+      <div class="dg-body">
+        <dl class="meta">
+          <div>
+            <dt>{{ 'audit.detail.date' | t }}</dt>
+            <dd>{{ formatDateTime(d.date) }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'audit.detail.actor' | t }}</dt>
+            <dd>{{ d.actor || ('audit.detail.system' | t) }}@if (d.actorLogin) { <small>({{ d.actorLogin }})</small> }</dd>
+          </div>
+          <div>
+            <dt>{{ 'audit.detail.school' | t }}</dt>
+            <dd>{{ d.schoolCode || ('audit.detail.shared' | t) }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'audit.detail.ip' | t }}</dt>
+            <dd class="mono">{{ d.ipAddress || '—' }}</dd>
+          </div>
+          @if (d.reason) {
+            <div class="full">
+              <dt>{{ 'audit.detail.reason' | t }}</dt>
+              <dd>{{ d.reason }}</dd>
+            </div>
+          }
+        </dl>
+
+        @if (d.changes.length > 0) {
+          <div class="snap-sec">
+            <h3>{{ 'audit.detail.changes' | t }}</h3>
+            <table class="diff-tbl">
+              <thead>
+                <tr>
+                  <th>{{ 'audit.detail.field' | t }}</th>
+                  <th>{{ 'audit.detail.before' | t }}</th>
+                  <th>{{ 'audit.detail.after' | t }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (c of d.changes; track c.field) {
+                  <tr>
+                    <td class="mono">{{ c.field }}</td>
+                    <td class="old">{{ c.before ?? '—' }}</td>
+                    <td class="new">{{ c.after ?? '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        @if (d.before || d.after) {
+          <div class="snap-grid">
+            @if (d.before) {
+              <div class="snap-card">
+                <h3>{{ 'audit.detail.snapshotBefore' | t }}</h3>
+                <dl>
+                  @for (row of snapshotEntries(d.before); track row.key) {
+                    <div>
+                      <dt class="mono">{{ row.key }}</dt>
+                      <dd>{{ row.value }}</dd>
+                    </div>
+                  }
+                </dl>
+              </div>
+            }
+            @if (d.after) {
+              <div class="snap-card">
+                <h3>{{ 'audit.detail.snapshotAfter' | t }}</h3>
+                <dl>
+                  @for (row of snapshotEntries(d.after); track row.key) {
+                    <div>
+                      <dt class="mono">{{ row.key }}</dt>
+                      <dd>{{ row.value }}</dd>
+                    </div>
+                  }
+                </dl>
+              </div>
+            }
+          </div>
+        } @else if (d.changes.length === 0) {
+          <p class="muted">{{ 'audit.detail.noSnapshot' | t }}</p>
+        }
+      </div>
+
+      <footer class="dg-foot">
+        <button type="button" class="btn p" (click)="selected.set(null)">{{ 'audit.detail.close' | t }}</button>
+      </footer>
+    </div>
+  </div>
+}
+
+<div class="toast-zone" role="status" appPortal>
   @if (toast()) {
-    <div class="toast" animate.enter="toast-in" animate.leave="toast-out"><app-icon name="lock" />{{ toast() }}</div>
+    <div class="toast" [class.no]="toastError()" animate.enter="toast-in" animate.leave="toast-out">
+      <app-icon [name]="toastError() ? 'warn' : 'ok'" />{{ toast() }}
+    </div>
   }
 </div>

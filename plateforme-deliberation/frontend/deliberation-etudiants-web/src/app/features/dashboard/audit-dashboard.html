@@ -39,26 +39,55 @@
         <span class="chip blue">{{ 'audit.dash.perDay' | t }}</span>
       </div>
       <div class="sec-body">
-      <div class="area-chart" (mouseleave)="hover.set(-1)">
-        <svg [attr.viewBox]="'0 0 ' + chart().n + ' 100'" preserveAspectRatio="none" aria-hidden="true">
-          <defs>
-            <linearGradient id="au-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="var(--blue)" stop-opacity="0.3" />
-              <stop offset="1" stop-color="var(--blue)" stop-opacity="0" />
-            </linearGradient>
-          </defs>
-          <path class="fill" [attr.d]="chart().area" fill="url(#au-fill)" />
-          <path class="line" [attr.d]="chart().line" />
-        </svg>
-        <div class="cols">
-          @for (v of d.perDay; track $index; let i = $index) {
-            <i [class.hv]="hover() === i" [style.--h.%]="(v / chart().max) * 92" (mouseenter)="hover.set(i)">
-              <em>{{ v }}<small>{{ dayLabel(i) }}</small></em>
-            </i>
-          }
+        <div class="chart-frame">
+          <div class="y-axis" aria-hidden="true">
+            <span>{{ chart().max }}</span>
+            <span>{{ chart().mid }}</span>
+            <span>0</span>
+          </div>
+          <div class="area-chart" (mouseleave)="hover.set(-1)">
+            <div class="grid-lines" aria-hidden="true"><i></i><i></i><i></i></div>
+            <svg [attr.viewBox]="'0 0 ' + chart().n + ' 100'" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="au-fill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="var(--blue)" stop-opacity="0.28" />
+                  <stop offset="1" stop-color="var(--blue)" stop-opacity="0.02" />
+                </linearGradient>
+              </defs>
+              <path class="fill" [attr.d]="chart().area" fill="url(#au-fill)" />
+              <path class="line" [attr.d]="chart().line" />
+            </svg>
+            <div class="cols">
+              @for (v of d.perDay; track $index; let i = $index) {
+                <i [class.hv]="hover() === i" [class.has]="v > 0" [style.--h.%]="(v / chart().max) * 90" (mouseenter)="hover.set(i)">
+                  <span class="bar" aria-hidden="true"></span>
+                  <em>{{ v }}<small>{{ dayLabel(i) }}</small></em>
+                </i>
+              }
+            </div>
+          </div>
         </div>
-      </div>
-      <div class="axis"><span>{{ dayLabel(0) }}</span><span>{{ dayLabel(14) }}</span><span>{{ dayLabel(d.perDay.length - 1) }}</span></div>
+        <div class="axis">
+          <span>{{ dayLabel(0) }}</span>
+          <span>{{ dayLabel(7) }}</span>
+          <span>{{ dayLabel(14) }}</span>
+          <span>{{ dayLabel(21) }}</span>
+          <span>{{ dayLabel(d.perDay.length - 1) }}</span>
+        </div>
+        <div class="act-stats">
+          <div>
+            <small>{{ 'audit.dash.peakDay' | t }}</small>
+            <b>{{ chart().peakCount }}@if (chart().peakIndex >= 0) { <span>· {{ dayLabel(chart().peakIndex) }}</span> }</b>
+          </div>
+          <div>
+            <small>{{ 'audit.stat.last7' | t }}</small>
+            <b>{{ chart().last7 }}</b>
+          </div>
+          <div>
+            <small>{{ 'audit.dash.activeDays' | t }}</small>
+            <b>{{ chart().activeDays }} <span>/ {{ d.perDay.length }}</span></b>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -68,10 +97,10 @@
       </div>
       <div class="sec-body">
       <ul class="acts-list">
-          @for (a of d.byAction; track a.action; let i = $index) {
+          @for (a of d.byAction.slice(0, 6); track a.action; let i = $index) {
             <li [class.warn]="i === 2 || i === 3">
               <span class="ai"><app-icon [name]="icons[a.action] ?? 'hist'" /></span>
-              <span class="t">{{ a.action | t }}</span>
+              <span class="t">{{ actionLabel(a.action) }}</span>
               <b>{{ a.count }}</b>
             </li>
           }
@@ -97,12 +126,16 @@
           </tr>
         </thead>
         <tbody>
-          @for (e of d.sensitive; track e.at) {
+          @for (e of d.sensitive; track $index) {
             <tr>
               <td class="muted">{{ ago(e) }}</td>
               <td>{{ e.actor }}</td>
-              <td><span class="chip" [class.amber]="e.sensitive">{{ e.action | t }}</span></td>
-              <td><strong>{{ e.object }}</strong>@if (e.reason) {<small>{{ e.reason }}</small>}</td>
+              <td><span class="chip" [class.amber]="e.sensitive">{{ actionLabel(e.action) }}</span></td>
+              <td><strong>{{ objectLabel(e.object) }}</strong>@if (e.reason) {<small>{{ e.reason }}</small>}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="4" class="muted">{{ 'audit.dash.sensitiveEmpty' | t }}</td>
             </tr>
           }
         </tbody>
